@@ -76,6 +76,7 @@ import {
 import {
   htmlToLines,
   commaTimes,
+  classifyResultsLinkError,
   meetIndexInfo,
   indexFrameUrl,
   meetEventPages,
@@ -401,8 +402,8 @@ export function UnifiedResultsImportHub({
       toast.success(`Enlace procesado: ${parsed.results.length} resultados de ${parsed.teams.length} clubes`);
     } catch (err: any) {
       const msg = err?.message || "Error al conectar con el servidor.";
-      const isBlocked = /530|403|401|406|429|503|520|521|522|523|524|525|526|cloudflare|escudo|bloque/i.test(msg);
-      if (isBlocked) {
+      const issue = classifyResultsLinkError(msg);
+      if (issue) {
         let host = "el servidor";
         try {
           host = new URL(cleanLink).hostname;
@@ -412,8 +413,14 @@ export function UnifiedResultsImportHub({
           targetUrl: cleanLink,
           hostname: host,
         });
+        if (issue === "credits") setAllowBrowser(false);
+        setInputTab("paste");
+        toast.warning(issue === "credits"
+          ? "El lector protegido no tiene créditos disponibles. Abrimos la opción gratuita para pegar los resultados."
+          : "La página bloqueó la lectura automática. Abrimos la opción gratuita para pegar los resultados.");
+      } else {
+        toast.error(msg);
       }
-      toast.error(msg);
     } finally {
       setIsFetchingLink(false);
       setLinkProgressText(null);
@@ -780,19 +787,48 @@ export function UnifiedResultsImportHub({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
+            {blockedHostError && (
+              <div role="alert" className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-foreground">
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-primary" />
+                  <span>
+                    {classifyResultsLinkError(blockedHostError.message) === "credits"
+                      ? "Lectura protegida pausada por créditos"
+                      : `Cloudflare bloqueó la lectura automática en ${blockedHostError.hostname}`}
+                  </span>
+                </div>
+                <p className="leading-relaxed text-muted-foreground">
+                  {classifyResultsLinkError(blockedHostError.message) === "credits"
+                    ? "El lector de páginas protegidas alcanzó su saldo o límite de créditos. No necesitas comprar nada para continuar: abre los resultados oficiales, copia la tabla y pégala en la pestaña gratuita que ya dejamos abierta."
+                    : "Puedes continuar sin créditos: abre los resultados oficiales, copia la tabla y pégala en la pestaña gratuita que ya dejamos abierta."}
+                  {" "}No se ha guardado ningún resultado todavía.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button asChild size="sm" className="gap-1.5">
+                    <a href={blockedHostError.targetUrl} target="_blank" rel="noreferrer">
+                      Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={handlePasteFromClipboard} className="gap-1.5">
+                    <ClipboardPaste className="h-3.5 w-3.5" />
+                    Ya copié: pegar ahora
+                  </Button>
+                </div>
+              </div>
+            )}
             <Tabs value={inputTab} onValueChange={(v) => setInputTab(v as any)} className="space-y-4">
-              <TabsList className="grid w-full grid-cols-3 max-w-xl">
-                <TabsTrigger value="file" className="gap-2 text-xs font-semibold">
-                  <FileText className="h-4 w-4" />
-                  Subir Archivo
+              <TabsList className="grid h-auto w-full max-w-xl grid-cols-3">
+                <TabsTrigger value="file" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+                  <FileText className="h-4 w-4 shrink-0" />
+                  Archivo
                 </TabsTrigger>
-                <TabsTrigger value="link" className="gap-2 text-xs font-semibold">
-                  <Globe className="h-4 w-4" />
-                  Enlace Web ADAEL/FEVEDA
+                <TabsTrigger value="link" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+                  <Globe className="h-4 w-4 shrink-0" />
+                  Enlace web
                 </TabsTrigger>
-                <TabsTrigger value="paste" className="gap-2 text-xs font-semibold">
-                  <ClipboardPaste className="h-4 w-4" />
-                  Pegar Tabla de Texto
+                <TabsTrigger value="paste" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+                  <ClipboardPaste className="h-4 w-4 shrink-0" />
+                  Pegar gratis
                 </TabsTrigger>
               </TabsList>
 
@@ -1041,41 +1077,9 @@ export function UnifiedResultsImportHub({
                       onCheckedChange={(c) => setAllowBrowser(Boolean(c))}
                     />
                     <label htmlFor="allow-browser-hub" className="cursor-pointer">
-                      Activar modo navegador (recomendado si el sitio usa JavaScript dinámico o frameset)
+                      Usar lector para páginas protegidas (puede consumir créditos). La lectura directa y pegar texto son gratuitos.
                     </label>
                   </div>
-
-                  {/* ALERTA DE BLOQUEO 530 / CLOUDFLARE CON SOLUCIÓN DIRECTA */}
-                  {blockedHostError && (
-                    <div className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-xs space-y-2">
-                      <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
-                        <ShieldAlert className="h-4 w-4 shrink-0" />
-                        <span>Servidor protegido o no disponible (Error 530 / Firewall en {blockedHostError.hostname})</span>
-                      </div>
-                      <p className="text-muted-foreground">
-                        El servidor web bloqueó la conexión automática. Para solucionarlo en 5 segundos sin complicaciones:
-                      </p>
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setInputTab("paste")}
-                          className="h-7 text-xs gap-1.5"
-                        >
-                          <ClipboardPaste className="h-3.5 w-3.5" />
-                          Usar «Pegar Tabla de Texto» (100% Inmune)
-                        </Button>
-                        <a
-                          href={blockedHostError.targetUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-primary underline"
-                        >
-                          Abrir página en otra pestaña <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Lista de Campeonatos FEVEDA detectados si aplica */}
                   {fevedaMeets && (
@@ -1110,8 +1114,10 @@ export function UnifiedResultsImportHub({
 
               {/* TAB 3: PEGAR TABLA DE TEXTO DIRECTO (Inmune a 530) */}
               <TabsContent value="paste" className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Copia la tabla o reporte de resultados desde tu navegador o PDF y pégalo aquí:</span>
+                <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+                  <span className="leading-relaxed">
+                    Copia los resultados en la página oficial y pégalos aquí. En el teléfono, mantén pulsado el texto y elige «Seleccionar todo» y «Copiar»; en computadora usa Ctrl+A y Ctrl+C.
+                  </span>
                   <Button
                     type="button"
                     variant="outline"
@@ -1135,7 +1141,7 @@ export function UnifiedResultsImportHub({
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-xs text-muted-foreground">
-                    💡 <span className="font-medium">Ventaja:</span> Inmune a bloqueos 530, firewalls o CAPTCHAs.
+                    Procesamiento local en tu dispositivo: no usa el lector protegido ni consume sus créditos.
                   </span>
                   <Button
                     onClick={handleProcessPastedText}

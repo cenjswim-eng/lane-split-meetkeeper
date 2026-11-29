@@ -4,6 +4,19 @@ import { normalizeTeamCode } from "@/data/fevedaClubs";
 
 export interface RosterAthlete { id: string; first_name: string; last_name: string; birth_date: string | null; gender: string | null; federation_id: string | null; tm_athlete_id: string | null }
 
+export type ResultsLinkIssue = "credits" | "protection";
+
+/** Distinguishes a paid-reader availability failure from an ordinary site block. */
+export function classifyResultsLinkError(message: string): ResultsLinkIssue | null {
+  if (/no quedan créditos|sin créditos|límite de créditos|credit limit|not enough credits|payment_required|\b402\b/i.test(message)) {
+    return "credits";
+  }
+  if (/530|403|401|406|429|503|520|521|522|523|524|525|526|cloudflare|escudo|bloque/i.test(message)) {
+    return "protection";
+  }
+  return null;
+}
+
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 
 /** Converts an HTML results page (often Meet Manager <pre> text) into plain lines. */
@@ -69,9 +82,15 @@ export function filterToRoster(parsed: ParsedFile, roster: RosterAthlete[]) {
   const athletes = parsed.athletes.flatMap((a) => {
     let best: { r: RosterAthlete; score: number } | null = null, ambiguous = false;
     for (const r of roster) {
-      const { score, conflict } = matchScore(r, { id: a.key, first_name: a.firstName, last_name: a.lastName, birth_date: a.birthDate, gender: a.gender, federation_id: a.federationId });
+      // PDF results only provide an age; their January 1 birth date is an estimate,
+      // not a hard identity conflict when it agrees with the registered birth year.
+      const birthDate = a.key.startsWith("pdf:") && a.birthDate?.endsWith("-01-01") && r.birth_date?.startsWith(a.birthDate.slice(0, 4))
+        ? null
+        : a.birthDate;
+      const candidate = { ...a, birthDate };
+      const { score, conflict } = matchScore(r, { id: a.key, first_name: a.firstName, last_name: a.lastName, birth_date: birthDate, gender: a.gender, federation_id: a.federationId });
       if (conflict) continue;
-      const final = Math.max(score, truncatedScore(r, a));
+      const final = Math.max(score, truncatedScore(r, candidate));
       if (final >= HIGH_MATCH && (!best || final > best.score)) { best = { r, score: final }; ambiguous = false; }
       else if (best && final >= HIGH_MATCH && final === best.score) ambiguous = true;
     }

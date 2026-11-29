@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeResultsUrl } from "@/lib/feveda";
 
 const MAX_BYTES = 8_000_000;
+const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
 const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|.*\.local$|.*\.internal$)/i;
 
 const BROWSER_HEADERS = {
@@ -206,7 +207,7 @@ async function browserFetch(url: string): Promise<string> {
   if (!r.ok) {
     const body = await r.text();
     console.error(`Browser fetch failed [${r.status}]: ${body.slice(0, 300)}`);
-    if (r.status === 402 || /credit limit/i.test(body)) throw new Error("No quedan créditos para leer páginas protegidas. Revisa los créditos del espacio de trabajo.");
+    if (r.status === 402 || /credit limit|not enough credits|payment_required/i.test(body)) throw new Error(PROTECTED_CREDITS_MESSAGE);
     throw new Error(`La página está protegida y no se pudo abrir (error ${r.status}).`);
   }
   const j = (await r.json()) as { data?: { rawHtml?: string; metadata?: { statusCode?: number } }; rawHtml?: string };
@@ -227,7 +228,7 @@ async function gatewayJson(path: string, init?: RequestInit) {
   const body = await r.text();
   if (!r.ok) {
     console.error(`Browser batch failed [${r.status}]: ${body.slice(0, 300)}`);
-    if (r.status === 402 || /credit limit/i.test(body)) throw new Error("No quedan créditos para leer páginas protegidas. Revisa los créditos del espacio de trabajo.");
+    if (r.status === 402 || /credit limit|not enough credits|payment_required/i.test(body)) throw new Error(PROTECTED_CREDITS_MESSAGE);
     throw new Error(`No se pudieron abrir las pruebas protegidas (error ${r.status}).`);
   }
   return JSON.parse(body);

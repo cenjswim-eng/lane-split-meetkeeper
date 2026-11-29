@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { readPdfLines } from "@/lib/club-document";
 import { parseMeetManagerResults } from "@/lib/pdf-results";
 import { browserBatchStatus, fetchResultsLink, startBrowserBatch } from "@/lib/results-link.functions";
-import { commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo, type RosterAthlete } from "@/lib/results-link";
+import { classifyResultsLinkError, commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo, type RosterAthlete } from "@/lib/results-link";
 import { isFevedaDirectoryUrl, parseFevedaDirectory, normalizeResultsUrl, parseMeetUrlInfo, type FevedaMeet } from "@/lib/feveda";
 import type { ParsedFile } from "@/lib/hytek/types";
 
@@ -215,8 +215,14 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
       await finish(name, parsed);
     } catch (e) {
       const msg = (e as Error).message || "";
-      if (/530|403|401|406|429|503|520|521|522|523|524|525|526|cloudflare|escudo|bloque/i.test(msg)) {
+      const issue = classifyResultsLinkError(msg);
+      if (issue) {
         setBlockedError(msg);
+        if (issue === "credits") setAllowBrowser(false);
+        setMode("paste");
+        toast.warning(issue === "credits"
+          ? "El lector protegido no tiene créditos disponibles. Abrimos la opción gratuita para pegar los resultados."
+          : "La página bloqueó la lectura automática. Abrimos la opción gratuita para pegar los resultados.");
       } else {
         toast.error(msg);
       }
@@ -420,7 +426,7 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
       ) : (
         <div className="space-y-3">
           <div className="rounded-md border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground">
-            💡 <strong>100% inmune a bloqueos de Cloudflare:</strong> Abre la página de resultados en tu navegador (FEVEDA, Natación Venezuela o Meet Manager), selecciona el contenido de los resultados con <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl + A</kbd>, cópialo con <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl + C</kbd> y pégalo aquí. SwimLaneCoach extraerá en menos de 1 segundo solo las marcas de tus nadadores.
+            <strong>Opción gratuita:</strong> abre los resultados en tu navegador, selecciona y copia la tabla. En el teléfono, mantén pulsado el texto y elige «Seleccionar todo» y «Copiar»; en computadora usa <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl + A</kbd> y <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl + C</kbd>. Después pégala aquí para procesarla localmente, sin usar el lector protegido.
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
             <div>
@@ -484,10 +490,14 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
             <div className="space-y-2">
-              <div className="font-semibold">Protección Cloudflare / Antibot Detectada (Error 530 / 403)</div>
+              <div className="font-semibold">
+                {classifyResultsLinkError(blockedError) === "credits"
+                  ? "Lectura protegida pausada por créditos"
+                  : "Cloudflare bloqueó la lectura automática"}
+              </div>
               <p className="text-xs leading-relaxed opacity-90">
-                El servidor remoto de la competencia tiene activado un escudo antibot que rechaza las conexiones automáticas de servidores en la nube. 
-                Sin embargo, <strong>tu navegador personal sí puede abrirlo con normalidad</strong>.
+                Ya abrimos la opción gratuita. Abre los resultados en tu navegador, copia la tabla y pégala aquí;
+                no se ha guardado ningún resultado todavía.
               </p>
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Button

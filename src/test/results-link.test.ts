@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo } from "@/lib/results-link";
+import { classifyResultsLinkError, commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo } from "@/lib/results-link";
 import type { ParsedFile } from "@/lib/hytek/types";
 
 const base = (names: [string, string][]): ParsedFile => ({
@@ -10,6 +10,13 @@ const base = (names: [string, string][]): ParsedFile => ({
 });
 
 describe("results link", () => {
+  it("offers the free recovery when the protected reader has no credit availability", () => {
+    expect(classifyResultsLinkError("Protección Cloudflare detectada (error 403). El lector alcanzó su límite de créditos.")).toBe("credits");
+  });
+  it("distinguishes a site block from an unrelated parsing error", () => {
+    expect(classifyResultsLinkError("El sitio tiene activado un escudo Cloudflare (error 403).")).toBe("protection");
+    expect(classifyResultsLinkError("No se reconocieron tiempos de natación.")).toBeNull();
+  });
   it("keeps only registered athletes and adopts their identity", () => {
     const roster = [{ id: "a1", first_name: "Ezequiel", last_name: "Barreto", birth_date: "2010-01-02", gender: "M", federation_id: "V1", tm_athlete_id: null }];
     const r = filterToRoster(base([["Barreto", "Ezequiel A"], ["Pérez", "Luis"]]), roster);

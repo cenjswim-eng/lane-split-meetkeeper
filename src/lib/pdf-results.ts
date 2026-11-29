@@ -267,10 +267,10 @@ export function parseEventHeader(line: string) {
     maxAge = 18;
   } else if (/m[aá]xima|abierto|open|\bsenior\b/i.test(rest)) {
     minAge = 19;
-    maxAge = 99;
+    maxAge = null;
   } else if (/\bmaster\b/i.test(rest)) {
     minAge = 25;
-    maxAge = 99;
+    maxAge = null;
   }
 
   // 2. Detección por rangos numéricos si no fue establecido por nombre
@@ -285,7 +285,7 @@ export function parseEventHeader(line: string) {
       maxAge = +range[2]!;
     } else if (over) {
       minAge = +over[1]!;
-      maxAge = 99;
+      maxAge = null;
     } else if (under) {
       minAge = 0;
       maxAge = +under[1]!;
