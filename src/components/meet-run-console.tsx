@@ -19,7 +19,9 @@ import {LiveResultsPortal, type PortalEvent, type PortalSwimmerResult, type Port
 import {EVENT_STATUS_CONFIG, type EventLiveStatus, transitionEventStatus, recordLiveScratch, logLiveAuditEvent} from '@/lib/meet-engine/live-lifecycle';
 import {enqueueOfflineHeat, getOfflineTimingQueue, drainOfflineQueue, registerNetworkSyncListener} from '@/lib/meet-engine/offline-pool-sync';
 import {Badge} from '@/components/ui/badge';
-import {Wifi, WifiOff, UserMinus, QrCode, Cloud, CloudOff, Flame} from 'lucide-react';
+import {Dialog, DialogContent, DialogTrigger} from '@/components/ui/dialog';
+import {LiveServerLinkReader} from '@/components/imports/LiveServerLinkReader';
+import {Wifi, WifiOff, UserMinus, QrCode, Cloud, CloudOff, Flame, Radio} from 'lucide-react';
 interface LaneDraft {text:string;status:RunStatus;dqCode:string;splits:{distance:number;timeMs:number}[]}
 export function MeetRunConsole(){
  const {data}=useSuspenseQuery(seedingQuery),{data:results}=useSuspenseQuery(runResultsQuery);const client=useQueryClient();
@@ -28,6 +30,7 @@ export function MeetRunConsole(){
  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
  const [offlineCount, setOfflineCount] = useState(getOfflineTimingQueue().length);
  const [eventStatuses, setEventStatuses] = useState<Record<string, EventLiveStatus>>({});
+ const [liveServerOpen, setLiveServerOpen] = useState(false);
 
  useEffect(()=>{const id=setInterval(()=>{void client.invalidateQueries({queryKey:['meet-seeding']});},10000);return()=>clearInterval(id);},[client]);
  useEffect(()=>{const warn=(e:BeforeUnloadEvent)=>{if(dirty||running){e.preventDefault();}};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,running]);
@@ -272,30 +275,48 @@ export function MeetRunConsole(){
           </div>
           <h1 className="text-3xl font-bold">Ejecución del torneo</h1>
         </div>
-        {meet && (
-          <RunResultExport
-            prepare={async (kind) => {
-              if (data.relays.some((r) => r.meet_id === meetId && r.finals_time_ms != null)) {
-                throw new Error('Exportación de relevos pendiente de validación externa; no se omitirán equipos.');
-              }
-              const rows: ExportRow[] = results
-                .filter((r) => r.meet_id === meetId)
-                .map((r) => {
-                  const a = data.athletes.find((a) => a.id === r.athlete_id);
-                  const ev = data.events.find((e) => e.id === r.event_id);
-                  const club = data.clubs.find((c) => c.id === (r.scoring_club_id ?? a?.club_id));
-                  if (!a || !ev) throw new Error('Resultado sin identidad o prueba');
-                  if (r.is_exhibition) throw new Error('La exportación de EXH requiere validación externa; no se exportará como resultado puntuable.');
-                  return { ...r, athlete: { ...a, team_code: club?.team_code ?? 'UN' }, event: ev, splits: r.splits };
-                });
-              if (!rows.length) throw new Error('Sin resultados guardados');
-              const codes = [...new Set(rows.map((r) => r.athlete.team_code ?? 'UN'))];
-              const teams = codes.map((code) => ({ code, name: data.clubs.find((c) => c.team_code === code)?.full_name ?? code }));
-              const { officialRunFile } = await import('@/lib/hytek/run-results-export');
-              return officialRunFile(meet, rows, teams, kind);
-            }}
-          />
-        )}
+        <div className="flex items-center gap-2">
+          <Dialog open={liveServerOpen} onOpenChange={setLiveServerOpen}>
+            <DialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/40 bg-emerald-500/5 hover:bg-emerald-500/10"
+              >
+                <Radio className="h-3.5 w-3.5 animate-pulse" />
+                Live Server (Lector de Link)
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
+              <LiveServerLinkReader />
+            </DialogContent>
+          </Dialog>
+
+          {meet && (
+            <RunResultExport
+              prepare={async (kind) => {
+                if (data.relays.some((r) => r.meet_id === meetId && r.finals_time_ms != null)) {
+                  throw new Error('Exportación de relevos pendiente de validación externa; no se omitirán equipos.');
+                }
+                const rows: ExportRow[] = results
+                  .filter((r) => r.meet_id === meetId)
+                  .map((r) => {
+                    const a = data.athletes.find((a) => a.id === r.athlete_id);
+                    const ev = data.events.find((e) => e.id === r.event_id);
+                    const club = data.clubs.find((c) => c.id === (r.scoring_club_id ?? a?.club_id));
+                    if (!a || !ev) throw new Error('Resultado sin identidad o prueba');
+                    if (r.is_exhibition) throw new Error('La exportación de EXH requiere validación externa; no se exportará como resultado puntuable.');
+                    return { ...r, athlete: { ...a, team_code: club?.team_code ?? 'UN' }, event: ev, splits: r.splits };
+                  });
+                if (!rows.length) throw new Error('Sin resultados guardados');
+                const codes = [...new Set(rows.map((r) => r.athlete.team_code ?? 'UN'))];
+                const teams = codes.map((code) => ({ code, name: data.clubs.find((c) => c.team_code === code)?.full_name ?? code }));
+                const { officialRunFile } = await import('@/lib/hytek/run-results-export');
+                return officialRunFile(meet, rows, teams, kind);
+              }}
+            />
+          )}
+        </div>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">

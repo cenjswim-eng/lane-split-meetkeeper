@@ -21,6 +21,7 @@ import {
   FileText,
   ClipboardPaste,
   Trophy,
+  Radio,
   Users,
   CheckCircle2,
   AlertCircle,
@@ -101,6 +102,7 @@ import {
   executeUnifiedImport,
   type UnifiedImportResult,
 } from "@/lib/unified-import";
+import { LiveServerLinkReader } from "@/components/imports/LiveServerLinkReader";
 
 interface UnifiedResultsImportHubProps {
   onSuccess?: (result: UnifiedImportResult) => void;
@@ -130,8 +132,8 @@ export function UnifiedResultsImportHub({
   const myClubName = profile?.club?.name || "Mi Club";
   const myClubState = profile?.club?.region_lsc || "Lara";
 
-  // Tab de entrada: archivo | enlace | texto
-  const [inputTab, setInputTab] = useState<"file" | "link" | "paste">("file");
+  // Tab de entrada: archivo | enlace | live-server | texto
+  const [inputTab, setInputTab] = useState<"file" | "link" | "live-server" | "paste">("file");
 
   // Estado del Archivo / Drag & Drop
   const [isDragging, setIsDragging] = useState(false);
@@ -817,18 +819,25 @@ export function UnifiedResultsImportHub({
               </div>
             )}
             <Tabs value={inputTab} onValueChange={(v) => setInputTab(v as any)} className="space-y-4">
-              <TabsList className="grid h-auto w-full max-w-xl grid-cols-3">
-                <TabsTrigger value="file" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+              <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 max-w-2xl h-auto gap-1 p-1">
+                <TabsTrigger value="file" className="min-h-10 gap-1.5 px-2 text-xs font-semibold py-2">
                   <FileText className="h-4 w-4 shrink-0" />
-                  Archivo
+                  Subir Archivo
                 </TabsTrigger>
-                <TabsTrigger value="link" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+                <TabsTrigger value="link" className="min-h-10 gap-1.5 px-2 text-xs font-semibold py-2">
                   <Globe className="h-4 w-4 shrink-0" />
-                  Enlace web
+                  Enlace Web
                 </TabsTrigger>
-                <TabsTrigger value="paste" className="min-h-10 gap-1.5 px-2 text-xs font-semibold">
+                <TabsTrigger
+                  value="live-server"
+                  className="min-h-10 gap-1.5 px-2 text-xs font-semibold py-2 text-emerald-600 dark:text-emerald-400"
+                >
+                  <Radio className="h-4 w-4 shrink-0 animate-pulse" />
+                  Live Server (En Vivo)
+                </TabsTrigger>
+                <TabsTrigger value="paste" className="min-h-10 gap-1.5 px-2 text-xs font-semibold py-2">
                   <ClipboardPaste className="h-4 w-4 shrink-0" />
-                  Pegar gratis
+                  Pegar Tabla Gratis
                 </TabsTrigger>
               </TabsList>
 
@@ -884,6 +893,30 @@ export function UnifiedResultsImportHub({
               {/* TAB 2: ENLACE WEB OFICIAL (ADAEL / FEVEDA) */}
               <TabsContent value="link" className="space-y-4">
                 <div className="space-y-3">
+                  {/* Banner de Invitación a Live Server si el torneo está en curso */}
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10">
+                    <div className="flex items-center gap-2">
+                      <Radio className="h-4 w-4 text-emerald-600 animate-pulse shrink-0" />
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                          ¿El torneo se está disputando en vivo ahora mismo?
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          Activa el <strong>Live Server</strong> para escuchar y sincronizar este enlace en tiempo real serie a serie sin dar clics repetitivos.
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setInputTab("live-server")}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs gap-1.5 shrink-0 shadow-sm font-semibold"
+                    >
+                      <Radio className="h-3.5 w-3.5" />
+                      Abrir en Live Server
+                    </Button>
+                  </div>
+
                   <div className="flex flex-col sm:flex-row gap-2">
                     <div className="relative flex-1">
                       <Link2 className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -1112,7 +1145,14 @@ export function UnifiedResultsImportHub({
                 </div>
               </TabsContent>
 
-              {/* TAB 3: PEGAR TABLA DE TEXTO DIRECTO (Inmune a 530) */}
+              {/* TAB 3: LIVE SERVER — LECTURA EN TIEMPO REAL */}
+              <TabsContent value="live-server" className="space-y-4">
+                <LiveServerLinkReader
+                  initialUrl={linkUrl.trim() || "http://www.adael.com.ve/3erEstadalADAEL2026/"}
+                />
+              </TabsContent>
+
+              {/* TAB 4: PEGAR TABLA DE TEXTO DIRECTO (Inmune a 530) */}
               <TabsContent value="paste" className="space-y-3">
                 <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                   <span className="leading-relaxed">
