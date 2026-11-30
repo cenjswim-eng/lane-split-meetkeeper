@@ -21,6 +21,7 @@ import {
   htmlToLines,
   commaTimes,
   filterParsedByClubCodes,
+  fetchLinkResilient,
 } from "@/lib/results-link";
 import { parseMeetManagerResults } from "@/lib/pdf-results";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
@@ -128,12 +129,12 @@ export async function pollLiveMeetLink(params: {
   const startTime = Date.now();
   const cleanUrl = normalizeResultsUrl(params.url.trim());
   const targetClubNorm = normalizeTeamCode(params.myClubCode || "JSWIM").code;
+  const safeFetch = (u: string) =>
+    fetchLinkResilient(u, params.fetchFn, { allowBrowser: params.allowBrowser });
 
   try {
     // 1. Descarga el índice raíz del torneo
-    const rootRes = await params.fetchFn({
-      data: { url: cleanUrl, allowBrowser: params.allowBrowser },
-    });
+    const rootRes = await safeFetch(cleanUrl);
 
     let indexHtml = rootRes.kind === "html" ? rootRes.html || "" : "";
     let indexUrl = rootRes.url;
@@ -146,9 +147,7 @@ export async function pollLiveMeetLink(params: {
         (/<frameset/i.test(indexHtml) ? new URL("evtindex.htm", indexUrl).toString() : null);
       if (!frame || visited.has(frame)) break;
       visited.add(frame);
-      const idxRes = await params.fetchFn({
-        data: { url: frame, allowBrowser: params.allowBrowser },
-      });
+      const idxRes = await safeFetch(frame);
       if (idxRes.kind !== "html") break;
       indexHtml = idxRes.html || "";
       indexUrl = idxRes.url;
@@ -215,9 +214,7 @@ export async function pollLiveMeetLink(params: {
         const pageUrl = newPages[i];
         if (!pageUrl) continue;
         try {
-          const res = await params.fetchFn({
-            data: { url: pageUrl, allowBrowser: params.allowBrowser },
-          });
+          const res = await safeFetch(pageUrl);
           if (res.kind === "html" && res.html) {
             newHtmls.push(res.html);
           }

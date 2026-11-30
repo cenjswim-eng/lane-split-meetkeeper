@@ -85,6 +85,7 @@ import {
   meetEventPages,
   extractAllClubsFromParsed,
   type DetectedMeetClub,
+  fetchLinkResilient,
 } from "@/lib/results-link";
 import {
   isFevedaDirectoryUrl,
@@ -274,13 +275,19 @@ export function UnifiedResultsImportHub({
     setIsFetchingLink(true);
     setLinkProgressText("Conectando con el servidor de natación...");
 
+    const safeFetchLink = (u: string) =>
+      fetchLinkResilient(u, fetchLink, {
+        allowBrowser,
+        onProgress: (msg) => setLinkProgressText(msg),
+      });
+
     try {
       // Directorio FEVEDA
       if (isFevedaDirectoryUrl(cleanLink)) {
         setLinkProgressText("Consultando índice de torneos FEVEDA...");
-        const res = await fetchLink({ data: { url: cleanLink, allowBrowser } });
+        const res = await safeFetchLink(cleanLink);
         if (res.kind === "html") {
-          const meets = parseFevedaDirectory(res.html, res.url);
+          const meets = parseFevedaDirectory(res.html || "", res.url);
           if (meets.length > 0) {
             setFevedaMeets(meets);
             toast.info(`Se encontraron ${meets.length} campeonatos en FEVEDA. Selecciona uno abajo.`);
@@ -291,8 +298,8 @@ export function UnifiedResultsImportHub({
         }
       }
 
-      // Descarga de HTML o PDF
-      const res = await fetchLink({ data: { url: cleanLink, allowBrowser } });
+      // Descarga de HTML o PDF con resiliencia multitúnel
+      const res = await safeFetchLink(cleanLink);
       const urlInfo = parseMeetUrlInfo(cleanLink);
       const name =
         urlInfo.meetName ||
@@ -308,11 +315,11 @@ export function UnifiedResultsImportHub({
 
       if (res.kind === "pdf") {
         setLinkProgressText("Extrayendo texto del PDF oficial...");
-        const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(res.base64 || ""), (c) => c.charCodeAt(0));
         lines = await readPdfLines(new File([bytes], `${name}.pdf`, { type: "application/pdf" }));
       } else {
         // Meet Manager web results: seguir recursivamente hasta encontrar el marco con las pruebas
-        let indexHtml = res.html;
+        let indexHtml = res.html || "";
         let indexUrl = res.url;
         let protectedSite = res.via === "browser";
         const visited = new Set([indexUrl]);
@@ -324,16 +331,16 @@ export function UnifiedResultsImportHub({
           if (!frame || visited.has(frame)) break;
           visited.add(frame);
           setLinkProgressText("Siguiendo estructura de pruebas del torneo...");
-          const idx = await fetchLink({ data: { url: frame, allowBrowser } });
+          const idx = await safeFetchLink(frame);
           if (idx.kind !== "html") break;
-          indexHtml = idx.html;
+          indexHtml = idx.html || "";
           indexUrl = idx.url;
           protectedSite ||= idx.via === "browser";
         }
 
         const pages = meetEventPages(indexHtml, indexUrl);
         if (pages.length) {
-          info = meetIndexInfo(res.html, indexHtml);
+          info = meetIndexInfo(res.html || "", indexHtml);
           const htmls: string[] = new Array(pages.length).fill("");
           let done = 0;
           let next = 0;
@@ -380,7 +387,7 @@ export function UnifiedResultsImportHub({
                   const pageUrl = pages[i];
                   if (!pageUrl) break;
                   try {
-                    const r = await fetchLink({ data: { url: pageUrl, allowBrowser } });
+                    const r = await safeFetchLink(pageUrl);
                     if (r.kind === "html" && r.html) {
                       htmls[i] = r.html;
                     }
@@ -401,8 +408,8 @@ export function UnifiedResultsImportHub({
 
           lines = validHtmls.flatMap((h) => htmlToLines(h));
         } else if (!lines.length) {
-          lines = htmlToLines(res.html);
-          info = meetIndexInfo(res.html, res.html);
+          lines = htmlToLines(res.html || "");
+          info = meetIndexInfo(res.html || "", res.html || "");
         }
       }
 
@@ -423,24 +430,19 @@ export function UnifiedResultsImportHub({
     } catch (err: any) {
       const msg = err?.message || "Error al conectar con el servidor.";
       const issue = classifyResultsLinkError(msg);
-      if (issue) {
-        let host = "el servidor";
-        try {
-          host = new URL(cleanLink).hostname;
-        } catch {}
-        setBlockedHostError({
-          message: msg,
-          targetUrl: cleanLink,
-          hostname: host,
-        });
-        if (issue === "credits") setAllowBrowser(false);
-        setInputTab("paste");
-        toast.info(
-          "El enlace requiere acceso directo del navegador. Hemos preparado la opción para extraer los resultados al instante sin límites ni créditos."
-        );
-      } else {
-        toast.error(msg);
-      }
+      let host = "el servidor";
+      try {
+        host = new URL(cleanLink).hostname;
+      } catch {}
+      setBlockedHostError({
+        message: msg,
+        targetUrl: cleanLink,
+        hostname: host,
+      });
+      if (issue === "credits") setAllowBrowser(false);
+      toast.info(
+        `El servidor de ${host} requiere lectura directa. Tienes activa la opción instantánea sin límites ni créditos.`
+      );
     } finally {
       setIsFetchingLink(false);
       setLinkProgressText(null);
@@ -1198,6 +1200,35 @@ export function UnifiedResultsImportHub({
                             </Button>
                           </div>
                         ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Tarjeta de Solución Inmediata si el servidor requiere navegador directo */}
+                  {blockedHostError && (
+                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3 shadow-xs animate-in fade-in-50">
+                      <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
+                        <Sparkles className="h-4 w-4 text-primary shrink-0" />
+                        <span>Extracción Rápida Asistida para {blockedHostError.hostname} (100% Gratuita)</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        Este servidor tiene activo un escudo de red que requiere lectura directa desde tu navegador. Ya dejamos todo listo para que no consumas créditos ni saldo:
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button asChild size="sm" variant="outline" className="gap-1.5 font-semibold text-xs">
+                          <a href={blockedHostError.targetUrl} target="_blank" rel="noreferrer">
+                            Paso 1: Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleAutoClipboardExtract}
+                          className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
+                        >
+                          <ClipboardPaste className="h-3.5 w-3.5" />
+                          Paso 2: Extraer del Portapapeles (1 Clic)
+                        </Button>
                       </div>
                     </div>
                   )}

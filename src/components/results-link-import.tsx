@@ -9,7 +9,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { readPdfLines } from "@/lib/club-document";
 import { parseMeetManagerResults } from "@/lib/pdf-results";
 import { browserBatchStatus, fetchResultsLink, startBrowserBatch } from "@/lib/results-link.functions";
-import { classifyResultsLinkError, commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo, type RosterAthlete } from "@/lib/results-link";
+import {
+  classifyResultsLinkError,
+  commaTimes,
+  filterToRoster,
+  htmlToLines,
+  indexFrameUrl,
+  meetEventPages,
+  meetIndexInfo,
+  type RosterAthlete,
+  fetchLinkResilient,
+} from "@/lib/results-link";
 import { isFevedaDirectoryUrl, parseFevedaDirectory, normalizeResultsUrl, parseMeetUrlInfo, type FevedaMeet } from "@/lib/feveda";
 import type { ParsedFile } from "@/lib/hytek/types";
 
@@ -89,12 +99,18 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
       const link = normalizeResultsUrl(inputUrl);
       setUrl(link);
 
+      const safeFetchLink = (u: string) =>
+        fetchLinkResilient(u, fetchLink, {
+          allowBrowser,
+          onProgress: (m) => setProgress(m),
+        });
+
       // 1. Check if it's the FEVEDA results portal directory
       if (isFevedaDirectoryUrl(link)) {
         setProgress("Consultando portal FEVEDA…");
-        const res = await fetchLink({ data: { url: link, allowBrowser } });
+        const res = await safeFetchLink(link);
         if (res.kind === "html") {
-          const meets = parseFevedaDirectory(res.html, res.url);
+          const meets = parseFevedaDirectory(res.html || "", res.url);
           if (meets.length > 0) {
             setFevedaMeets(meets);
             setSummary(`Directorio FEVEDA cargado con éxito: ${meets.length} campeonatos encontrados. Elige abajo el torneo para extraer las marcas de tus atletas:`);
@@ -103,8 +119,8 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
         }
       }
 
-      // 2. Fetch the meet URL (PDF or Meet Manager HTML)
-      const res = await fetchLink({ data: { url: link, allowBrowser } });
+      // 2. Fetch the meet URL (PDF or Meet Manager HTML) con resiliencia multitúnel
+      const res = await safeFetchLink(link);
       const urlMeta = parseMeetUrlInfo(link);
       const name = customName || urlMeta.meetName || decodeURIComponent(new URL(res.url).pathname.split("/").filter(Boolean).pop() ?? "Resultados").replace(/\.(pdf|html?)$/i, "") || "Resultados";
       let lines: string[];
@@ -112,25 +128,25 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
       let info: ReturnType<typeof meetIndexInfo> | null = null;
 
       if (res.kind === "pdf") {
-        const bytes = Uint8Array.from(atob(res.base64), (c) => c.charCodeAt(0));
+        const bytes = Uint8Array.from(atob(res.base64 || ""), (c) => c.charCodeAt(0));
         lines = await readPdfLines(new File([bytes], `${name}.pdf`, { type: "application/pdf" }));
       } else {
         // Meet Manager web results: open the event index and read each event page
-        let indexHtml = res.html, indexUrl = res.url, protectedSite = res.via === "browser";
+        let indexHtml = res.html || "", indexUrl = res.url, protectedSite = res.via === "browser";
         const visited = new Set([indexUrl]);
         for (let depth = 0; depth < 5 && !meetEventPages(indexHtml, indexUrl).length; depth++) {
           const frame = indexFrameUrl(indexHtml, indexUrl) ?? (/<frameset/i.test(indexHtml) ? new URL("evtindex.htm", indexUrl).toString() : null);
           if (!frame || visited.has(frame)) break;
           visited.add(frame);
-          const idx = await fetchLink({ data: { url: frame, allowBrowser } });
+          const idx = await safeFetchLink(frame);
           if (idx.kind !== "html") break;
-          indexHtml = idx.html;
+          indexHtml = idx.html || "";
           indexUrl = idx.url;
           protectedSite ||= idx.via === "browser";
         }
         const pages = meetEventPages(indexHtml, indexUrl);
         if (pages.length) {
-          info = meetIndexInfo(res.html, indexHtml);
+          info = meetIndexInfo(res.html || "", indexHtml);
           const htmls: string[] = new Array(pages.length).fill("");
           let done = 0, next = 0;
           setProgress(`0/${pages.length}`);
@@ -141,8 +157,8 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
                 const pageUrl = pages[i];
                 if (!pageUrl) break;
                 try {
-                  const r = await fetchLink({ data: { url: pageUrl, allowBrowser } });
-                  if (r.kind === "html") htmls[i] = r.html;
+                  const r = await safeFetchLink(pageUrl);
+                  if (r.kind === "html" && r.html) htmls[i] = r.html;
                 } catch {
                   /* retry */
                 }

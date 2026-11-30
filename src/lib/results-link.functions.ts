@@ -64,6 +64,27 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
       throw last ?? new Error("fetch failed");
     };
 
+    const fetchViaMirror = async (targetUrl: string): Promise<Response | null> => {
+      const mirrors = [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
+      ];
+      for (const mUrl of mirrors) {
+        try {
+          const mr = await fetch(mUrl, {
+            signal: AbortSignal.timeout(12_000),
+            headers: {
+              Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8",
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
+            },
+          });
+          if (mr.ok) return mr;
+        } catch {}
+      }
+      return null;
+    };
+
     let res: Response | null = null;
     let finalRequestUrl = data.url;
 
@@ -141,12 +162,25 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
         }
       }
     } catch {
-      if (!data.allowBrowser || /\.pdf(?:\?|$)/i.test(data.url)) {
-        throw new Error(
-          "No se pudo conectar con el servidor de resultados. Puedes descargar el archivo o copiar la tabla en tu navegador y pegarla directamente."
-        );
+      const mirrorRes = await fetchViaMirror(finalRequestUrl);
+      if (mirrorRes && mirrorRes.ok) {
+        res = mirrorRes;
+      } else {
+        if (!data.allowBrowser || /\.pdf(?:\?|$)/i.test(data.url)) {
+          throw new Error(
+            "No se pudo conectar con el servidor de resultados. Puedes descargar el archivo o copiar la tabla en tu navegador y pegarla directamente."
+          );
+        }
+        return { kind: "html" as const, html: await browserFetch(data.url), url: data.url, via: "browser" as const };
       }
-      return { kind: "html" as const, html: await browserFetch(data.url), url: data.url, via: "browser" as const };
+    }
+
+    // Si la conexión directa fue bloqueada (WAF, 403, 530), intentar rescate por espejo transparente
+    if (!res || !res.ok) {
+      const mirrorRes = await fetchViaMirror(finalRequestUrl);
+      if (mirrorRes && mirrorRes.ok) {
+        res = mirrorRes;
+      }
     }
 
     if (!res || !res.ok) {

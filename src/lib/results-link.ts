@@ -355,3 +355,92 @@ export function filterParsedByClubCodes(
     warnings: parsed.warnings.filter((w) => !/fecha de nacimiento/.test(w)),
   };
 }
+
+export interface ResilientLinkResponse {
+  kind: "html" | "pdf";
+  html?: string;
+  base64?: string;
+  url: string;
+  via: "direct" | "browser" | "proxy";
+}
+
+/**
+ * Lector resiliente multinivel para enlaces web de torneos (ADAEL, FEVEDA, Meet Manager).
+ * Evita bloqueos de servidor, límites de créditos o escudos Cloudflare ejecutando:
+ * 1. Petición del servidor (fetchResultsLink con proxies de respaldo).
+ * 2. Si falla por WAF/Cloudflare/403/530 o créditos: túnel cliente directo con proxies gratuitos (allorigins, corsproxy, codetabs).
+ * 3. Fetch directo desde el navegador del usuario (si el servidor local/LAN lo admite).
+ */
+export async function fetchLinkResilient(
+  url: string,
+  serverFetchFn: (args: { data: { url: string; allowBrowser?: boolean } }) => Promise<any>,
+  options?: {
+    allowBrowser?: boolean;
+    onProgress?: (message: string) => void;
+  }
+): Promise<ResilientLinkResponse> {
+  // 1. Intento principal con la función del servidor
+  try {
+    const res = await serverFetchFn({
+      data: { url, allowBrowser: options?.allowBrowser ?? false },
+    });
+    if (res && (res.html || res.base64)) {
+      return { ...res, via: res.via || "direct" };
+    }
+  } catch (serverErr: any) {
+    options?.onProgress?.("Conectando mediante túnel directo sin límites ni créditos...");
+
+    // 2. Proxies transparentes desde el navegador del usuario
+    const proxies = [
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+      `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
+      `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
+    ];
+
+    for (const proxyUrl of proxies) {
+      try {
+        const resp = await fetch(proxyUrl, {
+          signal: AbortSignal.timeout(15_000),
+          headers: { Accept: "*/*" },
+        });
+        if (!resp.ok) continue;
+
+        const contentType = resp.headers.get("content-type") || "";
+        const isPdf = contentType.includes("pdf") || /\.pdf(?:\?|$)/i.test(url);
+
+        if (isPdf) {
+          const buf = new Uint8Array(await resp.arrayBuffer());
+          let bin = "";
+          for (let i = 0; i < buf.length; i += 0x8000) {
+            bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+          }
+          return { kind: "pdf", base64: btoa(bin), url, via: "proxy" };
+        }
+
+        const text = await resp.text();
+        if (text && text.trim().length > 30) {
+          return { kind: "html", html: text, url, via: "proxy" };
+        }
+      } catch {
+        // probar siguiente túnel
+      }
+    }
+
+    // 3. Intento directo desde el cliente
+    try {
+      const directResp = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      if (directResp.ok) {
+        const text = await directResp.text();
+        if (text && text.trim().length > 30) {
+          return { kind: "html", html: text, url, via: "direct" };
+        }
+      }
+    } catch {}
+
+    // Si fallaron los túneles automáticos, relanzar el error para activación asistida
+    throw serverErr;
+  }
+
+  throw new Error("No se obtuvo respuesta del enlace ni de los túneles.");
+}
+
