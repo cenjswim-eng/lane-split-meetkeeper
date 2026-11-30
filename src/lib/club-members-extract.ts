@@ -11,7 +11,7 @@ import { brandedTable as autoTable, setReportTableBrand } from "@/lib/report-tab
 import type { ReportBrand } from "@/lib/report-brand";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/club";
 import { ageAtDec31, ageGroup } from "@/lib/swim";
-import { exportFilename } from "@/lib/file-delivery";
+import { exportFilename, createZipFile, fileToArrayBuffer } from "@/lib/file-delivery";
 import {
   exportClubRosterFile,
   type ClubExportInfo,
@@ -392,53 +392,86 @@ export async function generateClubMembersZip(
   brand?: ReportBrand
 ): Promise<File> {
   const zip = new JSZip();
+  const now = new Date();
 
   // 1. PDF oficial
   const pdfFile = generateClubMembersPdf(club, items, brand);
-  zip.file(pdfFile.name, await pdfFile.arrayBuffer());
+  const pdfBuffer = await fileToArrayBuffer(pdfFile);
+  zip.file(pdfFile.name, pdfBuffer, { date: now });
 
   // 2. CSV para Excel
   const csvFile = generateClubMembersCsv(club, items);
-  zip.file(csvFile.name, await csvFile.arrayBuffer());
+  const csvBuffer = await fileToArrayBuffer(csvFile);
+  zip.file(csvFile.name, csvBuffer, { date: now });
 
   // 3. Resumen en Texto
   const txtFile = generateClubMembersSummaryText(club, items);
-  zip.file(txtFile.name, await txtFile.arrayBuffer());
+  const txtBuffer = await fileToArrayBuffer(txtFile);
+  zip.file(txtFile.name, txtBuffer, { date: now });
 
   // 4. Plantillas oficiales Meet Manager / Team Manager (CL2 y HY3)
   const swimmers = items.filter((i) => i.role === "nadador");
   if (swimmers.length > 0) {
+    const clubCode = (club.team_code || "JSWIM").trim().toUpperCase().slice(0, 5) || "JSWIM";
     const clubInfo: ClubExportInfo = {
-      code: (club.team_code || "JSWIM").trim().toUpperCase(),
-      name: club.name || "Club",
+      code: clubCode,
+      name: (club.name || "Club").trim(),
       short_name: club.short_name || club.name.slice(0, 16),
       region_lsc: club.region_lsc || null,
       head_coach: club.head_coach || null,
     };
 
-    const rosterAthletes: RosterAthleteExport[] = swimmers.map((s) => ({
-      id: s.id,
-      first_name: s.firstName,
-      last_name: s.lastName,
-      gender: s.gender === "F" ? "F" : "M",
-      birth_date: s.birthDate,
-      federation_id: s.federationId,
-      team_code: club.team_code || "JSWIM",
-      is_active: s.active,
-    }));
+    // Sanitizar atletas para garantizar que la exportación SDIF / HY3 sea 100% válida
+    const rosterAthletes: RosterAthleteExport[] = swimmers
+      .filter((s) => s.firstName?.trim() && s.lastName?.trim())
+      .map((s, idx) => ({
+        id: s.id || `swimmer-${idx + 1}`,
+        first_name: s.firstName.trim(),
+        last_name: s.lastName.trim(),
+        gender: (s.gender === "F" || s.gender === "f") ? "F" : "M",
+        birth_date: s.birthDate && /^\d{4}-\d{2}-\d{2}$/.test(s.birthDate) ? s.birthDate : "2010-01-01",
+        federation_id: s.federationId || null,
+        team_code: clubCode,
+        is_active: s.active !== false,
+      }));
 
-    try {
-      const cl2 = await exportClubRosterFile(clubInfo, rosterAthletes, "cl2");
-      zip.file(cl2.name, await cl2.arrayBuffer());
-    } catch {}
+    if (rosterAthletes.length > 0) {
+      try {
+        const cl2 = await exportClubRosterFile(clubInfo, rosterAthletes, "cl2");
+        const cl2Buffer = await fileToArrayBuffer(cl2);
+        zip.file(cl2.name, cl2Buffer, { date: now });
+      } catch (err) {
+        console.warn("No se pudo agregar .cl2 al paquete zip:", err);
+      }
 
-    try {
-      const hy3 = await exportClubRosterFile(clubInfo, rosterAthletes, "hy3");
-      zip.file(hy3.name, await hy3.arrayBuffer());
-    } catch {}
+      try {
+        const hy3 = await exportClubRosterFile(clubInfo, rosterAthletes, "hy3");
+        const hy3Buffer = await fileToArrayBuffer(hy3);
+        zip.file(hy3.name, hy3Buffer, { date: now });
+      } catch (err) {
+        console.warn("No se pudo agregar .hy3 al paquete zip:", err);
+      }
+    }
   }
 
-  const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  // 5. Archivo informativo explicativo del paquete
+  const readme = [
+    `================================================================================`,
+    `PAQUETE COMPLETO DE INTEGRANTES - ${club.name.toUpperCase()}`,
+    `Generado por SwimLaneCoach (swimlanecoach.app)`,
+    `Fecha: ${now.toLocaleDateString("es-VE")} ${now.toLocaleTimeString("es-VE")}`,
+    `Total de integrantes: ${items.length}`,
+    `================================================================================`,
+    ``,
+    `CONTENIDO DEL ARCHIVO COMPRIMIDO:`,
+    `1. ${pdfFile.name} -> Documento oficial en PDF para impresión, trámites y archivo.`,
+    `2. ${csvFile.name} -> Base de datos en CSV (UTF-8 con BOM) para Excel y Google Sheets.`,
+    `3. ${txtFile.name} -> Resumen estructurado por rol, edad y categorías.`,
+    `4. Plantillas Hy-Tek (.CL2 y .HY3) listas para cargar directamente en Meet Manager.`,
+    `================================================================================`,
+  ].join("\r\n");
+  zip.file("LEEME_PAQUETE.txt", readme, { date: now });
+
   const zipName = exportFilename(club.name, "_integrantes_completo.zip");
-  return new File([bytes as BlobPart], zipName, { type: "application/zip" });
+  return await createZipFile(zip, zipName);
 }

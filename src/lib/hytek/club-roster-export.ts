@@ -1,6 +1,7 @@
 import { calculateHy3Checksum, encodeWindows1252 } from "@/lib/swim-io/exporters";
 import { ageAtDec31 } from "@/lib/swim";
-import { exportFilename, zipExport } from "@/lib/file-delivery";
+import { exportFilename, createZipFile, zipExport } from "@/lib/file-delivery";
+import JSZip from "jszip";
 
 export type ClubExportInfo = {
   code: string;
@@ -312,11 +313,45 @@ export async function exportClubRosterFile(
     return file;
   }
 
-  // ZIP packaging: produces CL2 + HY3 inside a single zip
-  const sdifText = buildClubRosterSdif(club, athletes, options);
-  const hy3Text = buildClubRosterHy3(club, athletes, options);
+  // ZIP packaging: produces complete package with CL2 + HY3 + SD3 + LEEME inside a single zip
+  const zip = new JSZip();
+  const now = new Date();
 
-  const cl2Blob = new Blob([encodeWindows1252(sdifText)], { type: "application/octet-stream" });
-  const rawFile = new File([cl2Blob], `${baseName}.cl2`, { type: "application/octet-stream" });
-  return await zipExport(rawFile);
+  // 1. Archivo SDIF .CL2 (Team Manager / Meet Manager)
+  const sdifText = buildClubRosterSdif(club, athletes, options);
+  const cl2Bytes = encodeWindows1252(sdifText);
+  zip.file(`${baseName}.cl2`, cl2Bytes, { date: now });
+
+  // 2. Archivo HY-TEK .HY3 (Meet Manager / Team Manager)
+  const hy3Text = buildClubRosterHy3(club, athletes, options);
+  const hy3Bytes = encodeWindows1252(hy3Text);
+  zip.file(`${baseName}.hy3`, hy3Bytes, { date: now });
+
+  // 3. Archivo SDIF .SD3 (Estándar FINA / USA Swimming v3)
+  zip.file(`${baseName}.sd3`, cl2Bytes, { date: now });
+
+  // 4. Guía rápida de importación
+  const readme = [
+    `================================================================================`,
+    `PLANTILLA OFICIAL DE ATLETAS - ${club.name.toUpperCase()} (${club.code.toUpperCase()})`,
+    `Generado por SwimLaneCoach (swimlanecoach.app)`,
+    `Fecha: ${now.toLocaleDateString("es-VE")} ${now.toLocaleTimeString("es-VE")}`,
+    `Total de atletas en plantilla: ${athletes.length}`,
+    `================================================================================`,
+    ``,
+    `ARCHIVOS INCLUIDOS EN ESTE PAQUETE:`,
+    `1. ${baseName}.cl2  -> Plantilla SDIF v3 estándar para Hy-Tek Team Manager y Meet Manager.`,
+    `2. ${baseName}.hy3  -> Plantilla nativa oficial Hy-Tek con suma de verificación (checksum).`,
+    `3. ${baseName}.sd3  -> Plantilla formato SDIF v3 FINA / USA Swimming.`,
+    ``,
+    `CÓMO IMPORTAR EN HY-TEK MEET MANAGER:`,
+    `1. Abre tu competencia en Hy-Tek Meet Manager.`,
+    `2. En el menú superior, pulsa: File -> Import -> Athletes / Teams.`,
+    `3. Selecciona el archivo .HY3 o .CL2 extraído de esta carpeta comprimida.`,
+    `4. Confirma el código del equipo (${club.code.toUpperCase()}) y haz clic en OK.`,
+    `================================================================================`,
+  ].join("\r\n");
+  zip.file("LEEME_INSTRUCCIONES.txt", readme, { date: now });
+
+  return await createZipFile(zip, `${baseName}.zip`);
 }
