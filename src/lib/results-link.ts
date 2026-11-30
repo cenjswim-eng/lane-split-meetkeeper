@@ -286,14 +286,34 @@ export function extractAllClubsFromParsed(
   return Array.from(clubMap.values()).sort((a, b) => b.resultCount - a.resultCount);
 }
 
+import {
+  filterParsedWithResolver,
+  type DBSwimmer,
+  type FilterParsedWithResolverOutput,
+} from "@/lib/hytek-bridge";
+
+export {
+  filterParsedWithResolver,
+  type DBSwimmer,
+  type FilterParsedWithResolverOutput,
+};
+
 /**
  * Filtra el archivo parseado para conservar únicamente los nadadores y marcas
  * pertenecientes a los códigos de clubes seleccionados (ej. clubes rivales).
+ * Si se proporcionan nadadores registrados del club (dbSwimmers), utiliza
+ * SwimmerIdentityResolver para rescatar atletas del club que nadaron bajo
+ * otros códigos (ej. ADAEL, LAR, UNAT) y omitir atletas externos.
  */
 export function filterParsedByClubCodes(
   parsed: ParsedFile,
-  selectedClubCodes: string[]
+  selectedClubCodes: string[],
+  dbSwimmers?: DBSwimmer[]
 ): ParsedFile {
+  if (dbSwimmers && dbSwimmers.length > 0) {
+    return filterParsedWithResolver(parsed, selectedClubCodes, dbSwimmers).filtered;
+  }
+
   const targetCodes = new Set(selectedClubCodes.map((c) => c.toUpperCase().trim()));
 
   const athleteKeyToNorm = new Map<string, string>();

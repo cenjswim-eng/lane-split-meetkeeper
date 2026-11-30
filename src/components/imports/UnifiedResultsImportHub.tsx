@@ -65,6 +65,8 @@ import {
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 import { profileQuery } from "@/lib/profile";
+import { coachQuery } from "@/lib/coach-data";
+import type { DBSwimmer } from "@/lib/hytek-bridge";
 import { readHytekFile, type ParsedFile } from "@/lib/hytek";
 import { readAccessFile, normalizeAccess, type AccessDatabase, type AccessTimeUnit } from "@/lib/access";
 import { readPdfLines } from "@/lib/club-document";
@@ -122,12 +124,27 @@ export function UnifiedResultsImportHub({
   const qc = useQueryClient();
   const navigate = useNavigate();
   const { data: profile } = useQuery(profileQuery);
+  const { data: coachData } = useQuery(coachQuery);
 
   // Club y Estado Activo del Entrenador
   const myClubCode = useMemo(() => {
     const raw = profile?.club?.code || "JSWIM";
     return normalizeTeamCode(raw).code;
   }, [profile?.club?.code]);
+
+  // Atletas del club en base de datos para resolución difusa y rescate de siglas (ADAEL, LAR, UNAT)
+  const dbSwimmers: DBSwimmer[] = useMemo(() => {
+    if (!coachData?.athletes) return [];
+    return coachData.athletes.map((a: any) => ({
+      id: a.id,
+      full_name: `${a.last_name || ""}, ${a.first_name || ""}`.trim(),
+      dob: a.birth_date,
+      fed_id: a.federation_id,
+      is_club_member: true,
+      team_code: a.teams?.code || myClubCode,
+      aliases: [myClubCode, a.teams?.code].filter(Boolean),
+    }));
+  }, [coachData?.athletes, myClubCode]);
 
   const myClubName = profile?.club?.name || "Mi Club";
   const myClubState = profile?.club?.region_lsc || "Lara";
@@ -660,6 +677,7 @@ export function UnifiedResultsImportHub({
         destinations,
         myClubCode,
         selectedClubs: selectedClubCodes,
+        dbSwimmers,
         queryClient: qc,
         onProgress: (pct, stage) => {
           setImportProgress(pct);
@@ -777,6 +795,27 @@ export function UnifiedResultsImportHub({
                 )}
               </div>
             </div>
+
+            {/* Aislamiento estricto de club y unificación de perfiles */}
+            {importSuccessResult.skippedExternalCount != null && importSuccessResult.skippedExternalCount > 0 && (
+              <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  <strong>Aislamiento Estricto de Club Activo:</strong> Se descartaron automáticamente{" "}
+                  <strong className="underline">{importSuccessResult.skippedExternalCount} atletas</strong> pertenecientes a otros clubes para proteger tu base de datos contra contaminación de datos externos.
+                </span>
+              </div>
+            )}
+
+            {importSuccessResult.mergedProfiles && importSuccessResult.mergedProfiles.length > 0 && (
+              <div className="flex items-center gap-2.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3.5 py-2.5 text-xs text-indigo-900 dark:text-indigo-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                <span>
+                  <strong>Unificación de Perfiles:</strong> Se rescataron y vincularon{" "}
+                  <strong className="underline">{importSuccessResult.mergedProfiles.length} nadadores</strong> de tu club que compitieron bajo siglas de asociación (ej. ADAEL / LARA / UNAT).
+                </span>
+              </div>
+            )}
 
             {/* BOTONES DE NAVEGACIÓN INMEDIATA A DESTINOS */}
             <div className="flex flex-wrap items-center gap-3 pt-2">

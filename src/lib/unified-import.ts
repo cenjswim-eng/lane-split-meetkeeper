@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { importParsed, type ImportSummary } from "@/lib/importer";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { filterParsedByClubCodes } from "@/lib/results-link";
+import { filterParsedWithResolver, type DBSwimmer, type MergedProfileLog } from "@/lib/hytek-bridge";
 import { syncFromParsedFileToAdael2026 } from "@/lib/adael-2026/service";
 import type { ParsedFile } from "@/lib/hytek/types";
 import type { QueryClient } from "@tanstack/react-query";
@@ -101,6 +102,7 @@ export interface UnifiedImportParams {
   destinations: ImportDestinations;
   myClubCode?: string;
   selectedClubs?: Set<string>;
+  dbSwimmers?: DBSwimmer[];
   queryClient?: QueryClient;
   onProgress?: (pct: number, stage: string) => void;
 }
@@ -120,6 +122,8 @@ export interface UnifiedImportResult {
   teamDatabasesSynced: boolean;
   clubsCreated: number;
   achievements?: string;
+  skippedExternalCount?: number;
+  mergedProfiles?: MergedProfileLog[];
 }
 
 /**
@@ -468,6 +472,7 @@ export async function executeUnifiedImport({
   destinations,
   myClubCode,
   selectedClubs,
+  dbSwimmers,
   queryClient,
   onProgress,
 }: UnifiedImportParams): Promise<UnifiedImportResult> {
@@ -503,9 +508,21 @@ export async function executeUnifiedImport({
 
   // Si estamos en modo de equipo único (o no es ranking estadal global),
   // filtramos el archivo parseado para que SOLO contenga los nadadores y marcas de dicho equipo.
+  // SwimmerIdentityResolver garantiza que atletas del club que nadaron por ADAEL/LAR/UNAT se rescaten,
+  // y que los nadadores de otros clubes se descarten completamente.
   let readyParsed = targetParsed;
+  let skippedExternalCount = 0;
+  let mergedProfiles: MergedProfileLog[] = [];
+
   if (!destinations.stateRanking || (selectedClubs && selectedClubs.size < targetParsed.teams.length)) {
-    readyParsed = filterParsedByClubCodes(targetParsed, targetClubCodes);
+    if (dbSwimmers && dbSwimmers.length > 0) {
+      const res = filterParsedWithResolver(targetParsed, targetClubCodes, dbSwimmers);
+      readyParsed = res.filtered;
+      skippedExternalCount = res.skippedExternal;
+      mergedProfiles = res.mergedProfiles;
+    } else {
+      readyParsed = filterParsedByClubCodes(targetParsed, targetClubCodes);
+    }
   }
 
   onProgress?.(10, "Iniciando procesamiento de resultados e inscripciones...");
@@ -602,5 +619,7 @@ export async function executeUnifiedImport({
     teamDatabasesSynced: destinations.teamDatabases,
     clubsCreated,
     achievements: coreSummary.achievements,
+    skippedExternalCount,
+    mergedProfiles,
   };
 }
