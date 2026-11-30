@@ -21,6 +21,25 @@ describe("SD3 round trip", () => {
       }],
       [{ code: "CLUB", name: "Club Test" }],
     );
+
+    // Rule 2: Longitud fija estricta de 160 caracteres + CRLF
+    expect(text.endsWith("\r\n")).toBe(true);
+    const lines = text.split("\r\n").filter(Boolean);
+    expect(lines.every((l) => l.length === 160)).toBe(true);
+
+    // Rule 4: Jerarquía de registros A0, B1, C1, D0, Z0
+    expect(lines[0]?.startsWith("A01")).toBe(true);
+    expect(lines[0]?.slice(11, 13)).toBe("02"); // Resultados
+    expect(lines[1]?.startsWith("B11")).toBe(true);
+    expect(lines.some((l) => l.startsWith("C11"))).toBe(true);
+    expect(lines.some((l) => l.startsWith("D01"))).toBe(true);
+    expect(lines.at(-1)?.startsWith("Z01")).toBe(true);
+
+    // Rule 5: Código de estilo (4 = Mariposa) y fechas MMDDYYYY
+    const d0 = lines.find((l) => l.startsWith("D0"))!;
+    expect(d0.slice(55, 63)).toBe("03042012"); // MMDDYYYY
+    expect(d0.slice(71, 72)).toBe("4"); // Stroke 4 = Mariposa
+
     const p = parseSdif(text);
     expect(p.meet.name).toBe("Copa Test");
     expect(p.athletes[0]).toMatchObject({ lastName: "Perez", firstName: "Ana", birthDate: "2012-03-04", federationId: "VEN123" });

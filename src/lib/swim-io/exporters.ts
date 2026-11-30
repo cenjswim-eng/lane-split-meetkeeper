@@ -13,7 +13,14 @@ export function calculateHy3Checksum(line128: string) {
 export function encodeWindows1252(text: string): Uint8Array<ArrayBuffer> {
  const decoder = new TextDecoder('windows-1252'), map = new Map<string,number>();
  for(let i=0;i<256;i++) map.set(decoder.decode(new Uint8Array([i])),i);
- return Uint8Array.from([...text].map(c=>{const b=map.get(c);if(b==null) throw new Error(`Carácter no compatible con HY-TEK: ${c}`);return b;}));
+ return Uint8Array.from([...text].map(c=>{
+   const b = map.get(c);
+   if (b != null) return b;
+   const norm = c.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+   const normB = norm ? map.get(norm[0]) : null;
+   if (normB != null) return normB;
+   return 0x20; // Espacio ASCII en blanco como fallback seguro
+ }));
 }
 export function exportToSd3(meet: Meet, club: Club, entries: ExportRow[]) {
  return new Blob([encodeWindows1252(buildMeetManagerEntries(meet,entries,[club]))],{type:'application/octet-stream'});

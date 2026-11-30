@@ -381,6 +381,21 @@ export function ClubRosterExporter({
                 <Button
                   variant="outline"
                   disabled={busy || !eligibleAthletes.length || !validation.valid}
+                  onClick={() => handleExport("sd3")}
+                  className="flex flex-col items-start gap-1 h-auto p-3 text-left border-primary hover:bg-primary/5 shadow-sm"
+                >
+                  <div className="flex items-center gap-1.5 font-bold text-sm text-primary">
+                    <Download className="size-4" />
+                    <span>Formato .SD3 (Prioritario)</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground leading-tight">
+                    Estándar abierto SDIF v3 · Compatible nativo Meet Manager y Team Manager
+                  </span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  disabled={busy || !eligibleAthletes.length || !validation.valid}
                   onClick={() => handleExport("cl2")}
                   className="flex flex-col items-start gap-1 h-auto p-3 text-left border-primary/40 hover:bg-primary/5"
                 >
@@ -389,7 +404,7 @@ export function ClubRosterExporter({
                     <span>Formato .CL2</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Estándar Team Manager y Meet Manager (Roster SDIF)
+                    Plantilla oficial SDIF de atletas para Team Manager y Meet Manager
                   </span>
                 </Button>
 
@@ -397,29 +412,14 @@ export function ClubRosterExporter({
                   variant="outline"
                   disabled={busy || !eligibleAthletes.length || !validation.valid}
                   onClick={() => handleExport("hy3")}
-                  className="flex flex-col items-start gap-1 h-auto p-3 text-left border-primary/40 hover:bg-primary/5"
-                >
-                  <div className="flex items-center gap-1.5 font-bold text-sm text-primary">
-                    <Download className="size-4" />
-                    <span>Formato .HY3</span>
-                  </div>
-                  <span className="text-[11px] text-muted-foreground leading-tight">
-                    Archivo nativo Hy-Tek con checksum ponderado
-                  </span>
-                </Button>
-
-                <Button
-                  variant="outline"
-                  disabled={busy || !eligibleAthletes.length || !validation.valid}
-                  onClick={() => handleExport("sd3")}
                   className="flex flex-col items-start gap-1 h-auto p-3 text-left hover:bg-secondary/20"
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     <Download className="size-4" />
-                    <span>Formato .SD3</span>
+                    <span>Formato .HY3</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Variante SDIF v3 estándar USA Swimming
+                    Archivo binario Hy-Tek con suma de verificación (checksum)
                   </span>
                 </Button>
 
@@ -431,10 +431,10 @@ export function ClubRosterExporter({
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     <Download className="size-4" />
-                    <span>Archivo .ZIP</span>
+                    <span>Paquete .ZIP</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Comprimido listo para cargar en Meet Manager
+                    Paquete completo con SD3, CL2, HY3 y guía de instrucciones
                   </span>
                 </Button>
               </div>

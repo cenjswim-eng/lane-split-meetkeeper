@@ -1,6 +1,7 @@
-import { parseTime, parseSwimTime, sdifTime } from "../swim";
+import { parseTime, parseSwimTime, sdifTime, ageAtDec31 } from "../swim";
 import { col, courseFromCode, mdyToIso, type ParsedFile, type ParsedResult } from "./types";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
+import { buildMeetManagerEntries } from "./meet-manager-entries";
 
 /** Parser for SDIF v3 files (.SD3 / .CL2), the USA Swimming standard exported by Meet Manager. */
 export function parseSdif(text: string): ParsedFile {
@@ -123,53 +124,213 @@ export interface ExportRow {
   splits: { split_distance: number; cumulative_time_ms: number }[];
 }
 
-export function buildSd3(meet: { name: string; location: string | null; start_date: string | null; end_date: string | null; course: string }, rows: ExportRow[], teams: { code: string; name: string }[], kind: "results" | "entries" = "results"): string {
-  const L = (s: string) => s.padEnd(160, " ").slice(0, 160);
-  const today = isoToMdy(new Date().toISOString().slice(0, 10));
+/** Helper para generar registros SDIF v3 de exactamente 160 caracteres ASCII */
+function sdifLine(type: string, fields: [number, number, string | number, boolean?][]): string {
+  const line = Array<string>(160).fill(" ");
+  const asciiSafe = (val: string | number | null | undefined) =>
+    String(val ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\x20-\x7e]/g, " ");
+
+  line[0] = type[0] ?? " ";
+  line[1] = type[1] ?? " ";
+  line[2] = "1"; // Versión 1 del formato de registro
+
+  for (const [start, width, raw, right] of fields) {
+    const val = asciiSafe(raw);
+    const truncated = val.slice(0, width);
+    const padded = right ? truncated.padStart(width, " ") : truncated.padEnd(width, " ");
+    for (let i = 0; i < width; i++) {
+      line[start - 1 + i] = padded[i] ?? " ";
+    }
+  }
+
+  return line.join("");
+}
+
+export function buildSd3(
+  meet: { name: string; location: string | null; start_date: string | null; end_date: string | null; course: string },
+  rows: ExportRow[],
+  teams: { code: string; name: string }[],
+  kind: "results" | "entries" = "results",
+  now = new Date()
+): string {
+  if (kind === "entries") {
+    return buildMeetManagerEntries(meet, rows, teams, now);
+  }
+
+  const course = COURSE_CODE[meet.course] ?? "L";
+  const nowIsoDate = now.toISOString().slice(0, 10);
+  const startDateMdy = isoToMdy(meet.start_date);
+  const endDateMdy = isoToMdy(meet.end_date ?? meet.start_date);
+
   const lines: string[] = [];
-  lines.push(L(`A102${pad(kind === "entries" ? "Inscripciones" : "Resultados", 30)}${pad("Swim Lane Coach", 20)}${pad("1.0", 10)}${pad("", 20)}${pad("", 12)}${today}`));
-  lines.push(L(`B1${pad("", 9)}${pad(meet.name, 30)}${pad("", 44)}${pad(meet.location, 20)}${pad("", 16)}${isoToMdy(meet.start_date).padEnd(8)}${isoToMdy(meet.end_date ?? meet.start_date).padEnd(8)}${pad("", 4)}${pad("", 8)}${COURSE_CODE[meet.course] ?? "L"}`));
-  let count = 0;
+
+  // A0: File Description Record (1 por archivo)
+  // File Code 02 = Resultados de Competencia
+  lines.push(
+    sdifLine("A0", [
+      [4, 8, "V3.0"],
+      [12, 2, "02"],
+      [14, 30, `Resultados ${meet.name}`],
+      [44, 20, "Swim Lane Coach"],
+      [64, 10, "1.0"],
+      [106, 8, isoToMdy(nowIsoDate)],
+    ])
+  );
+
+  // B1: Meet Record (1 por archivo)
+  lines.push(
+    sdifLine("B1", [
+      [12, 30, meet.name],
+      [86, 20, meet.location ?? ""],
+      [122, 8, startDateMdy],
+      [130, 8, endDateMdy],
+      [150, 1, course],
+    ])
+  );
+
+  // Agrupar por equipo
   const byTeam = new Map<string, ExportRow[]>();
   for (const r of rows) {
-    const k = r.athlete.team_code ?? "UNAT";
+    const k = (r.athlete.team_code ?? "UNAT").trim().toUpperCase();
     const group = byTeam.get(k) ?? [];
     group.push(r);
     byTeam.set(k, group);
   }
-  for (const [code, list] of byTeam) {
-    const name = teams.find((t) => t.code === code)?.name ?? code;
-    lines.push(L(`C1${pad("", 9)}${pad("", 6)}${pad(code, 6)}${pad(name, 30)}`));
-    for (const r of list) {
+
+  let totalDRecords = 0;
+  let totalGRecords = 0;
+  const allSwimmers = new Set<string>();
+
+  for (const [code, group] of byTeam) {
+    const teamCodePadded = code.length <= 4 ? code.padStart(6) : code.padEnd(6);
+    const teamName = teams.find((t) => t.code === code)?.name ?? code;
+    const shortName = teamName.slice(0, 16);
+
+    const teamSwimmers = new Set<string>();
+    for (const r of group) {
+      teamSwimmers.add(`${r.athlete.last_name}|${r.athlete.first_name}|${r.athlete.birth_date}|${r.athlete.gender}`);
+      allSwimmers.add(`${code}|${r.athlete.last_name}|${r.athlete.first_name}|${r.athlete.birth_date}|${r.athlete.gender}`);
+    }
+
+    // C1: Team ID Record
+    lines.push(
+      sdifLine("C1", [
+        [12, 6, teamCodePadded],
+        [18, 30, teamName],
+        [48, 16, shortName],
+        [80, 1, "C"],
+      ])
+    );
+
+    // C2: Team Summary Record
+    lines.push(
+      sdifLine("C2", [
+        [12, 6, teamCodePadded],
+        [60, 6, group.length, true],
+        [66, 6, teamSwimmers.size, true],
+        [72, 5, 0, true],
+        [77, 6, 0, true],
+        [83, 6, 0, true],
+        [89, 16, shortName],
+      ])
+    );
+
+    for (const r of group) {
+      const a = r.athlete;
       const e = r.event;
-      const age = `${e.min_age ? String(e.min_age).padStart(2, "0") : "UN"}${e.max_age && e.max_age < 99 ? String(e.max_age).padStart(2, "0") : "OV"}`;
-      const course = COURSE_CODE[r.course ?? meet.course] ?? "L";
-      const timeStr = kind === "entries" ? pad("", 8) : r.is_dq ? "DQ".padStart(8) : sdifTime(r.final_time_ms);
+      const strokeCode = [1, 2, 3, 4, 5].includes(e.stroke) ? e.stroke : 1;
+      const ageNum = a.birth_date ? ageAtDec31(a.birth_date, now.getFullYear()) : null;
+      const ageStr = ageNum != null ? String(Math.max(0, Math.min(99, ageNum))).padStart(2, "0") : "  ";
+      const ageGroupCode = `${e.min_age == null ? "UN" : String(e.min_age).padStart(2, "0")}${e.max_age == null || e.max_age >= 99 ? "OV" : String(e.max_age).padStart(2, "0")}`;
+      const rowCourse = COURSE_CODE[r.course ?? meet.course] ?? course;
+
       const isPrelim = r.round === "P";
-      const name = `${r.athlete.last_name}, ${r.athlete.first_name}`;
-      let d = "D0" + pad("", 9) + pad(name, 28) + pad(r.athlete.federation_id, 12) + " " + pad("", 3) + pad(isoToMdy(r.athlete.birth_date), 8) + pad("", 2) + pad(r.athlete.gender, 1) + pad(e.gender, 1) + String(e.distance).padStart(4) + String(e.stroke) + pad(e.event_number, 4) + age + pad(isoToMdy(meet.start_date), 8) + sdifTime(r.seed_time_ms) + (r.seed_time_ms ? course : " ");
-      d += kind === "entries" ? pad("", 9) : isPrelim ? timeStr + course : pad("", 9);
-      d += pad("", 9);
-      d += kind === "entries" || isPrelim ? pad("", 9) : timeStr + course;
-      d += pad("", 8);
-      d += kind === "entries" ? pad("", 6) : isPrelim ? String(r.place ?? "").padStart(3) + pad("", 3) : pad("", 3) + String(r.place ?? "").padStart(3);
-      d += kind === "entries" ? pad("", 4) : String(r.aqua_points ?? "").padStart(4);
-      lines.push(L(d));
-      count++;
-      const sp = [...r.splits].sort((a, b) => a.split_distance - b.split_distance);
-      if (sp.length && kind !== "entries") {
-        const total = sp.length;
-        const firstSplit = sp[0];
-        if (!firstSplit) continue;
-        const dist = firstSplit.split_distance;
-        for (let i = 0; i < total; i += 10) {
-          const chunk = sp.slice(i, i + 10).map((s) => sdifTime(s.cumulative_time_ms)).join("");
-          const g = "G0" + pad("", 13) + pad(name, 28) + pad(r.athlete.federation_id, 12) + String(Math.floor(i / 10) + 1) + String(total).padStart(2) + String(dist).padStart(4) + "C" + chunk.padEnd(80) + (isPrelim ? "P" : "F");
-          lines.push(L(g));
+      const prelimTime = isPrelim && r.final_time_ms != null ? sdifTime(r.final_time_ms) : "";
+      const prelimPlace = isPrelim && r.place != null ? String(r.place).padStart(3) : "";
+
+      let finalsTime = "";
+      if (!isPrelim) {
+        if (r.is_dq) finalsTime = "      DQ";
+        else if (r.final_time_ms != null) finalsTime = sdifTime(r.final_time_ms);
+      }
+      const finalsPlace = !isPrelim && r.place != null ? String(r.place).padStart(3) : "";
+      const seedTime = r.seed_time_ms != null ? sdifTime(r.seed_time_ms) : "";
+      const points = r.aqua_points != null ? String(r.aqua_points).padStart(4) : "";
+
+      // D0: Individual Event Record
+      lines.push(
+        sdifLine("D0", [
+          [12, 28, `${a.last_name}, ${a.first_name}`],
+          [40, 12, (a.federation_id ?? "").replace(/[^A-Za-z0-9]/g, "")],
+          [52, 1, code === "UN" || code === "UNAT" ? "U" : "A"],
+          [56, 8, isoToMdy(a.birth_date)],
+          [64, 2, ageStr, true],
+          [66, 1, a.gender ?? ""],
+          [67, 1, e.gender ?? a.gender ?? ""],
+          [68, 4, e.distance, true],
+          [72, 1, strokeCode],
+          [73, 4, e.event_number ?? "", /^\d+$/.test(e.event_number ?? "")],
+          [77, 4, ageGroupCode],
+          [81, 8, startDateMdy],
+          [89, 8, seedTime, true],
+          [97, 1, seedTime ? rowCourse : " "],
+          [98, 8, prelimTime, true],
+          [106, 1, prelimTime ? rowCourse : " "],
+          [116, 8, finalsTime, true],
+          [124, 1, finalsTime ? rowCourse : " "],
+          [129, 3, prelimPlace, true],
+          [132, 3, finalsPlace, true],
+          [135, 4, points, true],
+        ])
+      );
+      totalDRecords++;
+
+      // G0: Split records (parciales si existen en resultados)
+      const splits = [...(r.splits || [])].sort((s1, s2) => s1.split_distance - s2.split_distance);
+      if (splits.length > 0) {
+        const totalSplits = splits.length;
+        const interval = splits[0]?.split_distance || 50;
+        for (let i = 0; i < totalSplits; i += 10) {
+          const chunk = splits.slice(i, i + 10).map((s) => sdifTime(s.cumulative_time_ms)).join("");
+          const splitNumber = Math.floor(i / 10) + 1;
+          lines.push(
+            sdifLine("G0", [
+              [14, 28, `${a.last_name}, ${a.first_name}`],
+              [42, 12, (a.federation_id ?? "").replace(/[^A-Za-z0-9]/g, "")],
+              [54, 1, String(splitNumber)],
+              [55, 2, String(totalSplits), true],
+              [57, 4, String(interval), true],
+              [61, 1, "C"],
+              [62, chunk.length, chunk],
+              [142, 1, isPrelim ? "P" : "F"],
+            ])
+          );
+          totalGRecords++;
         }
       }
     }
   }
-  lines.push(L(`Z0${pad("", 9)}${pad("", 2)}${String(count).padStart(3)}`));
+
+  // Z0: File Terminator Record (con conteos exactos de registros)
+  const teamCount = byTeam.size;
+  lines.push(
+    sdifLine("Z0", [
+      [12, 2, "02"], // 02: Results file
+      [14, 30, `Fin de archivo ${meet.name}`],
+      [44, 3, 1, true], // 1 B record
+      [47, 3, 1, true], // 1 meet record
+      [50, 4, teamCount * 2, true], // C records (C1 + C2)
+      [54, 4, teamCount, true], // Teams count
+      [58, 6, totalDRecords, true], // D records count
+      [64, 6, allSwimmers.size, true], // Swimmers count
+      [70, 5, 0, true], // E records (relays)
+      [75, 6, 0, true], // F records (relay swimmers)
+      [81, 6, totalGRecords, true], // G records (splits)
+    ])
+  );
+
   return lines.join("\r\n") + "\r\n";
 }

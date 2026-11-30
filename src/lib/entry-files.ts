@@ -4,7 +4,7 @@ import type { coachQuery } from "@/lib/coach-data";
 import { exportFilename } from "@/lib/file-delivery";
 import { entriesPdf, type ReportRow } from "@/lib/reports";
 import { eventLabel, ageAtDec31 } from "@/lib/swim";
-import { exportToHy3 } from '@/lib/swim-io/exporters';
+import { exportToHy3, encodeWindows1252 } from '@/lib/swim-io/exporters';
 import type { ReportBrand } from './report-brand';
 
 type CoachData = Awaited<ReturnType<typeof coachQuery.queryFn & {}>>;
@@ -21,7 +21,10 @@ export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "h
     return [{ athlete: { ...athlete, team_code: code }, event, seed_time_ms: e.seed_time_ms, final_time_ms: null, is_dq: false, place: null, aqua_points: null, course: e.seed_course ?? event.course ?? meet.course, round: "F", splits: [] }];
   });
   if (!rows.length) throw new Error("No hay inscripciones guardadas para esta competencia.");
-  if (kind === "sd3") return new File([buildMeetManagerEntries(meet, rows, [...teams].map(([code, name]) => ({ code, name })))], exportFilename(meet.name, "_inscripciones.sd3"), { type: "application/octet-stream" });
+  if (kind === "sd3") {
+    const text = buildMeetManagerEntries(meet, rows, [...teams].map(([code, name]) => ({ code, name })));
+    return new File([encodeWindows1252(text)], exportFilename(meet.name, "_inscripciones.sd3"), { type: "application/octet-stream" });
+  }
   if (kind === 'hy3') {
     // Each team has its own C1 block; never relabel athletes from another club.
     const codes = [...new Set(rows.map(r => r.athlete.team_code ?? 'UN'))];

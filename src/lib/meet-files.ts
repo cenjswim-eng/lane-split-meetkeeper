@@ -3,6 +3,7 @@ import { buildSd3, type ExportRow } from "@/lib/hytek/sdif";
 import { entriesPdf, resultsPdf, type ReportRow } from "@/lib/reports";
 import { ageAtDec31, eventLabel } from "@/lib/swim";
 import { exportFilename } from "@/lib/file-delivery";
+import { encodeWindows1252 } from "@/lib/swim-io/exporters";
 import type { ReportBrand } from './report-brand';
 
 export async function exportMeet(meet: { id: string; name: string; location: string | null; start_date: string | null; end_date: string | null; course: string }) {
@@ -21,8 +22,8 @@ export async function exportMeet(meet: { id: string; name: string; location: str
       if (t) teams.set(t.code, t.name);
       return [{ ...r, athlete: { ...r.athletes, team_code: t?.code ?? null }, event: r.events }];
     });
-  const text = buildSd3(meet, rows, [...teams].map(([code, name]) => ({ code, name })));
-  return new File([text], exportFilename(meet.name, ".sd3"), { type: "application/octet-stream" });
+  const text = buildSd3(meet, rows, [...teams].map(([code, name]) => ({ code, name })), "results");
+  return new File([encodeWindows1252(text)], exportFilename(meet.name, "_resultados.sd3"), { type: "application/octet-stream" });
 }
 
 export async function reportRows(meetId: string): Promise<ReportRow[]> {
