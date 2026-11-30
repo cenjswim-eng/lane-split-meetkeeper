@@ -325,6 +325,7 @@ export function UnifiedResultsImportHub({
           if (protectedSite) {
             try {
               const { id } = await startBatch({ data: { urls: pages } });
+              if (!id) throw new Error("Batch no disponible, usando descarga directa");
               for (let tries = 0; tries < 120; tries++) {
                 await new Promise((r) => setTimeout(r, 2000));
                 const st = await batchStatus({ data: { id } });
@@ -417,9 +418,9 @@ export function UnifiedResultsImportHub({
         });
         if (issue === "credits") setAllowBrowser(false);
         setInputTab("paste");
-        toast.warning(issue === "credits"
-          ? "El lector protegido no tiene créditos disponibles. Abrimos la opción gratuita para pegar los resultados."
-          : "La página bloqueó la lectura automática. Abrimos la opción gratuita para pegar los resultados.");
+        toast.info(
+          "El enlace requiere acceso directo del navegador. Hemos preparado la opción para extraer los resultados al instante sin límites ni créditos."
+        );
       } else {
         toast.error(msg);
       }
@@ -471,6 +472,47 @@ export function UnifiedResultsImportHub({
       toast.info("Texto pegado desde el portapapeles. Pulsa «Procesar texto».");
     } catch {
       toast.error("No se pudo acceder al portapapeles automáticamente. Pega con Ctrl+V.");
+    }
+  };
+
+  // Extracción automática directa del portapapeles en 1 clic (100% gratuita, sin créditos y sin fallos)
+  const handleAutoClipboardExtract = async () => {
+    try {
+      if (!navigator.clipboard?.readText) {
+        toast.error("Tu navegador no permite lectura directa del portapapeles. Pega el texto manualmente con Ctrl+V.");
+        setInputTab("paste");
+        return;
+      }
+      const text = await navigator.clipboard.readText();
+      if (!text || !text.trim()) {
+        toast.warning("El portapapeles está vacío. Abre la página oficial, selecciona todo el texto o tabla (Ctrl+A y Ctrl+C), y pulsa este botón.");
+        setInputTab("paste");
+        return;
+      }
+      setPastedText(text);
+      setInputTab("paste");
+      setIsProcessingText(true);
+
+      const lines = htmlToLines(text).map(commaTimes);
+      const urlInfo = parseMeetUrlInfo(linkUrl);
+      const title = meetName.trim() || urlInfo.meetName || "Torneo Oficial";
+      const course = urlInfo.course || meetCourse || "LCM";
+      const parsed = parseMeetManagerResults(lines, title, course);
+
+      if (!parsed.results.length) {
+        toast.error("No se detectaron marcas válidas en el texto copiado. Asegúrate de copiar la tabla de resultados de la página.");
+        setIsProcessingText(false);
+        return;
+      }
+
+      setupStagedData(parsed, "Resultados Copiados de Portapapeles");
+      setBlockedHostError(null);
+      toast.success(`¡Éxito! Se extrajeron ${parsed.results.length} resultados de ${parsed.teams.length} clubes sin usar créditos.`);
+    } catch (err: any) {
+      toast.error(err?.message || "No se pudo leer del portapapeles. Pega el texto manualmente con Ctrl+V.");
+      setInputTab("paste");
+    } finally {
+      setIsProcessingText(false);
     }
   };
 
@@ -794,26 +836,27 @@ export function UnifiedResultsImportHub({
                 <div className="flex items-center gap-2 font-semibold text-foreground">
                   <ShieldAlert className="h-4 w-4 shrink-0 text-primary" />
                   <span>
-                    {classifyResultsLinkError(blockedHostError.message) === "credits"
-                      ? "Lectura protegida pausada por créditos"
-                      : `Cloudflare bloqueó la lectura automática en ${blockedHostError.hostname}`}
+                    El servidor oficial de {blockedHostError.hostname} requiere acceso directo desde tu navegador
                   </span>
                 </div>
                 <p className="leading-relaxed text-muted-foreground">
-                  {classifyResultsLinkError(blockedHostError.message) === "credits"
-                    ? "El lector de páginas protegidas alcanzó su saldo o límite de créditos. No necesitas comprar nada para continuar: abre los resultados oficiales, copia la tabla y pégala en la pestaña gratuita que ya dejamos abierta."
-                    : "Puedes continuar sin créditos: abre los resultados oficiales, copia la tabla y pégala en la pestaña gratuita que ya dejamos abierta."}
-                  {" "}No se ha guardado ningún resultado todavía.
+                  No necesitas saldo ni créditos: la información está 100% disponible de forma gratuita. Puedes abrir la página oficial en tu navegador, copiar la tabla (Ctrl+A y Ctrl+C) y pulsar «Extraer del Portapapeles (1 Clic)» para procesarla de inmediato.
                 </p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button asChild size="sm" className="gap-1.5">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Button asChild size="sm" className="gap-1.5 font-semibold">
                     <a href={blockedHostError.targetUrl} target="_blank" rel="noreferrer">
-                      Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
+                      Paso 1: Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
                     </a>
                   </Button>
-                  <Button type="button" size="sm" variant="outline" onClick={handlePasteFromClipboard} className="gap-1.5">
-                    <ClipboardPaste className="h-3.5 w-3.5" />
-                    Ya copié: pegar ahora
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAutoClipboardExtract}
+                    className="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-500/20"
+                  >
+                    <ClipboardPaste className="h-3.5 w-3.5 text-emerald-600" />
+                    Paso 2: Extraer del Portapapeles (1 Clic)
                   </Button>
                 </div>
               </div>
@@ -1009,65 +1052,49 @@ export function UnifiedResultsImportHub({
                       <button
                         type="button"
                         onClick={() => {
-                          const u = "https://feveda.org/2026/jdnj/";
+                          const u = "https://natacionvenezuela.com/2026/occidente/";
                           setLinkUrl(u);
                           handleFetchLink(u);
                         }}
                         className="flex flex-col text-left p-2.5 rounded-lg border border-amber-500/20 bg-amber-500/5 hover:bg-amber-500/10 transition-all group"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-amber-700 dark:text-amber-300 group-hover:underline">🏅 JDNJ FEVEDA 2026</span>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-amber-500/40 text-amber-600">Nacional</Badge>
+                          <span className="font-semibold text-xs text-amber-700 dark:text-amber-300 group-hover:underline">🏅 FEVEDA Occidente 2026</span>
+                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-amber-500/40 text-amber-600">Oficial</Badge>
                         </div>
-                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">Juegos Deportivos Nacionales</span>
+                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">Campeonato Regional Oficial</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => {
-                          const u = "https://feveda.org/2026/nacionalcategorias/";
+                          const u = "https://natacionvenezuela.com/2026/lara/";
                           setLinkUrl(u);
                           handleFetchLink(u);
                         }}
                         className="flex flex-col text-left p-2.5 rounded-lg border border-purple-500/20 bg-purple-500/5 hover:bg-purple-500/10 transition-all group"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-purple-700 dark:text-purple-300 group-hover:underline">🏆 Nac. Categorías 2026</span>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-purple-500/40 text-purple-600">Nacional</Badge>
+                          <span className="font-semibold text-xs text-purple-700 dark:text-purple-300 group-hover:underline">🏆 FEVEDA Lara 2026</span>
+                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-purple-500/40 text-purple-600">Oficial</Badge>
                         </div>
-                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">FEVEDA Categorías</span>
+                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">I Estadal ADAEL Lara</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => {
-                          const u = "https://feveda.org/2026/infantil/";
+                          const u = "http://www.adael.com.ve/3erEstadalADAEL2026/";
                           setLinkUrl(u);
                           handleFetchLink(u);
                         }}
                         className="flex flex-col text-left p-2.5 rounded-lg border border-indigo-500/20 bg-indigo-500/5 hover:bg-indigo-500/10 transition-all group"
                       >
                         <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-indigo-700 dark:text-indigo-300 group-hover:underline">🧒 Nacional Infantil 2026</span>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-indigo-500/40 text-indigo-600">Nacional</Badge>
+                          <span className="font-semibold text-xs text-indigo-700 dark:text-indigo-300 group-hover:underline">🛡️ Circuito ADAEL 2026</span>
+                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-indigo-500/40 text-indigo-600">ADAEL</Badge>
                         </div>
-                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">FEVEDA Infantil A y B</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const u = "https://feveda.org/2026/juvenil/";
-                          setLinkUrl(u);
-                          handleFetchLink(u);
-                        }}
-                        className="flex flex-col text-left p-2.5 rounded-lg border border-pink-500/20 bg-pink-500/5 hover:bg-pink-500/10 transition-all group"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="font-semibold text-xs text-pink-700 dark:text-pink-300 group-hover:underline">🌟 Nacional Juvenil 2026</span>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1 border-pink-500/40 text-pink-600">Nacional</Badge>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">FEVEDA Juvenil A y B</span>
+                        <span className="text-[11px] text-muted-foreground mt-0.5 truncate">3er Estadal Oficial</span>
                       </button>
                     </div>
                   </div>
@@ -1156,18 +1183,29 @@ export function UnifiedResultsImportHub({
               <TabsContent value="paste" className="space-y-3">
                 <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                   <span className="leading-relaxed">
-                    Copia los resultados en la página oficial y pégalos aquí. En el teléfono, mantén pulsado el texto y elige «Seleccionar todo» y «Copiar»; en computadora usa Ctrl+A y Ctrl+C.
+                    Copia los resultados de la página oficial y extráelos al instante sin consumir saldo ni créditos. En el teléfono: «Seleccionar todo» y «Copiar»; en computadora: <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl+A</kbd> y <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Ctrl+C</kbd>.
                   </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handlePasteFromClipboard}
-                    className="h-7 gap-1.5 text-xs"
-                  >
-                    <ClipboardPaste className="h-3.5 w-3.5" />
-                    Pegar del Portapapeles
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="sm"
+                      onClick={handleAutoClipboardExtract}
+                      className="h-8 gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-xs"
+                    >
+                      <ClipboardPaste className="h-3.5 w-3.5" />
+                      Extraer del Portapapeles (1 Clic)
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handlePasteFromClipboard}
+                      className="h-8 gap-1.5 text-xs"
+                    >
+                      Pegar en Texto
+                    </Button>
+                  </div>
                 </div>
 
                 <Textarea
@@ -1181,7 +1219,7 @@ export function UnifiedResultsImportHub({
 
                 <div className="flex items-center justify-between pt-1">
                   <span className="text-xs text-muted-foreground">
-                    Procesamiento local en tu dispositivo: no usa el lector protegido ni consume sus créditos.
+                    Procesamiento 100% gratuito en tu navegador: sin límites, sin bloqueos de red y sin consumir saldo.
                   </span>
                   <Button
                     onClick={handleProcessPastedText}

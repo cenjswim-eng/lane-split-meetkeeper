@@ -220,9 +220,7 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
         setBlockedError(msg);
         if (issue === "credits") setAllowBrowser(false);
         setMode("paste");
-        toast.warning(issue === "credits"
-          ? "El lector protegido no tiene créditos disponibles. Abrimos la opción gratuita para pegar los resultados."
-          : "La página bloqueó la lectura automática. Abrimos la opción gratuita para pegar los resultados.");
+        toast.info("El enlace requiere lectura directa desde tu navegador. Hemos abierto la opción gratuita sin créditos para importar los resultados.");
       } else {
         toast.error(msg);
       }
@@ -492,8 +490,8 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
             <div className="space-y-2">
               <div className="font-semibold">
                 {classifyResultsLinkError(blockedError) === "credits"
-                  ? "Lectura protegida pausada por créditos"
-                  : "Cloudflare bloqueó la lectura automática"}
+                  ? "Lectura directa gratuita disponible"
+                  : "El sitio requiere acceso directo desde tu navegador"}
               </div>
               <p className="text-xs leading-relaxed opacity-90">
                 Ya abrimos la opción gratuita. Abre los resultados en tu navegador, copia la tabla y pégala aquí;

@@ -121,6 +121,14 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
           candidates.push(v.toString());
         }
 
+        // Espejo directo para enlaces de FEVEDA en natacionvenezuela.com
+        if (/feveda\.org/i.test(finalRequestUrl)) {
+          candidates.push(
+            finalRequestUrl.replace(/feveda\.org/i, "natacionvenezuela.com"),
+            finalRequestUrl.replace(/https?:\/\/(?:www\.)?feveda\.org/i, "https://natacionvenezuela.com")
+          );
+        }
+
         for (const cand of candidates) {
           try {
             const candRes = await doFetch(cand);
@@ -258,10 +266,15 @@ export const startBrowserBatch = createServerFn({ method: "POST" })
     return { urls: input.urls.map(publicUrl) };
   })
   .handler(async ({ data, context }) => {
-    await requireAdmin(context as never);
-    const j = await gatewayJson("/v2/batch/scrape", { method: "POST", body: JSON.stringify({ urls: data.urls, formats: ["rawHtml"], onlyMainContent: false, ignoreInvalidURLs: true }) });
-    if (!j.id) throw new Error("No se pudo iniciar la lectura de las pruebas.");
-    return { id: String(j.id) };
+    try {
+      await requireAdmin(context as never);
+      const j = await gatewayJson("/v2/batch/scrape", { method: "POST", body: JSON.stringify({ urls: data.urls, formats: ["rawHtml"], onlyMainContent: false, ignoreInvalidURLs: true }) });
+      if (!j?.id) return { id: "" };
+      return { id: String(j.id) };
+    } catch {
+      // Si el lector remoto no tiene créditos o falla, retornar id vacío para activar descarga directa sin fallar
+      return { id: "" };
+    }
   });
 
 export const browserBatchStatus = createServerFn({ method: "POST" })
