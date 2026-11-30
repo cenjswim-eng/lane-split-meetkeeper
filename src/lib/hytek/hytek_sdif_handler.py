@@ -166,3 +166,46 @@ class HyTekSDIFHandler:
                         ),
                     })
         return parsed
+
+
+if __name__ == "__main__":
+    handler = HyTekSDIFHandler()
+
+    sample_team = {
+        "code": "JSWIM",
+        "name": "Centro de Entrenamiento JSwim",
+        "short": "JSwim",
+    }
+
+    sample_entries = [
+        {
+            "name": "Perez, Jose",
+            "id": "VEN1001",
+            "dob": "05152010",
+            "gender": "M",
+            "distance": 100,
+            "stroke": "FREE",
+            "seed_time": "01:02.50",
+            "course": "LCM",
+        },
+        {
+            "name": "Rodriguez, Sofia",
+            "id": "VEN1002",
+            "dob": "08202012",
+            "gender": "F",
+            "distance": 50,
+            "stroke": "FLY",
+            "seed_time": "32.10",
+            "course": "LCM",
+        },
+    ]
+
+    filename = "ejemplo_inscripciones.sd3"
+    handler.export_sd3(filename, sample_team, sample_entries)
+    print(f"Archivo SD3 generado con éxito: {filename}")
+
+    parsed_data = handler.parse_sd3(filename)
+    print("Datos parseados:")
+    print("Equipos:", parsed_data["teams"])
+    print("Inscripciones:", len(parsed_data["entries"]))
+
