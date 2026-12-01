@@ -30,15 +30,15 @@ const profileQuery = (id: string) =>
     queryKey: ["athlete", id],
     queryFn: async () => {
       const [a, r, s] = await Promise.all([
-        supabase.from("athletes").select("*, teams(code, name), clubs(team_code, lsc_code, full_name, is_unattached), groups(name)").eq("id", id).single(),
+        supabase.from("athletes").select("*, teams(code, name), clubs(team_code, region_lsc, full_name, is_unattached), groups(name)").eq("id", id).single(),
         supabase
           .from("results")
           .select("id, seed_time_ms, final_time_ms, course, place, aqua_points, points_scored, is_dq, round, origin_team, meets(id, name, start_date, location), events(distance, stroke, event_number, is_relay), splits(split_distance, cumulative_time_ms, lap_time_ms)")
           .eq("athlete_id", id),
         loadStandardVersions(),
       ]);
-      if (a.error) throw a.error;
-      if (r.error) throw r.error;
+      if (a.error) throw new Error(a.error.message || "No se pudo cargar la ficha del atleta.");
+      if (r.error) throw new Error(r.error.message || "No se pudieron cargar los resultados del atleta.");
       return { athlete: a.data, results: rankedAthleteRecords(r.data), total: r.data.length, standards: s.data, activeVersion: s.activeVersion };
     },
   });
@@ -68,7 +68,7 @@ function Profile() {
         {
           ...athlete,
           team_code: effectiveTeamCode,
-          lsc_code: athlete.lsc_code ?? athlete.clubs?.lsc_code ?? "LA",
+          lsc_code: athlete.lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
         },
         effectiveTeamCode
       ),
@@ -80,7 +80,7 @@ function Profile() {
         {
           ...athlete,
           team_code: effectiveTeamCode,
-          lsc_code: athlete.lsc_code ?? athlete.clubs?.lsc_code ?? "LA",
+          lsc_code: athlete.lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
         },
         effectiveTeamCode
       ),
@@ -111,23 +111,29 @@ function Profile() {
 
     setSavingSheet(true);
     try {
-      const { error } = await supabase
+      const basePayload = {
+        first_name,
+        last_name,
+        middle_initial,
+        preferred_name,
+        birth_date,
+        gender: editGender === "none" ? null : editGender,
+        federation_id,
+        is_unattached: editAttached === "U",
+      };
+      let { error } = await supabase
         .from("athletes")
         .update({
-          first_name,
-          last_name,
-          middle_initial,
-          preferred_name,
-          birth_date,
-          gender: editGender === "none" ? null : editGender,
-          federation_id,
+          ...basePayload,
           lsc_code,
           country_code,
           attached_status: editAttached,
-          is_unattached: editAttached === "U",
         })
         .eq("id", id);
-      if (error) throw error;
+      if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message))) {
+        ({ error } = await supabase.from("athletes").update(basePayload).eq("id", id));
+      }
+      if (error) throw new Error(error.message);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["athlete", id] }),
         qc.invalidateQueries({ queryKey: ["athletes"] }),

@@ -47,7 +47,11 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         <h1 className="text-xl font-semibold text-foreground">Esta página no cargó</h1>
         <p className="mt-2 text-sm text-muted-foreground">{moduleLoadFailed
           ? "No se pudo descargar un archivo de la aplicación. Recarga la página para volver a intentarlo."
-          : error instanceof Error ? error.message : String(error)}</p>
+          : error instanceof Error
+            ? error.message
+            : error && typeof error === "object" && "message" in error && typeof (error as { message?: unknown }).message === "string"
+              ? (error as { message: string }).message
+              : String(error)}</p>
         <Button
           onClick={() => {
             // A rejected lazy import is cached by the browser/router. Invalidating

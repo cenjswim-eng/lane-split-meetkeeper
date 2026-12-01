@@ -34,7 +34,7 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
     if (!first || !last) { toast.error("Indica nombre y apellido."); return; }
     setBusy(true);
     try {
-      const { error } = await supabase.from("athletes").insert({
+      const baseInsert = {
         first_name: first,
         last_name: last,
         middle_initial: middleInitial,
@@ -42,14 +42,20 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         birth_date: String(form.get("birth") ?? "") || null,
         gender: gender === "none" ? null : gender,
         federation_id: federationId,
-        lsc_code: lscCode,
-        country_code: countryCode,
-        attached_status: attachedStatus,
         is_unattached: attachedStatus === "U",
         team_id: team === "none" ? null : team,
         club_id: clubId ?? null,
+      };
+      let { error } = await supabase.from("athletes").insert({
+        ...baseInsert,
+        lsc_code: lscCode,
+        country_code: countryCode,
+        attached_status: attachedStatus,
       });
-      if (error) throw error;
+      if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message))) {
+        ({ error } = await supabase.from("athletes").insert(baseInsert));
+      }
+      if (error) throw new Error(error.message);
       await Promise.all([queryClient.invalidateQueries({ queryKey: ["dashboard"] }), queryClient.invalidateQueries({ queryKey: ["athletes"] }), queryClient.invalidateQueries({ queryKey: ["coach-data"] })]);
       toast.success("Atleta añadido."); setOpen(false); setTeam("none"); setGender("none"); setAttachedStatus("A");
     } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo añadir el atleta."); }
