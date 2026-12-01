@@ -14,7 +14,16 @@ import { supabase } from "@/integrations/supabase/client";
 import { importParsed, type ImportSummary } from "@/lib/importer";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { filterParsedByClubCodes } from "@/lib/results-link";
-import { filterParsedWithResolver, type DBSwimmer, type MergedProfileLog } from "@/lib/hytek-bridge";
+import {
+  filterParsedWithResolver,
+  runFederativeImportEngine,
+  parseStrictDateToIso,
+  type DBSwimmer,
+  type MergedProfileLog,
+  type ImportConflictRecord,
+  type FederativeImportReport,
+  type FederatedAthleteRecord,
+} from "@/lib/hytek-bridge";
 import { syncFromParsedFileToAdael2026 } from "@/lib/adael-2026/service";
 import type { ParsedFile } from "@/lib/hytek/types";
 import type { QueryClient } from "@tanstack/react-query";
@@ -110,10 +119,15 @@ export interface UnifiedImportParams {
 export interface UnifiedImportResult {
   meetId: string;
   meetName: string;
+  totalProcessed: number;
   athletesNew: number;
   athletesMatched: number;
+  duplicatesAvoided: number;
   totalAthletes: number;
   resultsImported: number;
+  resultsAdded: number;
+  resultsUpdated: number;
+  resultsSkippedDuplicate: number;
   clubsCount: number;
   officialCircuitSaved: boolean;
   officialCircuitCount: number;
@@ -121,6 +135,10 @@ export interface UnifiedImportResult {
   myClubSaved: boolean;
   teamDatabasesSynced: boolean;
   clubsCreated: number;
+  pendingClubsCount: number;
+  clubTransfersRecorded: number;
+  conflicts: ImportConflictRecord[];
+  hierarchicalSummary?: FederativeImportReport["hierarchicalSummary"];
   achievements?: string;
   skippedExternalCount?: number;
   mergedProfiles?: MergedProfileLog[];
@@ -525,7 +543,62 @@ export async function executeUnifiedImport({
     }
   }
 
-  onProgress?.(10, "Iniciando procesamiento de resultados e inscripciones...");
+  onProgress?.(10, "Normalizando jerarquía federativa y detectando duplicados...");
+
+  // Ejecutar motor federativo anti-duplicados sobre el lote antes de persistir
+  const existingFederativeAthletes: FederatedAthleteRecord[] = (dbSwimmers || []).map((s) => {
+    const parts = (s.full_name || "").split(",");
+    const last = parts.length > 1 ? parts[0]!.trim() : (s.full_name || "").split(/\s+/).slice(-1)[0] || "";
+    const first = parts.length > 1 ? parts.slice(1).join(",").trim() : (s.full_name || "").split(/\s+/).slice(0, -1).join(" ") || "";
+    const dobIso = parseStrictDateToIso(s.dob);
+    return {
+      id: s.id,
+      federation_id_number: s.fed_id || null,
+      federation_id: "FEVEDA",
+      first_name: first,
+      last_name: last,
+      normalized_full_name: `${first} ${last}`.trim().toUpperCase(),
+      birth_date: dobIso,
+      gender: null,
+      current_club_id: null,
+      current_club_code: (s.team_code || myClubCode || "JSWIM").toUpperCase(),
+      club_history: [],
+    };
+  });
+
+  const fedReport = runFederativeImportEngine({
+    parsed: readyParsed,
+    existingAthletes: existingFederativeAthletes,
+    defaultFederationCode: "FEVEDA",
+  });
+
+  // Guardar conflictos detectados en `import_conflicts` (degradación elegante si migración aún no está aplicada)
+  if (fedReport.conflicts.length > 0) {
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      const ownerId = auth?.user?.id ?? null;
+      if (ownerId) {
+        const rows = fedReport.conflicts.map((c) => ({
+          owner_id: ownerId,
+          conflict_type: c.conflict_type,
+          status: "pending",
+          athlete_id: c.athlete_id && /^[0-9a-f-]{36}$/i.test(c.athlete_id) ? c.athlete_id : null,
+          club_id: c.club_id && /^[0-9a-f-]{36}$/i.test(c.club_id) ? c.club_id : null,
+          existing_value: c.existing_value,
+          incoming_value: c.incoming_value,
+          message: c.message,
+          incoming_payload: {
+            meetName: readyParsed.meet.name,
+            clubCode: c.club_code ?? null,
+            clubName: c.club_name ?? null,
+          },
+        }));
+        await supabase.from("import_conflicts" as any).insert(rows);
+      }
+    } catch {
+      // No interrumpir importación si la tabla aún no fue migrada en remoto
+    }
+  }
 
   let coreSummary: ImportSummary = {
     meetId: "",
@@ -604,13 +677,21 @@ export async function executeUnifiedImport({
 
   onProgress?.(100, "¡Importación y asignación de clubes completada!");
 
+  const matchedCount = Math.max(coreSummary.athletesMatched, fedReport.athletesMatchedDuplicatesAvoided);
+  const newCount = coreSummary.athletesNew || fedReport.athletesCreated;
+
   return {
     meetId: coreSummary.meetId,
     meetName: coreSummary.meetName,
-    athletesNew: coreSummary.athletesNew,
-    athletesMatched: coreSummary.athletesMatched,
+    totalProcessed: readyParsed.athletes.length + readyParsed.results.length,
+    athletesNew: newCount,
+    athletesMatched: matchedCount,
+    duplicatesAvoided: matchedCount,
     totalAthletes: readyParsed.athletes.length,
     resultsImported: coreSummary.results || readyParsed.results.length,
+    resultsAdded: fedReport.resultsAdded,
+    resultsUpdated: fedReport.resultsUpdated,
+    resultsSkippedDuplicate: fedReport.resultsSkippedDuplicate,
     clubsCount: readyParsed.teams.length,
     officialCircuitSaved,
     officialCircuitCount,
@@ -618,8 +699,67 @@ export async function executeUnifiedImport({
     myClubSaved: destinations.myClub,
     teamDatabasesSynced: destinations.teamDatabases,
     clubsCreated,
+    pendingClubsCount: fedReport.clubsCreatedPending.length,
+    clubTransfersRecorded: fedReport.clubTransfersRecorded,
+    conflicts: fedReport.conflicts,
+    hierarchicalSummary: fedReport.hierarchicalSummary,
     achievements: coreSummary.achievements,
     skippedExternalCount,
     mergedProfiles,
   };
+}
+
+/**
+ * Resuelve manualmente un conflicto de importación (fecha de nacimiento discordante o club pendiente de asociación).
+ */
+export async function resolveImportConflictManually(params: {
+  conflict: ImportConflictRecord;
+  action: "keep_existing" | "use_incoming" | "assign_association" | "dismiss";
+  associationCode?: string;
+}): Promise<{ resolved: boolean; status: ImportConflictRecord["status"] }> {
+  const { conflict, action, associationCode } = params;
+
+  if (conflict.conflict_type === "birth_date_mismatch") {
+    if (action === "use_incoming" && conflict.athlete_id && conflict.incoming_value && /^[0-9a-f-]{36}$/i.test(conflict.athlete_id)) {
+      await supabase
+        .from("athletes")
+        .update({ birth_date: conflict.incoming_value })
+        .eq("id", conflict.athlete_id);
+      return { resolved: true, status: "resolved_use_incoming" };
+    }
+    return { resolved: true, status: "resolved_keep_existing" };
+  }
+
+  if (conflict.conflict_type === "pending_club_assignment" && action === "assign_association" && associationCode) {
+    try {
+      const { data: assocRow } = await supabase
+        .from("associations" as any)
+        .select("id, state_id, federation_id")
+        .eq("code", associationCode)
+        .maybeSingle();
+
+      if (assocRow && conflict.club_code) {
+        await supabase
+          .from("clubs")
+          .update({
+            association_id: (assocRow as any).id,
+            state_id: (assocRow as any).state_id,
+            federation_id: (assocRow as any).federation_id,
+            affiliation_status: "afiliado",
+            region_lsc: associationCode,
+          } as any)
+          .or(`team_code.eq.${conflict.club_code},code.eq.${conflict.club_code}`);
+      } else if (conflict.club_code) {
+        await supabase
+          .from("clubs")
+          .update({ region_lsc: associationCode })
+          .eq("team_code", conflict.club_code);
+      }
+    } catch {
+      // Continuar actualización de estado local
+    }
+    return { resolved: true, status: "resolved_club_assigned" };
+  }
+
+  return { resolved: true, status: "dismissed" };
 }

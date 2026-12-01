@@ -66,7 +66,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 import { profileQuery } from "@/lib/profile";
 import { coachQuery } from "@/lib/coach-data";
-import type { DBSwimmer } from "@/lib/hytek-bridge";
+import type { DBSwimmer, ImportConflictRecord } from "@/lib/hytek-bridge";
 import { readHytekFile, type ParsedFile } from "@/lib/hytek";
 import { readAccessFile, normalizeAccess, type AccessDatabase, type AccessTimeUnit } from "@/lib/access";
 import { readPdfLines } from "@/lib/club-document";
@@ -103,7 +103,7 @@ import {
   extractUrlsFromText,
   type FevedaMeet,
 } from "@/lib/feveda";
-import { normalizeTeamCode } from "@/data/fevedaClubs";
+import { FEVEDA_LSCS, normalizeTeamCode } from "@/data/fevedaClubs";
 import { getCategoryNameByAge } from "@/lib/state-ranking";
 import { formatTime } from "@/lib/swim";
 import {
@@ -111,6 +111,7 @@ import {
   type DestinationPreset,
   DESTINATION_PRESETS,
   executeUnifiedImport,
+  resolveImportConflictManually,
   type UnifiedImportResult,
 } from "@/lib/unified-import";
 import { LiveServerLinkReader } from "@/components/imports/LiveServerLinkReader";
@@ -209,6 +210,7 @@ export function UnifiedResultsImportHub({
   const [importProgress, setImportProgress] = useState<number | null>(null);
   const [importStatusStage, setImportStatusStage] = useState<string>("");
   const [importSuccessResult, setImportSuccessResult] = useState<UnifiedImportResult | null>(null);
+  const [selectedAssociationByConflict, setSelectedAssociationByConflict] = useState<Record<string, string>>({});
 
   // Server functions para lectura web
   const fetchLink = useServerFn(fetchResultsLink);
@@ -909,27 +911,213 @@ export function UnifiedResultsImportHub({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
-            {/* KPIs de Resultados */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {/* KPIs de Resultados y Control Anti-Duplicados */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
               <div className="rounded-lg border bg-card p-3 text-center">
-                <span className="text-xs text-muted-foreground">Resultados Guardados</span>
-                <p className="font-mono text-2xl font-bold text-primary">{importSuccessResult.resultsImported}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-3 text-center">
-                <span className="text-xs text-muted-foreground">Clubes Sincronizados</span>
-                <p className="font-mono text-2xl font-bold text-foreground">{importSuccessResult.clubsCount}</p>
-              </div>
-              <div className="rounded-lg border bg-card p-3 text-center">
-                <span className="text-xs text-muted-foreground">Atletas Vinculados</span>
-                <p className="font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                  {importSuccessResult.athletesMatched}
+                <span className="text-[11px] text-muted-foreground">Registros Procesados</span>
+                <p className="font-mono text-2xl font-bold text-foreground">
+                  {importSuccessResult.totalProcessed}
                 </p>
               </div>
               <div className="rounded-lg border bg-card p-3 text-center">
-                <span className="text-xs text-muted-foreground">Nuevos Atletas</span>
+                <span className="text-[11px] text-muted-foreground">Atletas Nuevos</span>
                 <p className="font-mono text-2xl font-bold text-foreground">{importSuccessResult.athletesNew}</p>
               </div>
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <span className="text-[11px] text-muted-foreground">Vinculados (Anti-Dup.)</span>
+                <p className="font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+                  {importSuccessResult.duplicatesAvoided}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <span className="text-[11px] text-muted-foreground">Resultados Nuevos</span>
+                <p className="font-mono text-2xl font-bold text-primary">
+                  {importSuccessResult.resultsAdded || importSuccessResult.resultsImported}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <span className="text-[11px] text-muted-foreground">Actualizados / Omitidos</span>
+                <p className="font-mono text-lg font-bold text-foreground pt-1">
+                  {importSuccessResult.resultsUpdated} / {importSuccessResult.resultsSkippedDuplicate}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-card p-3 text-center">
+                <span className="text-[11px] text-muted-foreground">Cambios de Club</span>
+                <p className="font-mono text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+                  {importSuccessResult.clubTransfersRecorded}
+                </p>
+              </div>
             </div>
+
+            {/* Desglose Jerárquico: Federación -> Estado -> Asociación -> Club */}
+            {importSuccessResult.hierarchicalSummary && importSuccessResult.hierarchicalSummary.length > 0 && (
+              <div className="rounded-md border bg-card p-3 text-xs space-y-2">
+                <span className="font-semibold text-muted-foreground uppercase tracking-wider">
+                  Jerarquía Federativa Aplicada (Federación → Estado → Asociación → Club):
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  {importSuccessResult.hierarchicalSummary.flatMap((fed) =>
+                    fed.states.flatMap((st) =>
+                      st.associations.flatMap((assoc) =>
+                        assoc.clubs.map((club) => (
+                          <Badge
+                            key={`${fed.federationCode}-${assoc.associationCode}-${club.clubCode}`}
+                            variant="outline"
+                            className="gap-1 text-[11px]"
+                          >
+                            <span>
+                              {fed.federationCode} → {st.stateName} → {assoc.associationCode} →{" "}
+                              <strong>{club.clubCode}</strong> ({club.resultsCount} marcas)
+                            </span>
+                            {club.affiliationStatus === "pendiente_de_asignacion" && (
+                              <span className="text-amber-600 font-semibold">[Pendiente]</span>
+                            )}
+                          </Badge>
+                        ))
+                      )
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Cola de Conflictos y Alertas con Botones de Resolución Manual */}
+            {importSuccessResult.conflicts && importSuccessResult.conflicts.some((c) => c.status === "pending") && (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3.5 space-y-3 text-xs">
+                <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>
+                    Alertas y Conflictos Pendientes de Revisión (
+                    {importSuccessResult.conflicts.filter((c) => c.status === "pending").length})
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {importSuccessResult.conflicts
+                    .filter((c) => c.status === "pending")
+                    .map((conflict: ImportConflictRecord) => (
+                      <div
+                        key={conflict.id}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-md border bg-card p-2.5"
+                      >
+                        <div className="space-y-0.5">
+                          <div className="font-medium text-foreground">{conflict.message}</div>
+                          {conflict.conflict_type === "birth_date_mismatch" && (
+                            <div className="text-[11px] text-muted-foreground">
+                              Fecha registrada: <strong>{conflict.existing_value}</strong> vs. Archivo:{" "}
+                              <strong>{conflict.incoming_value}</strong>
+                            </div>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                          {conflict.conflict_type === "birth_date_mismatch" && (
+                            <>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-[11px]"
+                                onClick={async () => {
+                                  const res = await resolveImportConflictManually({
+                                    conflict,
+                                    action: "keep_existing",
+                                  });
+                                  setImportSuccessResult((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          conflicts: prev.conflicts.map((x) =>
+                                            x.id === conflict.id ? { ...x, status: res.status } : x
+                                          ),
+                                        }
+                                      : prev
+                                  );
+                                  toast.success("Se conservó la fecha de nacimiento registrada.");
+                                }}
+                              >
+                                Mantener actual ({conflict.existing_value})
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 text-[11px]"
+                                onClick={async () => {
+                                  const res = await resolveImportConflictManually({
+                                    conflict,
+                                    action: "use_incoming",
+                                  });
+                                  setImportSuccessResult((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          conflicts: prev.conflicts.map((x) =>
+                                            x.id === conflict.id ? { ...x, status: res.status } : x
+                                          ),
+                                        }
+                                      : prev
+                                  );
+                                  toast.success(`Fecha actualizada a ${conflict.incoming_value}.`);
+                                }}
+                              >
+                                Usar nueva ({conflict.incoming_value})
+                              </Button>
+                            </>
+                          )}
+                          {conflict.conflict_type === "pending_club_assignment" && (
+                            <>
+                              <Select
+                                value={selectedAssociationByConflict[conflict.id] || "ADAEL"}
+                                onValueChange={(val) =>
+                                  setSelectedAssociationByConflict((prev) => ({
+                                    ...prev,
+                                    [conflict.id]: val,
+                                  }))
+                                }
+                              >
+                                <SelectTrigger className="h-7 w-36 text-[11px]">
+                                  <SelectValue placeholder="Asociación" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {Object.values(FEVEDA_LSCS).map((lsc) => (
+                                    <SelectItem key={lsc.code} value={lsc.code} className="text-xs">
+                                      {lsc.code} ({lsc.state})
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 text-[11px]"
+                                onClick={async () => {
+                                  const assoc = selectedAssociationByConflict[conflict.id] || "ADAEL";
+                                  const res = await resolveImportConflictManually({
+                                    conflict,
+                                    action: "assign_association",
+                                    associationCode: assoc,
+                                  });
+                                  setImportSuccessResult((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          conflicts: prev.conflicts.map((x) =>
+                                            x.id === conflict.id ? { ...x, status: res.status } : x
+                                          ),
+                                        }
+                                      : prev
+                                  );
+                                  toast.success(`Club ${conflict.club_code} asignado a ${assoc}.`);
+                                }}
+                              >
+                                Asignar Asociación
+                              </Button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {/* Resumen de Destinos Aplicados */}
             <div className="rounded-md border bg-card p-3 text-xs space-y-1">
