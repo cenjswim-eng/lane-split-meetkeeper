@@ -18,6 +18,7 @@ import {
   parseHyTekPagesFromRecords,
   parseHyTekDirectInput,
   buildBrowserExtractorScript,
+  extraerResultadosHyTek,
 } from "../lib/hytek-web/crawler.ts";
 import {
   crawlResultToParsedFile,
@@ -253,8 +254,28 @@ assert.strictEqual(jdnjEvt!.results[2]!.finalMs, 77200);
 assert.strictEqual(jdnjEvt!.results[3]!.status, "DFS");
 console.log("   [OK] Formato FEVEDA JDNJ (CL Metro, Preliminar, splits, NT, DFS, exhibición) verificado.");
 
+// 8. API simplificada extraerResultadosHyTek (sin cheerio)
+console.log("\n-> 8. Validando extraerResultadosHyTek (wrapper sin cheerio)...");
+const flatMockMap: Record<string, string> = {
+  "https://feveda.org/2026/jdnj/": indexHtml,
+  "https://feveda.org/2026/jdnj/evtindex.htm": indexHtml,
+  "https://feveda.org/2026/jdnj/261117P033.htm": sprintHtml,
+  "https://feveda.org/2026/jdnj/261117P007.htm": distHtml,
+  "https://feveda.org/2026/jdnj/261117F033.htm": sprintHtml,
+  "https://feveda.org/2026/jdnj/261117F007.htm": distHtml,
+};
+const flatResults = await extraerResultadosHyTek("https://feveda.org/2026/jdnj/", {
+  fetchFn: async (u) => {
+    if (flatMockMap[u]) return flatMockMap[u]!;
+    throw new Error("404");
+  },
+});
+assert(flatResults.length > 0, "extraerResultadosHyTek debe extraer resultados planos con splits");
+assert(flatResults.some((r) => r.nadador === "Martínez, Sofía" && r.parciales.length === 8));
+console.log("   [OK] extraerResultadosHyTek verificado.");
+
 console.log("\n========================================================");
-console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (7/7)");
+console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (8/8)");
 console.log("========================================================\n");
 
 // Extraer JSON solicitado por el usuario

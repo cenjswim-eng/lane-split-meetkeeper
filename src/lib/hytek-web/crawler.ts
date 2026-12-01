@@ -396,34 +396,6 @@ export async function crawlHyTekResults(
   );
 
   const events = eventResults.filter((e): e is HyTekWebEvent => e !== null);
-
-  // 6. Calcular estadísticas
-  const athleteKeys = new Set<string>();
-  const teamCodes = new Set<string>();
-  let individualSwims = 0;
-  let relaySwims = 0;
-  let totalSplits = 0;
-
-  for (const ev of events) {
-    if (ev.isRelay) {
-      for (const rel of ev.relayResults) {
-        relaySwims++;
-        teamCodes.add(rel.teamCode);
-        totalSplits += rel.splits.length;
-        for (const sw of rel.swimmers) {
-          athleteKeys.add(`${rel.teamCode}:${sw.lastName.toLowerCase()}_${sw.firstName.toLowerCase()}`);
-        }
-      }
-    } else {
-      for (const res of ev.results) {
-        individualSwims++;
-        teamCodes.add(res.teamCode);
-        athleteKeys.add(`${res.teamCode}:${res.lastName.toLowerCase()}_${res.firstName.toLowerCase()}`);
-        totalSplits += res.splits.length;
-      }
-    }
-  }
-
   const stats: HyTekWebCrawlStats = computeCrawlStats(events);
 
   return {
@@ -435,6 +407,55 @@ export async function crawlHyTekResults(
     sourceUrl: cleanBase,
     crawledAt: new Date().toISOString(),
   };
+}
+
+export interface FlatHyTekResultado {
+  prueba: string;
+  ronda: "Prelims" | "Finals" | "Timed Finals";
+  posicion: string;
+  nadador: string;
+  edad: number | null;
+  equipo: string;
+  tiempoInscripcion: string | null;
+  tiempoFinal: string | null;
+  estado: string;
+  parciales: { distancia: number; acumulado: string; tramoMs: number | null }[];
+}
+
+/**
+ * Alias de alto nivel (sin cheerio) equivalente a `extraerResultadosHyTek(baseUrl)`.
+ * Usa `crawlHyTekResults` con decodificación Windows-1252/UTF-8, concurrencia controlada,
+ * soporte de framesets, comas decimales, empates, DQ/NS/SCR/DFS, parciales y relevos.
+ */
+export async function extraerResultadosHyTek(
+  baseUrl: string,
+  options?: CrawlerOptions
+): Promise<FlatHyTekResultado[]> {
+  const crawl = await crawlHyTekResults(baseUrl, options);
+  const out: FlatHyTekResultado[] = [];
+
+  for (const ev of crawl.events) {
+    for (const r of ev.results) {
+      out.push({
+        prueba: ev.title,
+        ronda: ev.roundName,
+        posicion: r.place != null ? `${r.place}${r.isEqual ? "=" : ""}` : "--",
+        nadador: r.swimmerName,
+        edad: r.age,
+        equipo: r.teamCode,
+        tiempoInscripcion: r.seedTime,
+        tiempoFinal: r.finalTime ?? r.status,
+        estado: r.status,
+        parciales: r.splits.map((s) => ({
+          distancia: s.distance,
+          acumulado: s.formatted,
+          tramoMs: s.lapMs,
+        })),
+      });
+    }
+  }
+
+  return out;
 }
 
 function computeCrawlStats(events: HyTekWebEvent[]): HyTekWebCrawlStats {
