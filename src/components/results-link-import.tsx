@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { Link2, Trophy, Loader2, ClipboardPaste, AlertTriangle, ExternalLink, ShieldAlert } from "lucide-react";
+import { Link2, Trophy, Loader2, ClipboardPaste, AlertTriangle, ExternalLink, ShieldAlert, Layers } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +21,12 @@ import {
   fetchLinkResilient,
 } from "@/lib/results-link";
 import { isFevedaDirectoryUrl, parseFevedaDirectory, normalizeResultsUrl, parseMeetUrlInfo, type FevedaMeet } from "@/lib/feveda";
+import {
+  buildBrowserExtractorScript,
+  crawlResultToParsedFile,
+  parseHyTekDirectInput,
+  parseHyTekPagesFromRecords,
+} from "@/lib/hytek-web";
 import type { ParsedFile } from "@/lib/hytek/types";
 
 export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; onParsed: (name: string, parsed: ParsedFile) => void }) {
@@ -41,6 +47,28 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
   const fetchLink = useServerFn(fetchResultsLink);
   const startBatch = useServerFn(startBrowserBatch);
   const batchStatus = useServerFn(browserBatchStatus);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const payload = event.data;
+      if (!payload || payload.type !== "SWIMLANE_HYTEK_BUNDLE" || !Array.isArray(payload.pages)) return;
+      try {
+        const crawl = parseHyTekPagesFromRecords({
+          meetUrl: payload.meetUrl || url || "https://feveda.org/",
+          indexHtml: payload.indexHtml,
+          pages: payload.pages,
+        });
+        if (!crawl.events.length) return;
+        const parsed = crawlResultToParsedFile(crawl);
+        setBlockedError(null);
+        void finish(parsed.meet.name, parsed);
+      } catch (err) {
+        toast.error((err as Error).message || "Error al procesar resultados recibidos.");
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [url, includeAllClubs]);
 
   async function finish(name: string, parsed: ParsedFile) {
     const { data, error } = await supabase.from("athletes").select("id, first_name, last_name, birth_date, gender, federation_id, tm_athlete_id");
@@ -249,15 +277,21 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
   async function readPasted() {
     const text = pastedText.trim();
     if (!text) {
-      toast.error("Pega primero el texto o tabla de resultados copiado de FEVEDA.");
+      toast.error("Pega primero el texto, tabla o paquete JSON de resultados copiado.");
       return;
     }
     setBusy(true);
     setSummary(null);
     try {
-      const lines = htmlToLines(text).map(commaTimes);
       const meetTitle = meetNameInput.trim() || "Resultados FEVEDA";
-      const parsed = parseMeetManagerResults(lines, meetTitle, meetCourseInput);
+      const crawl = parseHyTekDirectInput(text, meetTitle);
+      let parsed: ParsedFile;
+      if (crawl && crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
+        parsed = crawlResultToParsedFile(crawl);
+      } else {
+        const lines = htmlToLines(text).map(commaTimes);
+        parsed = parseMeetManagerResults(lines, meetTitle, meetCourseInput);
+      }
       if (meetNameInput.trim()) parsed.meet.name = meetNameInput.trim();
       if (meetDateInput) {
         parsed.meet.startDate = meetDateInput;
@@ -267,7 +301,7 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
         parsed.meet.course = meetCourseInput;
       }
       if (!parsed.results.length) {
-        setSummary("No se reconocieron pruebas ni tiempos en el texto pegado. Asegúrate de copiar la tabla de resultados completa desde tu navegador.");
+        setSummary("No se reconocieron pruebas ni tiempos en el texto pegado. Asegúrate de copiar la tabla de resultados completa desde tu navegador o usar el Extractor Automático.");
         return;
       }
       await finish(parsed.meet.name, parsed);
@@ -519,15 +553,30 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
                   variant="default"
                   onClick={() => {
                     if (url) {
-                      window.open(url, "_blank", "noopener,noreferrer");
+                      window.open(url, "_blank");
                     }
                     setMode("paste");
                     setBlockedError(null);
-                    toast.info("Enlace abierto. Selecciona la tabla de resultados, cópiala y pégala aquí.");
+                    toast.info("Enlace abierto. Pasa la verificación y copia la tabla o ejecuta el Extractor Completo.");
                   }}
                 >
                   <ClipboardPaste className="mr-1.5 size-3.5" />
-                  Solución rápida: Abrir y Pegar resultados aquí
+                  1. Abrir enlace y Pegar resultados
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(buildBrowserExtractorScript());
+                      toast.success("Extractor copiado. En la pestaña de resultados presiona F12 -> Console, pega y Enter.");
+                    } catch {
+                      toast.error("No se pudo copiar al portapapeles.");
+                    }
+                  }}
+                >
+                  <Layers className="mr-1.5 size-3.5" />
+                  2. Copiar Extractor Completo (F12)
                 </Button>
                 {url && (
                   <a

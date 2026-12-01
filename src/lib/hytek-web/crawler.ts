@@ -49,6 +49,8 @@ export function detectIndexFrameUrl(html: string, base: string): string | null {
 export interface CrawlerOptions {
   concurrency?: number; // Máximo 3-5
   allowBrowser?: boolean;
+  prefetchedRootHtml?: string;
+  prefetchedRootUrl?: string;
   onProgress?: (progress: {
     message: string;
     completed: number;
@@ -291,15 +293,17 @@ export async function crawlHyTekResults(
     throw new Error(`No se pudo obtener el contenido HTML de ${url}`);
   };
 
-  // 1. Descargar página raíz
-  let rootHtml = "";
-  try {
-    rootHtml = await safeFetch(cleanBase);
-  } catch (err: any) {
-    throw new Error(`Error al conectar con ${cleanBase}: ${err?.message || "Servidor inaccesible"}`);
+  // 1. Descargar página raíz (o usar la ya obtenida para evitar doble descarga)
+  let rootHtml = options?.prefetchedRootHtml ?? "";
+  let indexUrl = options?.prefetchedRootUrl || cleanBase;
+  if (!rootHtml) {
+    try {
+      rootHtml = await safeFetch(cleanBase);
+    } catch (err: any) {
+      throw new Error(`Error al conectar con ${cleanBase}: ${err?.message || "Servidor inaccesible"}`);
+    }
   }
 
-  let indexUrl = cleanBase;
   let indexHtml = rootHtml;
 
   // 2. Si la página es un frameset, buscar el marco del índice de eventos
@@ -420,14 +424,7 @@ export async function crawlHyTekResults(
     }
   }
 
-  const stats: HyTekWebCrawlStats = {
-    totalEvents: events.length,
-    individualSwims,
-    relaySwims,
-    totalSplits,
-    totalAthletes: athleteKeys.size,
-    totalTeams: teamCodes.size,
-  };
+  const stats: HyTekWebCrawlStats = computeCrawlStats(events);
 
   return {
     meet,
@@ -438,4 +435,149 @@ export async function crawlHyTekResults(
     sourceUrl: cleanBase,
     crawledAt: new Date().toISOString(),
   };
+}
+
+function computeCrawlStats(events: HyTekWebEvent[]): HyTekWebCrawlStats {
+  const athleteKeys = new Set<string>();
+  const teamCodes = new Set<string>();
+  let individualSwims = 0;
+  let relaySwims = 0;
+  let totalSplits = 0;
+
+  for (const ev of events) {
+    if (ev.isRelay) {
+      for (const rel of ev.relayResults) {
+        relaySwims++;
+        teamCodes.add(rel.teamCode);
+        totalSplits += rel.splits.length;
+        for (const sw of rel.swimmers) {
+          athleteKeys.add(`${rel.teamCode}:${sw.lastName.toLowerCase()}_${sw.firstName.toLowerCase()}`);
+        }
+      }
+    } else {
+      for (const res of ev.results) {
+        individualSwims++;
+        teamCodes.add(res.teamCode);
+        athleteKeys.add(`${res.teamCode}:${res.lastName.toLowerCase()}_${res.firstName.toLowerCase()}`);
+        totalSplits += res.splits.length;
+      }
+    }
+  }
+
+  return {
+    totalEvents: events.length,
+    individualSwims,
+    relaySwims,
+    totalSplits,
+    totalAthletes: athleteKeys.size,
+    totalTeams: teamCodes.size,
+  };
+}
+
+export interface HyTekPageBundle {
+  type?: "SWIMLANE_HYTEK_BUNDLE";
+  meetUrl?: string;
+  indexHtml?: string;
+  pages: { url?: string; html: string }[];
+}
+
+/**
+ * Procesa un conjunto de páginas HTML/texto ya descargadas (ej. lote JSON exportado desde el
+ * navegador verificado del usuario o múltiples archivos `.htm` subidos manualmente).
+ */
+export function parseHyTekPagesFromRecords(params: {
+  meetUrl?: string;
+  indexHtml?: string;
+  fallbackName?: string;
+  pages: { url?: string; html: string }[];
+}): HyTekWebCrawlResult {
+  const baseUrl = params.meetUrl || "https://feveda.org/";
+  const indexHtml = params.indexHtml || "";
+  const firstHtml = params.pages[0]?.html || "";
+  const meet = parseHyTekMeetHeader(
+    `${indexHtml}\n${firstHtml}`,
+    params.fallbackName || "Torneo Oficial HY-TEK"
+  );
+
+  const sessions = indexHtml
+    ? discoverSessionsAndLinks(indexHtml, baseUrl).sessions
+    : [];
+
+  const events: HyTekWebEvent[] = [];
+  const warnings: string[] = [];
+
+  for (let i = 0; i < params.pages.length; i++) {
+    const p = params.pages[i]!;
+    if (!p?.html) continue;
+    const ev = parseHyTekEventPage(decodeHyTekHtml(p.html), {
+      defaultCourse: meet.course,
+      sourceUrl: p.url || `${baseUrl}#page-${i + 1}`,
+    });
+    if (ev && (ev.results.length > 0 || ev.relayResults.length > 0)) {
+      events.push(ev);
+    }
+  }
+
+  return {
+    meet,
+    sessions,
+    events,
+    warnings,
+    stats: computeCrawlStats(events),
+    sourceUrl: baseUrl,
+    crawledAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Intenta analizar texto directo o JSON pegado/subido usando el motor HY-TEK Web:
+ * - Paquete JSON `SWIMLANE_HYTEK_BUNDLE`
+ * - HTML crudo (`<pre>` o `<table>`) de una o varias páginas
+ */
+export function parseHyTekDirectInput(
+  rawText: string,
+  fallbackName = "Torneo Oficial"
+): HyTekWebCrawlResult | null {
+  const trimmed = rawText.trim();
+  if (!trimmed) return null;
+
+  // 1. Paquete JSON completo exportado desde la pestaña oficial verificada
+  if (trimmed.startsWith("{")) {
+    try {
+      const parsedJson = JSON.parse(trimmed) as HyTekPageBundle;
+      if (Array.isArray(parsedJson?.pages) && parsedJson.pages.length > 0) {
+        const res = parseHyTekPagesFromRecords({
+          meetUrl: parsedJson.meetUrl,
+          indexHtml: parsedJson.indexHtml,
+          fallbackName,
+          pages: parsedJson.pages,
+        });
+        if (res.events.length > 0) return res;
+      }
+    } catch {
+      // No es JSON válido
+    }
+  }
+
+  // 2. Bloques HTML concatenados o página única
+  const htmlChunks = trimmed.includes("</html>")
+    ? trimmed.split(/<\/html>/i).map((c) => c.trim()).filter(Boolean)
+    : [trimmed];
+
+  const res = parseHyTekPagesFromRecords({
+    fallbackName,
+    pages: htmlChunks.map((html, idx) => ({ url: `pasted-${idx + 1}.htm`, html })),
+  });
+
+  return res.events.length > 0 ? res : null;
+}
+
+/**
+ * Genera el script autoejecutable para consola o marcador del navegador del usuario.
+ * Corre en el mismo origen que feveda.org (usando su sesión/cookies ya verificadas),
+ * descarga todas las pruebas de `evtindex.htm` y envía el paquete completo a SwimLaneCoach
+ * mediante postMessage + portapapeles + archivo JSON descargable.
+ */
+export function buildBrowserExtractorScript(): string {
+  return `(async()=>{try{const d=document,dec=b=>{let t=new TextDecoder('utf-8').decode(b);return t.includes('\\uFFFD')?new TextDecoder('windows-1252').decode(b):t};let iUrl=location.href,iHtml=d.documentElement.outerHTML;const f=[...d.querySelectorAll('frame,iframe')].find(x=>/evtindex|index|menu|left/i.test((x.name||'')+(x.src||'')));if(f){iUrl=new URL(f.getAttribute('src'),location.href).href;const r=await fetch(iUrl,{credentials:'include'});iHtml=dec(await r.arrayBuffer());}else if(!/[FPS]\\d{3,4}\\.htm/i.test(iHtml)){try{const u=new URL('evtindex.htm',location.href).href;const r=await fetch(u,{credentials:'include'});if(r.ok){iUrl=u;iHtml=dec(await r.arrayBuffer());}}catch{}}const doc=new DOMParser().parseFromString(iHtml,'text/html');const urls=[...new Set([...doc.querySelectorAll('a[href]')].map(a=>{try{return new URL(a.getAttribute('href'),iUrl).href}catch{return null}}).filter(u=>u&&/\\.html?$/i.test(new URL(u).pathname)&&!/(lastevt|evtindex|index|main|active\\.com|meet-mobile)/i.test(u)))];if(!urls.length){alert('No se encontraron pruebas en esta página. Abre primero el índice del torneo (evtindex.htm).');return;}const b=d.createElement('div');b.style.cssText='position:fixed;top:16px;right:16px;z-index:999999;background:#0f172a;color:#fff;padding:14px 18px;border-radius:12px;font:600 13px system-ui;box-shadow:0 10px 25px rgba(0,0,0,.3)';d.body.appendChild(b);const pages=[];for(let i=0;i<urls.length;i+=4){const batch=urls.slice(i,i+4);await Promise.all(batch.map(async u=>{try{const r=await fetch(u,{credentials:'include'});if(!r.ok)return;pages.push({url:u,html:dec(await r.arrayBuffer())});}catch{}}));b.textContent='SwimLaneCoach: extrayendo '+Math.min(i+4,urls.length)+'/'+urls.length+' pruebas...';}const bundle={type:'SWIMLANE_HYTEK_BUNDLE',meetUrl:iUrl,indexHtml:iHtml,pages};const json=JSON.stringify(bundle);let sent=false;try{if(window.opener){window.opener.postMessage(bundle,'*');sent=true;}}catch{}try{await navigator.clipboard.writeText(json);}catch{}const a=d.createElement('a');a.href=URL.createObjectURL(new Blob([json],{type:'application/json'}));a.download='resultados-hytek.json';a.click();b.style.background='#059669';b.textContent=sent?'¡Listo! '+pages.length+' pruebas enviadas a SwimLaneCoach.':'¡Listo! '+pages.length+' pruebas copiadas y descargadas (resultados-hytek.json).';setTimeout(()=>b.remove(),8000);}catch(e){alert('Error al extraer: '+(e&&e.message||e));}})();`;
 }

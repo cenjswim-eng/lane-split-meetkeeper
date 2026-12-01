@@ -7,8 +7,13 @@ import {
   parseSplitLine,
   parseRelaySwimmers,
   decodeHyTekHtml,
+  isBotChallengeOrProxyError,
 } from "../lib/hytek-web/parser.ts";
-import { discoverSessionsAndLinks } from "../lib/hytek-web/crawler.ts";
+import {
+  discoverSessionsAndLinks,
+  parseHyTekDirectInput,
+  buildBrowserExtractorScript,
+} from "../lib/hytek-web/crawler.ts";
 import {
   crawlResultToParsedFile,
   buildWebImportPreview,
@@ -304,6 +309,40 @@ describe("HY-TEK Web Results Scraper & Parser", () => {
       expect(leadOffResult?.distance).toBe(100);
       expect(leadOffResult?.stroke).toBe(1); // 1 = Libre
       expect(leadOffResult?.finalMs).toBe(64200); // 1:04.20
+    });
+  });
+
+  describe("6. Extracción directa por navegador y filtro antibot/proxy", () => {
+    it("detecta desafíos Cloudflare/Imunify360 y errores de proxy sin confundir resultados reales", () => {
+      expect(isBotChallengeOrProxyError("error code: 522")).toBe(true);
+      expect(isBotChallengeOrProxyError('{"error":"A valid API key is required"}')).toBe(true);
+      expect(isBotChallengeOrProxyError("<title>Just a moment...</title><script>window._cf_chl_opt={}</script>")).toBe(true);
+      expect(isBotChallengeOrProxyError("<title>One moment, please...</title>")).toBe(true);
+      expect(isBotChallengeOrProxyError(loadFixture("sprint-50-back.htm"))).toBe(false);
+    });
+
+    it("procesa paquetes JSON completos del extractor en navegador", () => {
+      const indexHtml = loadFixture("index-evtindex.htm");
+      const sprintHtml = loadFixture("sprint-50-back.htm");
+      const distHtml = loadFixture("distance-400-splits.htm");
+      const relayHtml = loadFixture("relay-4x100-free.htm");
+
+      const bundle = JSON.stringify({
+        type: "SWIMLANE_HYTEK_BUNDLE",
+        meetUrl: "https://feveda.org/2026/jdnj/evtindex.htm",
+        indexHtml,
+        pages: [
+          { url: "https://feveda.org/2026/jdnj/261117F033.htm", html: sprintHtml },
+          { url: "https://feveda.org/2026/jdnj/261117F007.htm", html: distHtml },
+          { url: "https://feveda.org/2026/jdnj/261117F026.htm", html: relayHtml },
+        ],
+      });
+
+      const crawl = parseHyTekDirectInput(bundle, "JDNJ 2026");
+      expect(crawl).not.toBeNull();
+      expect(crawl?.events).toHaveLength(3);
+      expect(crawl?.sessions).toHaveLength(2);
+      expect(buildBrowserExtractorScript()).toContain("SWIMLANE_HYTEK_BUNDLE");
     });
   });
 });

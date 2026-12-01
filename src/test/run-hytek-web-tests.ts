@@ -11,8 +11,14 @@ import {
   parseHyTekEventPage,
   parseHyTekMeetHeader,
   decodeHyTekHtml,
+  isBotChallengeOrProxyError,
 } from "../lib/hytek-web/parser.ts";
-import { discoverSessionsAndLinks } from "../lib/hytek-web/crawler.ts";
+import {
+  discoverSessionsAndLinks,
+  parseHyTekPagesFromRecords,
+  parseHyTekDirectInput,
+  buildBrowserExtractorScript,
+} from "../lib/hytek-web/crawler.ts";
 import {
   crawlResultToParsedFile,
   buildWebImportPreview,
@@ -185,8 +191,35 @@ assert.strictEqual(leadOffResult!.distance, 100);
 assert.strictEqual(leadOffResult!.finalMs, 64200); // 1:04.20
 console.log("   [OK] Puente canónico ParsedFile y Lead-Off verificado.");
 
+// 6. Paquete JSON de Extracción Directa y Filtro Antibot/Proxy
+console.log("\n-> 6. Validando paquete JSON de navegador directo y detección antibot...");
+const bundleJson = JSON.stringify({
+  type: "SWIMLANE_HYTEK_BUNDLE",
+  meetUrl: "https://feveda.org/2026/jdnj/evtindex.htm",
+  indexHtml,
+  pages: [
+    { url: "https://feveda.org/2026/jdnj/261117F033.htm", html: sprintHtml },
+    { url: "https://feveda.org/2026/jdnj/261117F007.htm", html: distHtml },
+    { url: "https://feveda.org/2026/jdnj/261117F026.htm", html: relayHtml },
+  ],
+});
+const bundleCrawl = parseHyTekDirectInput(bundleJson, "JDNJ 2026");
+assert(bundleCrawl !== null, "Debe parsear el paquete JSON exportado desde el navegador");
+assert.strictEqual(bundleCrawl!.events.length, 3);
+assert.strictEqual(bundleCrawl!.sessions.length, 2);
+
+const extractorScript = buildBrowserExtractorScript();
+assert(extractorScript.includes("SWIMLANE_HYTEK_BUNDLE"), "El script extractor debe emitir SWIMLANE_HYTEK_BUNDLE");
+
+assert.strictEqual(isBotChallengeOrProxyError("error code: 522"), true);
+assert.strictEqual(isBotChallengeOrProxyError('{"error":"A valid API key is required"}'), true);
+assert.strictEqual(isBotChallengeOrProxyError("<title>Just a moment...</title><script>window._cf_chl_opt={}</script>"), true);
+assert.strictEqual(isBotChallengeOrProxyError("<title>One moment, please...</title>"), true);
+assert.strictEqual(isBotChallengeOrProxyError(sprintHtml), false, "HTML real de prueba no debe marcarse como desafío antibot");
+console.log("   [OK] Paquete JSON, script extractor y filtro antibot/proxy verificados.");
+
 console.log("\n========================================================");
-console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (5/5)");
+console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (6/6)");
 console.log("========================================================\n");
 
 // Extraer JSON solicitado por el usuario

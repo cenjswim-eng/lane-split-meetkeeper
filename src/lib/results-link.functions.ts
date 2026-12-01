@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeResultsUrl } from "@/lib/feveda";
+import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
 
 const MAX_BYTES = 8_000_000;
 const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
@@ -67,7 +68,6 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
     const fetchViaMirror = async (targetUrl: string): Promise<Response | null> => {
       const mirrors = [
         `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
         `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
       ];
       for (const mUrl of mirrors) {
@@ -79,7 +79,11 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
               "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
             },
           });
-          if (mr.ok) return mr;
+          if (!mr.ok) continue;
+          const ct = mr.headers.get("content-type") || "";
+          if (ct.includes("pdf")) return mr;
+          const cloneText = await mr.clone().text();
+          if (!isBotChallengeOrProxyError(cloneText)) return mr;
         } catch {}
       }
       return null;
@@ -228,7 +232,17 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
       return { kind: "pdf" as const, base64: btoa(bin), url: res.url || finalRequestUrl };
     }
     const finalUrl = res.url || finalRequestUrl;
-    return { kind: "html" as const, html: decode(buf), url: finalUrl, via: "direct" as const };
+    const html = decode(buf);
+    if (isBotChallengeOrProxyError(html)) {
+      let hostname = "el servidor";
+      try {
+        hostname = new URL(data.url).hostname;
+      } catch {}
+      throw new Error(
+        `El sitio ${hostname} tiene activado un escudo Cloudflare / antibot. Ábrelo directamente en tu navegador personal y usa la extracción asistida (100% gratuita).`
+      );
+    }
+    return { kind: "html" as const, html, url: finalUrl, via: "direct" as const };
   });
 
 function decode(buf: Uint8Array) {

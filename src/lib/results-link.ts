@@ -356,6 +356,10 @@ export function filterParsedByClubCodes(
   };
 }
 
+import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
+
+export { isBotChallengeOrProxyError };
+
 export interface ResilientLinkResponse {
   kind: "html" | "pdf";
   html?: string;
@@ -366,10 +370,10 @@ export interface ResilientLinkResponse {
 
 /**
  * Lector resiliente multinivel para enlaces web de torneos (ADAEL, FEVEDA, Meet Manager).
- * Evita bloqueos de servidor, límites de créditos o escudos Cloudflare ejecutando:
- * 1. Petición del servidor (fetchResultsLink con proxies de respaldo).
- * 2. Si falla por WAF/Cloudflare/403/530 o créditos: túnel cliente directo con proxies gratuitos (allorigins, corsproxy, codetabs).
- * 3. Fetch directo desde el navegador del usuario (si el servidor local/LAN lo admite).
+ * Evita falsos positivos con errores de proxy (ej. 522, API key) o desafíos antibot:
+ * 1. Petición del servidor (fetchResultsLink con espejos).
+ * 2. Túnel cliente directo con proxies gratuitos verificados (allorigins, codetabs).
+ * 3. Fetch directo desde el navegador del usuario (si el origen permite CORS o es LAN).
  */
 export async function fetchLinkResilient(
   url: string,
@@ -384,23 +388,25 @@ export async function fetchLinkResilient(
     const res = await serverFetchFn({
       data: { url, allowBrowser: options?.allowBrowser ?? false },
     });
-    if (res && (res.html || res.base64)) {
+    if (res && res.kind === "pdf" && res.base64) {
+      return { ...res, via: res.via || "direct" };
+    }
+    if (res && res.html && !isBotChallengeOrProxyError(res.html)) {
       return { ...res, via: res.via || "direct" };
     }
   } catch (serverErr: any) {
-    options?.onProgress?.("Conectando mediante túnel directo sin límites ni créditos...");
+    options?.onProgress?.("Intentando conexión alternativa sin límites ni créditos...");
 
-    // 2. Proxies transparentes desde el navegador del usuario
-    const proxies = [
+    // 2. Proxies transparentes gratuitos desde el navegador del usuario
+    const rawProxies = [
       `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
-      `https://corsproxy.io/?url=${encodeURIComponent(url)}`,
       `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`,
     ];
 
-    for (const proxyUrl of proxies) {
+    for (const proxyUrl of rawProxies) {
       try {
         const resp = await fetch(proxyUrl, {
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(14_000),
           headers: { Accept: "*/*" },
         });
         if (!resp.ok) continue;
@@ -418,7 +424,7 @@ export async function fetchLinkResilient(
         }
 
         const text = await resp.text();
-        if (text && text.trim().length > 30) {
+        if (text && text.trim().length > 40 && !isBotChallengeOrProxyError(text)) {
           return { kind: "html", html: text, url, via: "proxy" };
         }
       } catch {
@@ -426,21 +432,44 @@ export async function fetchLinkResilient(
       }
     }
 
-    // 3. Intento directo desde el cliente
+    // Probar allorigins JSON endpoint como respaldo adicional
+    try {
+      const aoResp = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(url)}`, {
+        signal: AbortSignal.timeout(14_000),
+      });
+      if (aoResp.ok) {
+        const data = (await aoResp.json()) as { contents?: string; status?: { http_code?: number } };
+        if (
+          data?.contents &&
+          (!data.status?.http_code || data.status.http_code < 400) &&
+          !isBotChallengeOrProxyError(data.contents)
+        ) {
+          return { kind: "html", html: data.contents, url, via: "proxy" };
+        }
+      }
+    } catch {}
+
+    // 3. Intento directo desde el cliente (para orígenes con CORS abierto o red local)
     try {
       const directResp = await fetch(url, { signal: AbortSignal.timeout(10_000) });
       if (directResp.ok) {
         const text = await directResp.text();
-        if (text && text.trim().length > 30) {
+        if (text && text.trim().length > 40 && !isBotChallengeOrProxyError(text)) {
           return { kind: "html", html: text, url, via: "direct" };
         }
       }
     } catch {}
 
-    // Si fallaron los túneles automáticos, relanzar el error para activación asistida
+    // Si todos los canales automatizados fueron bloqueados por escudo antibot, relanzar error real
     throw serverErr;
   }
 
-  throw new Error("No se obtuvo respuesta del enlace ni de los túneles.");
+  let host = "el servidor";
+  try {
+    host = new URL(url).hostname;
+  } catch {}
+  throw new Error(
+    `El sitio ${host} devolvió una verificación antibot (Cloudflare) que requiere abrir la página en tu navegador.`
+  );
 }
 

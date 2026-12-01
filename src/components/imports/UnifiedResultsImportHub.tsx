@@ -10,7 +10,7 @@
  * - Circuito Oficial ADAEL / FEVEDA 2026
  */
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -87,7 +87,14 @@ import {
   type DetectedMeetClub,
   fetchLinkResilient,
 } from "@/lib/results-link";
-import { crawlHyTekResults, crawlResultToParsedFile } from "@/lib/hytek-web";
+import {
+  crawlHyTekResults,
+  crawlResultToParsedFile,
+  parseHyTekPagesFromRecords,
+  parseHyTekDirectInput,
+  buildBrowserExtractorScript,
+  decodeHyTekHtml,
+} from "@/lib/hytek-web";
 import {
   isFevedaDirectoryUrl,
   parseFevedaDirectory,
@@ -208,15 +215,96 @@ export function UnifiedResultsImportHub({
   const startBatch = useServerFn(startBrowserBatch);
   const batchStatus = useServerFn(browserBatchStatus);
 
-  // 1. CARGA DE ARCHIVOS (.hy3, .cl2, .sd3, .ev3, .zip, .pdf, .mdb)
+  // Recepción automática vía postMessage cuando el usuario ejecuta el extractor en la pestaña oficial
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const payload = event.data;
+      if (!payload || payload.type !== "SWIMLANE_HYTEK_BUNDLE" || !Array.isArray(payload.pages)) {
+        return;
+      }
+      try {
+        const crawl = parseHyTekPagesFromRecords({
+          meetUrl: payload.meetUrl || linkUrl || "https://feveda.org/",
+          indexHtml: payload.indexHtml,
+          pages: payload.pages,
+        });
+        if (!crawl.events.length) {
+          toast.error("El paquete recibido no contiene pruebas con marcas válidas.");
+          return;
+        }
+        const parsed = crawlResultToParsedFile(crawl);
+        const urlInfo = parseMeetUrlInfo(payload.meetUrl || linkUrl || "");
+        if (urlInfo.meetName) parsed.meet.name = urlInfo.meetName;
+        if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
+        if (urlInfo.course) parsed.meet.course = urlInfo.course;
+
+        setupStagedData(parsed, payload.meetUrl || "Extracción Directa Navegador");
+        setBlockedHostError(null);
+        toast.success(
+          `¡Sincronización completa! ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas).`
+        );
+      } catch (err: any) {
+        toast.error(err?.message || "No se pudo procesar el paquete de resultados recibido.");
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, [linkUrl]);
+
+  // 1. CARGA DE ARCHIVOS (.hy3, .cl2, .sd3, .ev3, .zip, .pdf, .mdb, .htm, .html, .json)
   const handleFileDropOrPick = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0 || isReadingFile) return;
     setIsReadingFile(true);
     setBlockedHostError(null);
     setImportSuccessResult(null);
 
-    const file = fileList[0];
+    const files = Array.from(fileList);
+    const file = files[0];
     try {
+      // Lote de múltiples archivos .htm / .html o un único .htm / .html / .json
+      if (files.every((f) => /\.(html?|json)$/i.test(f.name))) {
+        if (files.length === 1 && /\.json$/i.test(file.name)) {
+          const text = await file.text();
+          const crawl = parseHyTekDirectInput(text, file.name.replace(/\.json$/i, ""));
+          if (!crawl) {
+            throw new Error("El archivo JSON no contiene un paquete de resultados HY-TEK válido.");
+          }
+          const parsed = crawlResultToParsedFile(crawl);
+          setupStagedData(parsed, file.name);
+          toast.success(
+            `Paquete cargado: ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas)`
+          );
+          return;
+        }
+
+        const pageRecords = await Promise.all(
+          files.map(async (f) => ({
+            url: f.name,
+            html: decodeHyTekHtml(await f.arrayBuffer()),
+          }))
+        );
+        const crawl = parseHyTekPagesFromRecords({
+          fallbackName: file.name.replace(/\.html?$/i, ""),
+          pages: pageRecords,
+        });
+        if (crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
+          const parsed = crawlResultToParsedFile(crawl);
+          setupStagedData(parsed, files.length > 1 ? `${files.length} archivos HTM` : file.name);
+          toast.success(
+            `HTML leído: ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas)`
+          );
+          return;
+        }
+        const fallbackLines = pageRecords.flatMap((p) => htmlToLines(p.html)).map(commaTimes);
+        const fallbackParsed = parseMeetManagerResults(fallbackLines, file.name.replace(/\.html?$/i, ""));
+        if (!fallbackParsed.results.length) {
+          throw new Error("No se detectaron marcas de natación en los archivos HTML seleccionados.");
+        }
+        setupStagedData(fallbackParsed, file.name);
+        toast.success(`HTML leído: ${fallbackParsed.results.length} resultados de ${fallbackParsed.teams.length} clubes`);
+        return;
+      }
+
       // PDF Meet Manager
       if (/\.pdf$/i.test(file.name)) {
         if (file.size > 15 * 1024 * 1024) throw new Error("El archivo PDF debe pesar menos de 15 MB.");
@@ -246,7 +334,7 @@ export function UnifiedResultsImportHub({
       // Hy-Tek .hy3, .cl2, .sd3, .zip (incluyendo ZIPs anidados)
       const hytekResults = await readHytekFile(file);
       if (!hytekResults.length) {
-        throw new Error("Formato no reconocido. Sube un archivo .hy3, .cl2, .sd3, .zip o .pdf de Meet Manager.");
+        throw new Error("Formato no reconocido. Sube un archivo .hy3, .cl2, .sd3, .zip, .pdf o .htm/.json de Meet Manager.");
       }
 
       // Tomamos el primer archivo de resultados con pruebas
@@ -319,11 +407,13 @@ export function UnifiedResultsImportHub({
         const bytes = Uint8Array.from(atob(res.base64 || ""), (c) => c.charCodeAt(0));
         lines = await readPdfLines(new File([bytes], `${name}.pdf`, { type: "application/pdf" }));
       } else {
-        // Intento prioritario con el nuevo motor especializado de crawling de eventos HY-TEK
+        // Intento prioritario con el motor especializado de crawling de eventos HY-TEK (reutilizando HTML raíz)
         try {
-          setLinkProgressText("Iniciando crawler de resultados HY-TEK...");
+          setLinkProgressText("Analizando pruebas y resultados HY-TEK...");
           const crawl = await crawlHyTekResults(cleanLink, {
             allowBrowser,
+            prefetchedRootHtml: res.html || "",
+            prefetchedRootUrl: res.url,
             onProgress: (p) => setLinkProgressText(p.message),
           });
 
@@ -455,30 +545,64 @@ export function UnifiedResultsImportHub({
     } catch (err: any) {
       const msg = err?.message || "Error al conectar con el servidor.";
       const issue = classifyResultsLinkError(msg);
+      const isProtectionBlock =
+        Boolean(issue) ||
+        /cloudflare|antibot|verificaci[oó]n|lectura directa|403|530|navegador personal/i.test(msg);
+
       let host = "el servidor";
       try {
         host = new URL(cleanLink).hostname;
       } catch {}
-      setBlockedHostError({
-        message: msg,
-        targetUrl: cleanLink,
-        hostname: host,
-      });
-      if (issue === "credits") setAllowBrowser(false);
-      toast.info(
-        `El servidor de ${host} requiere lectura directa. Tienes activa la opción instantánea sin límites ni créditos.`
-      );
+
+      if (isProtectionBlock) {
+        setBlockedHostError({
+          message: msg,
+          targetUrl: cleanLink,
+          hostname: host,
+        });
+        if (issue === "credits") setAllowBrowser(false);
+        toast.info(
+          `${host} exige verificación de navegador (Cloudflare). Usa los pasos rápidos abajo para importar todo el torneo gratis.`
+        );
+      } else {
+        toast.error(msg);
+      }
     } finally {
       setIsFetchingLink(false);
       setLinkProgressText(null);
     }
   };
 
-  // 3. EXTRACCIÓN POR TEXTO PEGADO (Inmune a 530)
+  // Helper común para parsear texto pegado, HTML o JSON completo del extractor HY-TEK
+  const parseDirectOrFallback = (rawText: string, fallbackTitle: string, courseFallback: "LCM" | "SCM" | "SCY") => {
+    const crawl = parseHyTekDirectInput(rawText, fallbackTitle);
+    if (crawl && crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
+      const parsed = crawlResultToParsedFile(crawl);
+      return { parsed, eventCount: crawl.events.length };
+    }
+    const lines = htmlToLines(rawText).map(commaTimes);
+    const parsed = parseMeetManagerResults(lines, fallbackTitle, courseFallback);
+    return { parsed, eventCount: 0 };
+  };
+
+  // Copiar script extractor para pestaña abierta de feveda.org
+  const handleCopyBrowserExtractor = async () => {
+    try {
+      const script = buildBrowserExtractorScript();
+      await navigator.clipboard.writeText(script);
+      toast.success(
+        "Extractor copiado. En la pestaña de resultados abre la Consola (F12 -> Console), pega (Ctrl+V) y presiona Enter."
+      );
+    } catch {
+      toast.error("No se pudo copiar al portapapeles.");
+    }
+  };
+
+  // 3. EXTRACCIÓN POR TEXTO PEGADO (Inmune a 530 / Cloudflare)
   const handleProcessPastedText = async () => {
     const raw = pastedText.trim();
     if (!raw) {
-      toast.error("Pega primero la tabla o reporte de resultados en el área de texto.");
+      toast.error("Pega primero la tabla, código HTML o paquete JSON de resultados en el área de texto.");
       return;
     }
 
@@ -487,15 +611,14 @@ export function UnifiedResultsImportHub({
     setImportSuccessResult(null);
 
     try {
-      const lines = htmlToLines(raw).map(commaTimes);
       const title = meetName.trim() || "Competencia Estadal";
-      const parsed = parseMeetManagerResults(lines, title, meetCourse);
+      const { parsed, eventCount } = parseDirectOrFallback(raw, title, meetCourse);
 
       if (!parsed.results.length) {
         throw new Error("No se detectaron nadadores ni marcas válidas en el texto pegado.");
       }
 
-      setupStagedData(parsed, "Tabla de Texto Pegado");
+      setupStagedData(parsed, eventCount ? `Paquete HY-TEK (${eventCount} pruebas)` : "Tabla de Texto Pegado");
       toast.success(`Texto procesado: ${parsed.results.length} marcas de ${parsed.teams.length} clubes`);
     } catch (err: any) {
       toast.error(err?.message || "Error al procesar el texto.");
@@ -519,7 +642,7 @@ export function UnifiedResultsImportHub({
     }
   };
 
-  // Extracción automática directa del portapapeles en 1 clic (100% gratuita, sin créditos y sin fallos)
+  // Extracción automática directa del portapapeles en 1 clic (soporta tablas, HTML y JSON completo)
   const handleAutoClipboardExtract = async () => {
     try {
       if (!navigator.clipboard?.readText) {
@@ -529,27 +652,39 @@ export function UnifiedResultsImportHub({
       }
       const text = await navigator.clipboard.readText();
       if (!text || !text.trim()) {
-        toast.warning("El portapapeles está vacío. Abre la página oficial, selecciona todo el texto o tabla (Ctrl+A y Ctrl+C), y pulsa este botón.");
+        toast.warning("El portapapeles está vacío. Copia primero los resultados (Ctrl+A y Ctrl+C) o usa el Extractor Automático.");
         setInputTab("paste");
         return;
       }
+
+      // Evitar procesar el propio script si el usuario aún lo tiene copiado
+      if (text.trim().startsWith("(async()=>{")) {
+        toast.warning("Aún tienes el script en el portapapeles. Ejecútalo primero en la Consola (F12) de la pestaña de resultados.");
+        return;
+      }
+
       setPastedText(text);
-      setInputTab("paste");
       setIsProcessingText(true);
 
-      const lines = htmlToLines(text).map(commaTimes);
       const urlInfo = parseMeetUrlInfo(linkUrl);
       const title = meetName.trim() || urlInfo.meetName || "Torneo Oficial";
       const course = urlInfo.course || meetCourse || "LCM";
-      const parsed = parseMeetManagerResults(lines, title, course);
+      const { parsed, eventCount } = parseDirectOrFallback(text, title, course);
 
       if (!parsed.results.length) {
-        toast.error("No se detectaron marcas válidas en el texto copiado. Asegúrate de copiar la tabla de resultados de la página.");
+        toast.error("No se detectaron marcas válidas en el portapapeles. Asegúrate de copiar una tabla de resultados o ejecutar el Extractor Automático.");
+        setInputTab("paste");
         setIsProcessingText(false);
         return;
       }
 
-      setupStagedData(parsed, "Resultados Copiados de Portapapeles");
+      if (urlInfo.meetName && !eventCount) parsed.meet.name = urlInfo.meetName;
+      if (urlInfo.year && !eventCount) parsed.meet.startDate = `${urlInfo.year}-01-01`;
+
+      setupStagedData(
+        parsed,
+        eventCount ? `Extracción Completa (${eventCount} pruebas)` : "Resultados Copiados de Portapapeles"
+      );
       setBlockedHostError(null);
       toast.success(`¡Éxito! Se extrajeron ${parsed.results.length} resultados de ${parsed.teams.length} clubes sin usar créditos.`);
     } catch (err: any) {
@@ -897,36 +1032,6 @@ export function UnifiedResultsImportHub({
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            {blockedHostError && (
-              <div role="alert" className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-foreground">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-primary" />
-                  <span>
-                    El servidor oficial de {blockedHostError.hostname} requiere acceso directo desde tu navegador
-                  </span>
-                </div>
-                <p className="leading-relaxed text-muted-foreground">
-                  No necesitas saldo ni créditos: la información está 100% disponible de forma gratuita. Puedes abrir la página oficial en tu navegador, copiar la tabla (Ctrl+A y Ctrl+C) y pulsar «Extraer del Portapapeles (1 Clic)» para procesarla de inmediato.
-                </p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <Button asChild size="sm" className="gap-1.5 font-semibold">
-                    <a href={blockedHostError.targetUrl} target="_blank" rel="noreferrer">
-                      Paso 1: Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleAutoClipboardExtract}
-                    className="gap-1.5 border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-semibold hover:bg-emerald-500/20"
-                  >
-                    <ClipboardPaste className="h-3.5 w-3.5 text-emerald-600" />
-                    Paso 2: Extraer del Portapapeles (1 Clic)
-                  </Button>
-                </div>
-              </div>
-            )}
             <Tabs value={inputTab} onValueChange={(v) => setInputTab(v as any)} className="space-y-4">
               <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 max-w-2xl h-auto gap-1 p-1">
                 <TabsTrigger value="file" className="min-h-10 gap-1.5 px-2 text-xs font-semibold py-2">
@@ -975,13 +1080,15 @@ export function UnifiedResultsImportHub({
                   </span>
                   <p className="mt-1.5 text-xs text-muted-foreground max-w-md">
                     Formatos admitidos: <span className="font-semibold text-foreground">.hy3, .cl2, .sd3, .zip</span> (con
-                    descompresión recursiva automática), <span className="font-semibold text-foreground">.pdf</span> (Meet
-                    Manager) o <span className="font-semibold text-foreground">.mdb</span> (Access).
+                    descompresión recursiva), <span className="font-semibold text-foreground">.pdf</span>,{" "}
+                    <span className="font-semibold text-foreground">.htm / .html</span> (uno o varios) o{" "}
+                    <span className="font-semibold text-foreground">.json / .mdb</span>.
                   </p>
                   <input
                     type="file"
+                    multiple
                     aria-label="Elegir archivo para importar"
-                    accept=".hy3,.cl2,.sd3,.ev3,.hyv,.zip,.pdf,.mdb,application/pdf"
+                    accept=".hy3,.cl2,.sd3,.ev3,.hyv,.zip,.pdf,.mdb,.htm,.html,.json,application/pdf,text/html,application/json"
                     disabled={isReadingFile}
                     className="hidden"
                     onChange={(e) => {
@@ -1229,21 +1336,35 @@ export function UnifiedResultsImportHub({
                     </div>
                   )}
 
-                  {/* Tarjeta de Solución Inmediata si el servidor requiere navegador directo */}
+                  {/* Tarjeta de Extracción Directa en Navegador (para dominios con Cloudflare como feveda.org) */}
                   {blockedHostError && (
-                    <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3 shadow-xs animate-in fade-in-50">
+                    <div role="alert" className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3 shadow-xs animate-in fade-in-50">
                       <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
                         <Sparkles className="h-4 w-4 text-primary shrink-0" />
-                        <span>Extracción Rápida Asistida para {blockedHostError.hostname} (100% Gratuita)</span>
+                        <span>Lectura Directa en Navegador para {blockedHostError.hostname} (100% Gratuita)</span>
                       </div>
                       <p className="text-xs text-muted-foreground leading-relaxed">
-                        Este servidor tiene activo un escudo de red que requiere lectura directa desde tu navegador. Ya dejamos todo listo para que no consumas créditos ni saldo:
+                        <strong>{blockedHostError.hostname}</strong> tiene activa la verificación antibot de Cloudflare, por lo que requiere abrirse en tu navegador personal. Una vez que cargue el torneo, puedes importar <strong>todas las pruebas de golpe</strong> o pegar una prueba individual:
                       </p>
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Button asChild size="sm" variant="outline" className="gap-1.5 font-semibold text-xs">
-                          <a href={blockedHostError.targetUrl} target="_blank" rel="noreferrer">
-                            Paso 1: Abrir resultados oficiales <ExternalLink className="h-3.5 w-3.5" />
-                          </a>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => window.open(blockedHostError.targetUrl, "_blank")}
+                          className="gap-1.5 font-semibold text-xs"
+                        >
+                          1. Abrir {blockedHostError.hostname} <ExternalLink className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          onClick={handleCopyBrowserExtractor}
+                          className="gap-1.5 font-semibold text-xs border"
+                        >
+                          <Layers className="h-3.5 w-3.5 text-primary" />
+                          2. Copiar Extractor Completo (Consola F12)
                         </Button>
                         <Button
                           type="button"
@@ -1252,9 +1373,12 @@ export function UnifiedResultsImportHub({
                           className="gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-xs"
                         >
                           <ClipboardPaste className="h-3.5 w-3.5" />
-                          Paso 2: Extraer del Portapapeles (1 Clic)
+                          3. Importar del Portapapeles (1 Clic)
                         </Button>
                       </div>
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        <strong>¿Cómo extraer todo el torneo en segundos?</strong> Abre el enlace (Paso 1) → pasa la verificación → presiona <kbd className="rounded bg-muted px-1 py-0.5 font-mono">F12</kbd> → pestaña <strong>Console</strong> → pega el script (Paso 2) y presiona <kbd className="rounded bg-muted px-1 py-0.5 font-mono">Enter</kbd>. Todas las pruebas volverán aquí automáticamente (o descárgalas en <code className="font-mono">resultados-hytek.json</code> y súbelo en «Subir Archivo»).
+                      </p>
                     </div>
                   )}
 

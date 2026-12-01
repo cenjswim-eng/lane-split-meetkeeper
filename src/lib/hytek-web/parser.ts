@@ -72,6 +72,25 @@ const TIME_RE = String.raw`(?:\d{1,2}:)?\d{1,2}\.\d{2}`;
 const STATUS_RE = String.raw`DQ|DSQ|DES|DESC|NS|NP|SCR|BAJ|BAJA|FOR|DFS|DNF|RET`;
 
 /**
+ * Detecta si la respuesta HTML/texto recibida es en realidad una página de bloqueo
+ * antibot (Cloudflare, Imunify360, LiteSpeed) o un mensaje de error de proxy CORS.
+ */
+export function isBotChallengeOrProxyError(text: string): boolean {
+  if (!text) return true;
+  const trimmed = text.trim();
+  if (trimmed.length < 40 && /^error\s+code:\s*\d+/i.test(trimmed)) return true;
+  if (trimmed.startsWith("{") && /"error"\s*:/i.test(trimmed)) return true;
+  return (
+    /_cf_chl_opt|challenges\.cloudflare\.com|challenge-platform|<title>\s*(?:Just a moment|One moment, please|Attention Required)/i.test(
+      trimmed
+    ) ||
+    /Performing security verification|Enable JavaScript and cookies to continue|wsidchk/i.test(
+      trimmed
+    )
+  );
+}
+
+/**
  * Decodifica buffers crudos detectando ISO-8859-1 / Windows-1252 o UTF-8.
  * Garantiza que caracteres especiales en español (á, é, í, ó, ú, ñ, Ñ) no se corrompan.
  */
