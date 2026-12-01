@@ -576,8 +576,10 @@ export type Database = {
           id: string
           is_relay: boolean
           max_age: number | null
+          max_time_ms: number | null
           meet_id: string
           min_age: number | null
+          min_time_ms: number | null
           owner_id: string | null
           qualifying_times_ms: Json | null
           round_type: string
@@ -594,8 +596,10 @@ export type Database = {
           id?: string
           is_relay?: boolean
           max_age?: number | null
+          max_time_ms?: number | null
           meet_id: string
           min_age?: number | null
+          min_time_ms?: number | null
           owner_id?: string | null
           qualifying_times_ms?: Json | null
           round_type?: string
@@ -612,8 +616,10 @@ export type Database = {
           id?: string
           is_relay?: boolean
           max_age?: number | null
+          max_time_ms?: number | null
           meet_id?: string
           min_age?: number | null
+          min_time_ms?: number | null
           owner_id?: string | null
           qualifying_times_ms?: Json | null
           round_type?: string
@@ -763,37 +769,52 @@ export type Database = {
           closed: boolean
           conversion_enabled: boolean
           conversion_factor: number
+          estimated_duration_seconds: number
           id: string
+          interval_seconds: number
           lanes: number
           meet_id: string
           mode: string
           owner_id: string
           revision: number
+          session_date: string | null
           session_number: number
+          start_time: string
+          title: string | null
         }
         Insert: {
           closed?: boolean
           conversion_enabled?: boolean
           conversion_factor?: number
+          estimated_duration_seconds?: number
           id?: string
+          interval_seconds?: number
           lanes?: number
           meet_id: string
           mode?: string
           owner_id?: string
           revision?: number
+          session_date?: string | null
           session_number: number
+          start_time?: string
+          title?: string | null
         }
         Update: {
           closed?: boolean
           conversion_enabled?: boolean
           conversion_factor?: number
+          estimated_duration_seconds?: number
           id?: string
+          interval_seconds?: number
           lanes?: number
           meet_id?: string
           mode?: string
           owner_id?: string
           revision?: number
+          session_date?: string | null
           session_number?: number
+          start_time?: string
+          title?: string | null
         }
         Relationships: [
           {
@@ -804,6 +825,111 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      meet_templates: {
+        Row: {
+          category_label: string | null
+          course: string
+          created_at: string
+          description: string | null
+          events: Json
+          id: string
+          is_preset: boolean
+          lanes_count: number
+          name: string
+          owner_id: string
+          scoring_rules: Json
+          sessions: Json
+          time_standards: Json
+          updated_at: string
+        }
+        Insert: {
+          category_label?: string | null
+          course?: string
+          created_at?: string
+          description?: string | null
+          events?: Json
+          id?: string
+          is_preset?: boolean
+          lanes_count?: number
+          name: string
+          owner_id?: string
+          scoring_rules?: Json
+          sessions?: Json
+          time_standards?: Json
+          updated_at?: string
+        }
+        Update: {
+          category_label?: string | null
+          course?: string
+          created_at?: string
+          description?: string | null
+          events?: Json
+          id?: string
+          is_preset?: boolean
+          lanes_count?: number
+          name?: string
+          owner_id?: string
+          scoring_rules?: Json
+          sessions?: Json
+          time_standards?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      time_standards: {
+        Row: {
+          course: string
+          created_at: string
+          distance: number
+          gender: string | null
+          id: string
+          max_age: number | null
+          max_time_ms: number | null
+          meet_id: string | null
+          min_age: number | null
+          min_time_ms: number | null
+          name: string
+          owner_id: string
+          standard_code: string | null
+          stroke: number
+          template_id: string | null
+        }
+        Insert: {
+          course: string
+          created_at?: string
+          distance: number
+          gender?: string | null
+          id?: string
+          max_age?: number | null
+          max_time_ms?: number | null
+          meet_id?: string | null
+          min_age?: number | null
+          min_time_ms?: number | null
+          name: string
+          owner_id?: string
+          standard_code?: string | null
+          stroke: number
+          template_id?: string | null
+        }
+        Update: {
+          course?: string
+          created_at?: string
+          distance?: number
+          gender?: string | null
+          id?: string
+          max_age?: number | null
+          max_time_ms?: number | null
+          meet_id?: string | null
+          min_age?: number | null
+          min_time_ms?: number | null
+          name?: string
+          owner_id?: string
+          standard_code?: string | null
+          stroke?: number
+          template_id?: string | null
+        }
+        Relationships: []
       }
       meets: {
         Row: {

@@ -59,7 +59,7 @@ export function extractAllSwimFilesFromZip(
         filter: (e) =>
           !/(^|\/)__MACOSX(\/|$)/i.test(e.name) &&
           !/(^|\/)\.[^/]*$/.test(e.name) &&
-          /\.(hy3|sd3|cl2|ev3|hyv|zip)$/i.test(e.name) &&
+          /\.(hy3|sd3|cl2|ev3|hyv|std|zip)$/i.test(e.name) &&
           e.originalSize <= maxBytes,
       });
     } catch {
