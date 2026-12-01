@@ -243,7 +243,7 @@ export function parseHyTekEventHeader(line: string): {
   distance: number;
   stroke: number;
   strokeName: string;
-  course: SwimCourse;
+  course: SwimCourse | null;
   round: EventRound;
   roundName: "Prelims" | "Finals" | "Timed Finals";
   isRelay: boolean;
@@ -329,9 +329,10 @@ export function parseHyTekEventHeader(line: string): {
   }
 
   // Curso / Piscina
-  let course: SwimCourse = "LCM";
-  if (/\bSCM\b|piscina corta|25\s*m/i.test(clean)) course = "SCM";
+  let course: SwimCourse | null = null;
+  if (/\b(SCM|CC)\b|piscina corta|25\s*m|curso corto/i.test(clean)) course = "SCM";
   else if (/\bSCY\b|yard/i.test(clean)) course = "SCY";
+  else if (/\b(LCM|CL|LC)\b|piscina larga|50\s*m|curso largo/i.test(clean)) course = "LCM";
 
   // Ronda (Prelims / Finals / Timed Finals)
   let round: EventRound = "F";
@@ -387,8 +388,8 @@ export function parseSplitLine(
     const cumStr = m[1]!;
     const lapStr = m[2] || null;
     const cumulativeMs = parseTime(cumStr);
-    // Un split de piscina de 50m o 25m dura al menos 10 segundos (> 10000 ms)
-    if (cumulativeMs != null && cumulativeMs >= 10000) {
+    // Un split válido dura al menos 5 segundos (>= 5000 ms) para excluir tiempos de reacción residuales
+    if (cumulativeMs != null && cumulativeMs >= 5000) {
       const lapMs = lapStr ? parseTime(lapStr) : null;
       splits.push({
         distance: 0, // Se calcula con la cantidad total
@@ -496,6 +497,20 @@ export function parseHyTekEventPage(
 
   if (!eventHeader) return null;
 
+  // Inferir ronda también desde el nombre del archivo si la cabecera no la explicitó (ej. 261117P003.htm)
+  let resolvedRound: EventRound = eventHeader.round;
+  let resolvedRoundName = eventHeader.roundName;
+  if (resolvedRound === "F" && options?.sourceUrl) {
+    const fnMatch = options.sourceUrl.match(/([FPS])\d{2,4}\.html?(?:\?|$)/i);
+    if (fnMatch?.[1]?.toUpperCase() === "P") {
+      resolvedRound = "P";
+      resolvedRoundName = "Prelims";
+    } else if (fnMatch?.[1]?.toUpperCase() === "S") {
+      resolvedRound = "S";
+      resolvedRoundName = "Timed Finals";
+    }
+  }
+
   const event: HyTekWebEvent = {
     eventNumber: eventHeader.eventNumber,
     title: lines[headerIndex]!.trim(),
@@ -507,8 +522,8 @@ export function parseHyTekEventPage(
     stroke: eventHeader.stroke,
     strokeName: eventHeader.strokeName,
     course: eventHeader.course ?? options?.defaultCourse ?? "LCM",
-    round: eventHeader.round,
-    roundName: eventHeader.roundName,
+    round: resolvedRound,
+    roundName: resolvedRoundName,
     isRelay: eventHeader.isRelay,
     results: [],
     relayResults: [],
@@ -532,6 +547,23 @@ export function parseHyTekEventPage(
       if (/^[=-]{4,}$/.test(trimmed)) continue;
       if (/^(Name|Nombre|Lugar|Place|Team|Equipo|Seed|Finals|Sembrado)/i.test(trimmed)) continue;
 
+      // Detectar líneas independientes de ronda justo debajo del encabezado de prueba
+      if (/^(?:Preliminar(?:es)?|Prelims|Eliminatorias)\b/i.test(trimmed)) {
+        event.round = "P";
+        event.roundName = "Prelims";
+        continue;
+      }
+      if (/^(?:Finales por Tiempo|Timed Finals)\b/i.test(trimmed)) {
+        event.round = "S";
+        event.roundName = "Timed Finals";
+        continue;
+      }
+      if (/^(?:Final(?:es)?|Finals)\b/i.test(trimmed)) {
+        event.round = "F";
+        event.roundName = "Finals";
+        continue;
+      }
+
       // Detectar sub-encabezados dentro del mismo archivo
       const subHeader = parseHyTekEventHeader(trimmed);
       if (subHeader) {
@@ -541,28 +573,40 @@ export function parseHyTekEventPage(
         continue;
       }
 
-      // 1. Probar primero si es una nueva línea de resultado individual
-      const match = trimmed.match(
+      // 1. Probar primero si es una nueva línea de resultado individual (con edad obligatoria, luego fallback sin edad)
+      const withAgeMatch = trimmed.match(
         new RegExp(
           String.raw`^(\d{1,3}=?|--?|#\d{1,3})\s+` + // Lugar
           String.raw`([^,]+,\s*[^\d]+?)\s+` + // Nombre (Apellido, Nombre)
-          String.raw`(\d{1,2}|-)\s+` + // Edad
-          String.raw`([A-Za-z0-9_-]+(?:\s+[A-Za-z0-9_-]+)*)\s+` + // Club
-          String.raw`(${TIME_RE}|NT)\s+` + // Seed
-          String.raw`(${TIME_RE}|${STATUS_RE})\b`, // Final o Estado
+          String.raw`(\d{1,2}|-{1,2})\s+` + // Edad
+          String.raw`([A-Za-z0-9_-]+(?:\s+(?!NT\b)[A-Za-z0-9_-]+)*?)\s+` + // Club / Estado
+          String.raw`(?:[xXJ]?(${TIME_RE}|NT)\s+)?` + // Seed (opcional)
+          String.raw`[xXJ]?(${TIME_RE}|${STATUS_RE})\b`, // Final o Estado
           "i"
         )
       );
+      const withoutAgeMatch = !withAgeMatch
+        ? trimmed.match(
+            new RegExp(
+              String.raw`^(\d{1,3}=?|--?|#\d{1,3})\s+` + // Lugar
+              String.raw`([^,]+,\s*[^\d]+?)\s+` + // Nombre (Apellido, Nombre)
+              String.raw`([A-Za-z0-9_-]+(?:\s+(?!NT\b)[A-Za-z0-9_-]+)*?)\s+` + // Club / Estado
+              String.raw`(?:[xXJ]?(${TIME_RE}|NT)\s+)?` + // Seed (opcional)
+              String.raw`[xXJ]?(${TIME_RE}|${STATUS_RE})\b`, // Final o Estado
+              "i"
+            )
+          )
+        : null;
 
-      if (match) {
-        const placeRaw = match[1]!;
+      if (withAgeMatch || withoutAgeMatch) {
+        const placeRaw = (withAgeMatch ? withAgeMatch[1] : withoutAgeMatch![1])!;
         const isEqual = placeRaw.includes("=");
         const placeNum = parseInt(placeRaw.replace(/[^\d]/g, ""), 10) || null;
-        const rawName = match[2]!.trim();
-        const ageNum = parseInt(match[3]!, 10) || null;
-        const teamRaw = match[4]!.trim();
-        const seedStr = match[5]!.trim();
-        const finalStr = match[6]!.trim();
+        const rawName = (withAgeMatch ? withAgeMatch[2] : withoutAgeMatch![2])!.trim();
+        const ageNum = withAgeMatch ? parseInt(withAgeMatch[3]!, 10) || null : null;
+        const teamRaw = (withAgeMatch ? withAgeMatch[4] : withoutAgeMatch![3])!.trim();
+        const seedStr = ((withAgeMatch ? withAgeMatch[5] : withoutAgeMatch![4]) || "NT").trim();
+        const finalStr = (withAgeMatch ? withAgeMatch[6] : withoutAgeMatch![5])!.trim();
 
         const isDq = /^(DQ|DSQ|DES|DESC)$/i.test(finalStr);
         let status: ResultStatus = "OK";
@@ -634,6 +678,23 @@ export function parseHyTekEventPage(
 
       if (/^[=-]{4,}$/.test(trimmed)) continue;
       if (/^(Team|Equipo|Seed|Finals|Sembrado)/i.test(trimmed)) continue;
+
+      // Detectar líneas independientes de ronda justo debajo del encabezado de relevo
+      if (/^(?:Preliminar(?:es)?|Prelims|Eliminatorias)\b/i.test(trimmed)) {
+        event.round = "P";
+        event.roundName = "Prelims";
+        continue;
+      }
+      if (/^(?:Finales por Tiempo|Timed Finals)\b/i.test(trimmed)) {
+        event.round = "S";
+        event.roundName = "Timed Finals";
+        continue;
+      }
+      if (/^(?:Final(?:es)?|Finals)\b/i.test(trimmed)) {
+        event.round = "F";
+        event.roundName = "Finals";
+        continue;
+      }
 
       // Sub-encabezados dentro del mismo archivo
       const subHeader = parseHyTekEventHeader(trimmed);

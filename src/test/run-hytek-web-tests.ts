@@ -218,8 +218,43 @@ assert.strictEqual(isBotChallengeOrProxyError("<title>One moment, please...</tit
 assert.strictEqual(isBotChallengeOrProxyError(sprintHtml), false, "HTML real de prueba no debe marcarse como desafío antibot");
 console.log("   [OK] Paquete JSON, script extractor y filtro antibot/proxy verificados.");
 
+// 7. Formato FEVEDA JDNJ ("Evento X ... CL Metro Estilo de Pecho" + Preliminar + DFS/NT/exhibición)
+console.log("\n-> 7. Validando formato FEVEDA JDNJ (CL Metro Estilo de Pecho, Preliminar, DFS, NT)...");
+const jdnjSampleHtml = `
+<html><body><pre>
+ FEVEDA Swim Team
+     XXII Juegos Deportivos Nacionales Juveniles - 17/11/2026 to 20/11/2026
+<b> Evento 3  Femenino 14-18 100 CL Metro Estilo de Pecho</b>
+Preliminar
+==================================================================
+    Nombre               Edad Equipo            Sembrado   Prelim
+==================================================================
+  1 Pérez, María           16 CARAB              1:15.20   1:14.05
+         34.12   1:14.05 (39.93)
+  2 Gómez, Ana             15 MIRAN                   NT   1:16.50
+  3 Díaz, Carla               LAR                1:19.00  x1:17.20
+ -- López, Sofía           17 DISTR              1:20.00       DFS
+</pre></body></html>`;
+const jdnjEvt = parseHyTekEventPage(jdnjSampleHtml, { sourceUrl: "https://feveda.org/2026/jdnj/261117P003.htm" });
+assert(jdnjEvt !== null, "Debe parsear el formato Evento X CL Metro Estilo de Pecho");
+assert.strictEqual(jdnjEvt!.eventNumber, "3");
+assert.strictEqual(jdnjEvt!.distance, 100);
+assert.strictEqual(jdnjEvt!.stroke, 3, "Estilo de Pecho debe mapearse a stroke 3");
+assert.strictEqual(jdnjEvt!.course, "LCM");
+assert.strictEqual(jdnjEvt!.round, "P", "Debe detectar ronda Preliminar");
+assert.strictEqual(jdnjEvt!.results.length, 4);
+assert.strictEqual(jdnjEvt!.results[0]!.finalMs, 74050);
+assert.strictEqual(jdnjEvt!.results[0]!.splits.length, 2);
+assert.strictEqual(jdnjEvt!.results[0]!.splits[1]!.cumulativeMs, 74050);
+assert.strictEqual(jdnjEvt!.results[1]!.teamCode, "MIRAN");
+assert.strictEqual(jdnjEvt!.results[1]!.seedMs, null);
+assert.strictEqual(jdnjEvt!.results[2]!.age, null);
+assert.strictEqual(jdnjEvt!.results[2]!.finalMs, 77200);
+assert.strictEqual(jdnjEvt!.results[3]!.status, "DFS");
+console.log("   [OK] Formato FEVEDA JDNJ (CL Metro, Preliminar, splits, NT, DFS, exhibición) verificado.");
+
 console.log("\n========================================================");
-console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (6/6)");
+console.log("TODAS LAS PRUEBAS UNITARIAS PASARON EXITOSAMENTE (7/7)");
 console.log("========================================================\n");
 
 // Extraer JSON solicitado por el usuario

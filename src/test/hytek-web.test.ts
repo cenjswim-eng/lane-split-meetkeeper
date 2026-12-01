@@ -344,5 +344,27 @@ describe("HY-TEK Web Results Scraper & Parser", () => {
       expect(crawl?.sessions).toHaveLength(2);
       expect(buildBrowserExtractorScript()).toContain("SWIMLANE_HYTEK_BUNDLE");
     });
+
+    it("soporta formato español FEVEDA JDNJ (Evento X CL Metro Estilo de Pecho, Preliminar, NT, DFS)", () => {
+      const html = `<pre>
+<b> Evento 3  Femenino 14-18 100 CL Metro Estilo de Pecho</b>
+Preliminar
+  1 Pérez, María           16 CARAB              1:15.20   1:14.05
+         34.12   1:14.05 (39.93)
+  2 Gómez, Ana             15 MIRAN                   NT   1:16.50
+  3 Díaz, Carla               LAR                1:19.00  x1:17.20
+ -- López, Sofía           17 DISTR              1:20.00       DFS
+</pre>`;
+      const evt = parseHyTekEventPage(html, { sourceUrl: "https://feveda.org/2026/jdnj/261117P003.htm" });
+      expect(evt).not.toBeNull();
+      expect(evt?.stroke).toBe(3);
+      expect(evt?.round).toBe("P");
+      expect(evt?.results).toHaveLength(4);
+      expect(evt?.results[0]?.splits).toHaveLength(2);
+      expect(evt?.results[1]?.teamCode).toBe("MIRAN");
+      expect(evt?.results[1]?.seedMs).toBeNull();
+      expect(evt?.results[2]?.finalMs).toBe(77200);
+      expect(evt?.results[3]?.status).toBe("DFS");
+    });
   });
 });
