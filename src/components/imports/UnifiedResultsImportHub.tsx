@@ -87,6 +87,7 @@ import {
   type DetectedMeetClub,
   fetchLinkResilient,
 } from "@/lib/results-link";
+import { crawlHyTekResults, crawlResultToParsedFile } from "@/lib/hytek-web";
 import {
   isFevedaDirectoryUrl,
   parseFevedaDirectory,
@@ -318,6 +319,30 @@ export function UnifiedResultsImportHub({
         const bytes = Uint8Array.from(atob(res.base64 || ""), (c) => c.charCodeAt(0));
         lines = await readPdfLines(new File([bytes], `${name}.pdf`, { type: "application/pdf" }));
       } else {
+        // Intento prioritario con el nuevo motor especializado de crawling de eventos HY-TEK
+        try {
+          setLinkProgressText("Iniciando crawler de resultados HY-TEK...");
+          const crawl = await crawlHyTekResults(cleanLink, {
+            allowBrowser,
+            onProgress: (p) => setLinkProgressText(p.message),
+          });
+
+          if (crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
+            const parsed = crawlResultToParsedFile(crawl);
+            if (urlInfo.meetName) parsed.meet.name = urlInfo.meetName;
+            if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
+            if (urlInfo.course) parsed.meet.course = urlInfo.course;
+
+            setupStagedData(parsed, cleanLink);
+            toast.success(
+              `Campeonato importado: ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas)`
+            );
+            return;
+          }
+        } catch {
+          // Continuar con el lector recursivo por páginas si el crawler especializado no completó
+        }
+
         // Meet Manager web results: seguir recursivamente hasta encontrar el marco con las pruebas
         let indexHtml = res.html || "";
         let indexUrl = res.url;
