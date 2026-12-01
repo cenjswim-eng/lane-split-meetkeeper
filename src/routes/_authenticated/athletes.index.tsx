@@ -15,6 +15,7 @@ import { useWorkspaceFilters, matchesAthlete } from '@/lib/workspace-filters';
 import { useSwimCategories } from '@/lib/categories';
 import { profileQuery } from "@/lib/profile";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
+import { auditAthleteHyTekCompatibility } from "@/lib/hytek-bridge/hytek-athlete-schema";
 import { ShieldCheck, Trash2, AlertTriangle, Building2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -220,10 +221,15 @@ function AthletesPage() {
         </div>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((a) => (
+          {list.map((a) => {
+            const hytekAudit = auditAthleteHyTekCompatibility(
+              { ...a, team_code: a.teams?.code ?? myClubCode },
+              myClubCode
+            );
+            return (
             <div key={a.id} className="group rounded-lg border bg-card p-4 transition-colors hover:border-primary shadow-sm">
               <Link to="/athletes/$id" params={{ id: a.id }}>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-display text-xl font-semibold uppercase group-hover:text-primary">
                       {a.last_name}, {a.first_name}
@@ -234,17 +240,35 @@ function AthletesPage() {
                       <span>{a.teams?.name ?? myClubName}</span>
                     </div>
                   </div>
-                  <span className="time rounded bg-secondary px-2 py-0.5 text-xs font-medium">
+                  <span className="time rounded bg-secondary px-2 py-0.5 text-xs font-medium shrink-0">
                     {a.gender ?? "-"} · {ageAt(a.birth_date) ?? "?"} · {ageGroup(ageAtDec31(a.birth_date, new Date().getFullYear()))}
                   </span>
                 </div>
               </Link>
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={hytekAudit.canExportToMeetManager ? "secondary" : "destructive"}
+                  className={
+                    hytekAudit.canExportToMeetManager
+                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px]"
+                      : "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40 text-[11px]"
+                  }
+                >
+                  {hytekAudit.status}
+                </Badge>
+                {!hytekAudit.canExportToMeetManager && (
+                  <span className="text-[11px] text-amber-700 dark:text-amber-300 truncate">
+                    Falta: {[...hytekAudit.missingFields, ...hytekAudit.invalidFields].join(", ")}
+                  </span>
+                )}
+              </div>
               <div className="mt-3 flex items-center justify-between pt-2 border-t text-xs text-muted-foreground">
                 <span>{a.federation_id ? `Ficha: ${a.federation_id}` : "Sin ficha oficial"}</span>
                 <DeleteAthlete id={a.id} name={`${a.first_name} ${a.last_name}`} />
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

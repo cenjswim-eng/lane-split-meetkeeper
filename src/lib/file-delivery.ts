@@ -73,8 +73,13 @@ export async function createZipFile(zip: JSZip, zipFilename: string): Promise<Fi
 export async function zipExport(file: File): Promise<File> {
   const zip = new JSZip();
   const buffer = await fileToArrayBuffer(file);
-  zip.file(file.name, buffer, { date: new Date() });
-  return await createZipFile(zip, file.name.replace(/\.[^.]+$/, ".zip"));
+  const baseName = (file.name.split(/[\\/]/).pop() || "Entries.hy3")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^\x20-\x7e]/g, "")
+    .replace(/\s+/g, "_");
+  zip.file(baseName, buffer, { date: new Date() });
+  return await createZipFile(zip, baseName.replace(/\.[^.]+$/, ".zip"));
 }
 
 export function canShareFile(file: File): boolean {

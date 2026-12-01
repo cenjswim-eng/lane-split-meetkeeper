@@ -144,8 +144,10 @@ export type Database = {
       athletes: {
         Row: {
           active_status: boolean
+          attached_status: string | null
           birth_date: string | null
           club_id: string | null
+          country_code: string | null
           created_at: string
           federation_id: string | null
           first_name: string
@@ -156,6 +158,7 @@ export type Database = {
           is_federated: boolean
           is_unattached: boolean
           last_name: string
+          lsc_code: string | null
           middle_initial: string | null
           normalized_slug: string | null
           owner_id: string | null
@@ -167,8 +170,10 @@ export type Database = {
         }
         Insert: {
           active_status?: boolean
+          attached_status?: string | null
           birth_date?: string | null
           club_id?: string | null
+          country_code?: string | null
           created_at?: string
           federation_id?: string | null
           first_name: string
@@ -179,6 +184,7 @@ export type Database = {
           is_federated?: boolean
           is_unattached?: boolean
           last_name: string
+          lsc_code?: string | null
           middle_initial?: string | null
           normalized_slug?: string | null
           owner_id?: string | null
@@ -190,8 +196,10 @@ export type Database = {
         }
         Update: {
           active_status?: boolean
+          attached_status?: string | null
           birth_date?: string | null
           club_id?: string | null
+          country_code?: string | null
           created_at?: string
           federation_id?: string | null
           first_name?: string
@@ -202,6 +210,7 @@ export type Database = {
           is_federated?: boolean
           is_unattached?: boolean
           last_name?: string
+          lsc_code?: string | null
           middle_initial?: string | null
           normalized_slug?: string | null
           owner_id?: string | null

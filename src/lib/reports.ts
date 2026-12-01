@@ -77,14 +77,29 @@ export function resultsPdf(meetName: string, meta: string, rows: ReportRow[],bra
 }
 
 /** Pre-entry sheet ("pre-inscripciones") with seed times, ready to send. */
-export function entriesPdf(meetName: string, meta: string, rows: ReportRow[],brand?:ReportBrand) {
+type ExtendedReportRow = ReportRow & {
+  federationId?: string | null;
+  birthDate?: string | null;
+};
+
+export function entriesPdf(meetName: string, meta: string, rows: ExtendedReportRow[], brand?: ReportBrand) {
   const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc,brand);
+  setReportTableBrand(doc, brand);
   header(doc, `Pre-inscripción — ${meetName}`, meta);
   autoTable(doc, {
     startY: 28,
-    head: [["#", "Atleta", "Club", "G", "Edad", "Prueba", "Tiempo de inscripción"]],
-    body: rows.map((r, i) => [i + 1, r.athlete, r.club, r.gender ?? "—", r.age ?? "—", r.event, formatTime(r.seedMs)]),
+    head: [["#", "Atleta", "ID", "Género", "Edad", "F. Nac.", "Club", "Prueba", "Tiempo"]],
+    body: rows.map((r, i) => [
+      i + 1,
+      r.athlete,
+      r.federationId || "—",
+      r.gender ?? "—",
+      r.age ?? "—",
+      r.birthDate || "—",
+      r.club,
+      r.event,
+      formatTime(r.seedMs),
+    ]),
     styles: { fontSize: 8 },
     headStyles: { fillColor: [12, 74, 110] },
   });

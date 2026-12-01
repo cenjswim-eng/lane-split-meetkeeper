@@ -29,9 +29,15 @@ const date = (iso: string | null) => iso ? `${iso.slice(5,7)}${iso.slice(8,10)}$
 export function exportToHy3(meet: Meet, club: Club, entries: ExportRow[], teams: Club[] = [club]) {
  // Reuse the strict SDIF identity/event/time validation before producing a second format.
  buildMeetManagerEntries(meet,entries,teams);
+ const cleanHyTek = (v: unknown, stripCommas = false): string => {
+  if (typeof v !== 'string') return '';
+  let s = v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\r\n\t]+/g, ' ').replace(/[^\x20-\x7e]/g, '');
+  if (stripCommas) s = s.replace(/,/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+ };
  const record = (type: string, fields: [number,number,string][]) => {
   const line=Array<string>(128).fill(' ');line[0]=type[0]??' ';line[1]=type[1]??' ';
-  fields.forEach(([start,width,value])=>{if(value.length>width) throw new Error(`Campo ${type} demasiado largo (${width} caracteres).`);value.padEnd(width).split('').forEach((c,i)=>{line[start-1+i]=c;});});
+  fields.forEach(([start,width,value])=>{const safe=cleanHyTek(value).slice(0,width);safe.padEnd(width).split('').forEach((c,i)=>{line[start-1+i]=c;});});
   const data=line.join('');return data+calculateHy3Checksum(data);
  };
  const course=meet.course==='SCM'?'S':meet.course==='SCY'?'Y':'L';
@@ -44,7 +50,26 @@ export function exportToHy3(meet: Meet, club: Club, entries: ExportRow[], teams:
  let id=0;
  for(const group of grouped.values()) {
   const a=group[0]?.athlete;if(!a) continue;id++;
-  lines.push(record('D1',[[3,1,a.gender??''],[4,5,String(id).padStart(5)],[9,20,a.last_name],[29,20,a.first_name],[70,14,a.federation_id??''],[89,8,date(a.birth_date)]]));
+  const aRec = a as Record<string, unknown>;
+  const middleInit = cleanHyTek(aRec.middle_initial ?? aRec.middleInitial).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,1);
+  const preferred = cleanHyTek(aRec.preferred_name ?? aRec.preferredName, true).slice(0,20);
+  const fedId = cleanHyTek(a.federation_id).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,14);
+  const attached = (cleanHyTek(aRec.attached_status ?? aRec.attachedStatus).toUpperCase().slice(0,1) === 'U' || cleanHyTek(a.team_code).toUpperCase() === 'UN') ? 'U' : 'A';
+  const lsc = cleanHyTek(aRec.lsc_code ?? aRec.lscCode).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,2) || 'LA';
+  const country = (cleanHyTek(aRec.country_code ?? aRec.countryCode).toUpperCase().replace(/[^A-Z]/g,'').slice(0,3) || 'VEN').padEnd(3,'X');
+  lines.push(record('D1',[
+    [3,1,cleanHyTek(a.gender).toUpperCase().slice(0,1)],
+    [4,5,String(id).padStart(5)],
+    [9,20,cleanHyTek(a.last_name, true).slice(0,20)],
+    [29,20,cleanHyTek(a.first_name, true).slice(0,20)],
+    [49,1,middleInit],
+    [50,20,preferred],
+    [70,14,fedId],
+    [89,8,date(a.birth_date)],
+    [98,1,attached],
+    [102,2,lsc],
+    [104,3,country],
+  ]));
   for(const e of group) lines.push(record('E1',[[4,5,String(id).padStart(5)],[14,1,e.event.gender??a.gender??''],[16,6,String(e.event.distance).padStart(6)],[22,1,'ABCDE'[e.event.stroke-1]??''],[23,3,String(e.event.min_age??0).padStart(3)],[26,3,String(e.event.max_age??0).padStart(3)],[39,4,e.event.event_number??''],[43,8,formatMsToSwimTime(e.seed_time_ms).padStart(8)],[51,1,course]]));
  }
  }

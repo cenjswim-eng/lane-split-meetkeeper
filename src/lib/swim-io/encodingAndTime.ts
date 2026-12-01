@@ -57,6 +57,8 @@ export function extractAllSwimFilesFromZip(
     try {
       unzipped = unzipSync(currentBytes, {
         filter: (e) =>
+          !/(^|\/)__MACOSX(\/|$)/i.test(e.name) &&
+          !/(^|\/)\.[^/]*$/.test(e.name) &&
           /\.(hy3|sd3|cl2|ev3|hyv|zip)$/i.test(e.name) &&
           e.originalSize <= maxBytes,
       });

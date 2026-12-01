@@ -1,10 +1,16 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Pencil, LoaderCircle, ShieldCheck, AlertTriangle } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ageAt, eventLabel, formatTime } from "@/lib/swim";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AthleteAttendanceReport } from "@/components/athlete-attendance-report";
 import { DeleteAthlete } from "@/components/delete-athlete";
 import { athleteProgressPdf } from "@/lib/reports";
@@ -17,13 +23,14 @@ import { HistoryTransfer, TransferLog } from "@/components/history-transfer";
 import { RecentAchievements } from '@/components/achievement-list';
 import { ShareReport } from '@/components/share-report';
 import { achievementsQuery, loadAchievements } from '@/lib/achievement-data';
+import { auditAthleteHyTekCompatibility, normalizeHyTekAthleteSheet } from "@/lib/hytek-bridge/hytek-athlete-schema";
 
 const profileQuery = (id: string) =>
   queryOptions({
     queryKey: ["athlete", id],
     queryFn: async () => {
       const [a, r, s] = await Promise.all([
-        supabase.from("athletes").select("*, teams(code, name), groups(name)").eq("id", id).single(),
+        supabase.from("athletes").select("*, teams(code, name), clubs(team_code, lsc_code, full_name, is_unattached), groups(name)").eq("id", id).single(),
         supabase
           .from("results")
           .select("id, seed_time_ms, final_time_ms, course, place, aqua_points, points_scored, is_dq, round, origin_team, meets(id, name, start_date, location), events(distance, stroke, event_number, is_relay), splits(split_distance, cumulative_time_ms, lap_time_ms)")
@@ -47,9 +54,93 @@ type Res = Awaited<ReturnType<ReturnType<typeof profileQuery>["queryFn"] & {}>>[
 
 function Profile() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { id } = Route.useParams();
   const { data } = useSuspenseQuery(profileQuery(id));
   const { athlete, results, standards, total } = data;
+  const effectiveTeamCode =
+    athlete.is_unattached || athlete.clubs?.is_unattached
+      ? "UN"
+      : (athlete.clubs?.team_code ?? athlete.teams?.code ?? "");
+  const hytekAudit = useMemo(
+    () =>
+      auditAthleteHyTekCompatibility(
+        {
+          ...athlete,
+          team_code: effectiveTeamCode,
+          lsc_code: athlete.lsc_code ?? athlete.clubs?.lsc_code ?? "LA",
+        },
+        effectiveTeamCode
+      ),
+    [athlete, effectiveTeamCode]
+  );
+  const hytekNormalized = useMemo(
+    () =>
+      normalizeHyTekAthleteSheet(
+        {
+          ...athlete,
+          team_code: effectiveTeamCode,
+          lsc_code: athlete.lsc_code ?? athlete.clubs?.lsc_code ?? "LA",
+        },
+        effectiveTeamCode
+      ),
+    [athlete, effectiveTeamCode]
+  );
+  const [editOpen, setEditOpen] = useState(false);
+  const [savingSheet, setSavingSheet] = useState(false);
+  const [editGender, setEditGender] = useState(athlete.gender ?? "none");
+  const [editAttached, setEditAttached] = useState(
+    athlete.attached_status ?? (athlete.is_unattached ? "U" : "A")
+  );
+
+  async function saveHyTekSheet(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const first_name = String(form.get("first_name") ?? "").trim();
+    const last_name = String(form.get("last_name") ?? "").trim();
+    if (!first_name || !last_name) {
+      toast.error("Nombre y apellido son obligatorios.");
+      return;
+    }
+    const middle_initial = String(form.get("middle_initial") ?? "").trim().toUpperCase().slice(0, 1) || null;
+    const preferred_name = String(form.get("preferred_name") ?? "").trim() || null;
+    const birth_date = String(form.get("birth_date") ?? "").trim() || null;
+    const federation_id = String(form.get("federation_id") ?? "").trim().replace(/[^A-Za-z0-9]/g, "").slice(0, 14) || null;
+    const lsc_code = String(form.get("lsc_code") ?? "LA").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2) || "LA";
+    const country_code = String(form.get("country_code") ?? "VEN").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "VEN";
+
+    setSavingSheet(true);
+    try {
+      const { error } = await supabase
+        .from("athletes")
+        .update({
+          first_name,
+          last_name,
+          middle_initial,
+          preferred_name,
+          birth_date,
+          gender: editGender === "none" ? null : editGender,
+          federation_id,
+          lsc_code,
+          country_code,
+          attached_status: editAttached,
+          is_unattached: editAttached === "U",
+        })
+        .eq("id", id);
+      if (error) throw error;
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["athlete", id] }),
+        qc.invalidateQueries({ queryKey: ["athletes"] }),
+        qc.invalidateQueries({ queryKey: ["coach-data"] }),
+      ]);
+      toast.success("Ficha Hy-Tek actualizada.");
+      setEditOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar la ficha.");
+    } finally {
+      setSavingSheet(false);
+    }
+  }
 
   const valid = useMemo(() => results.filter((r) => r.events != null && r.final_time_ms != null && !r.is_dq), [results]);
   const byEvent = useMemo(() => {
@@ -96,20 +187,127 @@ function Profile() {
     <div className="space-y-8">
       <Link to="/athletes" className="text-sm text-muted-foreground hover:text-foreground">← Atletas</Link>
       <div className="grid gap-2 sm:flex sm:flex-wrap"><Button asChild variant="outline"><Link to="/entries" search={{athlete:id}}>Inscripciones</Link></Button><Button asChild variant="outline"><Link to="/standards">Marcas mínimas</Link></Button>{[...new Map(results.flatMap(r=>r.meets?[[r.meets.id,r.meets] as const]:[])).values()].map(m=><Button asChild key={m.id} variant="outline" className="h-auto whitespace-normal py-3"><Link to="/meets" search={{meet:m.id}}>{m.name}</Link></Button>)}</div>
-      <div className="flex flex-wrap justify-end gap-2"><HistoryTransfer athleteId={id} /><AthleteAttendanceReport athleteId={id} title="Seguimiento del atleta" label="PDF de seguimiento" clubId={athlete.club_id??undefined} prepare={async (brand,attendance) => { const [current,logros] = await Promise.all([loadStandardVersions(),loadAchievements(id)]); return athleteProgressPdf(athlete, results, current.data, current.activeVersion,logros,brand,undefined,attendance); }} /><ShareReport kind="athlete" athleteId={id}/><DeleteAthlete id={id} name={`${athlete.first_name} ${athlete.last_name}`} onDeleted={() => navigate({ to: "/athletes" })} /></div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Dialog open={editOpen} onOpenChange={(o) => {
+          setEditOpen(o);
+          if (o) {
+            setEditGender(athlete.gender ?? "none");
+            setEditAttached(athlete.attached_status ?? (athlete.is_unattached ? "U" : "A"));
+          }
+        }}>
+          <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
+            <Pencil />Editar ficha Hy-Tek
+          </Button>
+          <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
+            <DialogHeader>
+              <DialogTitle>Ficha de atleta compatible con Hy-Tek</DialogTitle>
+              <DialogDescription>
+                Datos completos en UTF-8 para la app; se sanitizan automáticamente al exportar .hy3 / .sd3 / .cl2.
+              </DialogDescription>
+            </DialogHeader>
+            <form onSubmit={saveHyTekSheet} className="grid gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-first">Nombre *</Label>
+                  <Input id="hytek-first" name="first_name" defaultValue={athlete.first_name} required maxLength={100} />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-last">Apellido *</Label>
+                  <Input id="hytek-last" name="last_name" defaultValue={athlete.last_name} required maxLength={100} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-mi">Inicial 2º nom.</Label>
+                  <Input id="hytek-mi" name="middle_initial" defaultValue={athlete.middle_initial ?? ""} maxLength={1} className="uppercase" />
+                </div>
+                <div className="grid gap-1.5 sm:col-span-2">
+                  <Label htmlFor="hytek-pref">Nombre preferido</Label>
+                  <Input id="hytek-pref" name="preferred_name" defaultValue={athlete.preferred_name ?? ""} maxLength={40} />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-birth">Fecha de nacimiento *</Label>
+                  <Input id="hytek-birth" name="birth_date" type="date" defaultValue={athlete.birth_date ?? ""} max={new Date().toISOString().slice(0, 10)} />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-fed">ID Federado / Cédula</Label>
+                  <Input id="hytek-fed" name="federation_id" defaultValue={athlete.federation_id ?? ""} maxLength={20} />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-lsc">LSC</Label>
+                  <Input id="hytek-lsc" name="lsc_code" defaultValue={hytekNormalized.lscCode} maxLength={2} className="uppercase" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="hytek-country">País (FINA)</Label>
+                  <Input id="hytek-country" name="country_code" defaultValue={hytekNormalized.countryCode} maxLength={3} className="uppercase" />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label>Afiliación</Label>
+                  <Select value={editAttached} onValueChange={setEditAttached}>
+                    <SelectTrigger aria-label="Afiliación Hy-Tek"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="A">A (Attached)</SelectItem>
+                      <SelectItem value="U">U (Unattached)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label>Género *</Label>
+                <Select value={editGender} onValueChange={setEditGender}>
+                  <SelectTrigger aria-label="Género del atleta"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin especificar</SelectItem>
+                    <SelectItem value="M">M · Masculino</SelectItem>
+                    <SelectItem value="F">F · Femenino</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <p className="rounded bg-muted px-3 py-2 text-xs text-muted-foreground">
+                Vista previa exportación Hy-Tek: <code>{hytekNormalized.lastName || "—"}, {hytekNormalized.firstName || "—"}</code> · Club <code>{hytekNormalized.teamCode || "SIN"}</code> · LSC <code>{hytekNormalized.lscCode}</code> · País <code>{hytekNormalized.countryCode}</code> · MMDDYYYY <code>{hytekNormalized.birthDateMmDdYyyy || "—"}</code>
+              </p>
+              <Button type="submit" disabled={savingSheet}>
+                {savingSheet && <LoaderCircle className="animate-spin" />}Guardar ficha Hy-Tek
+              </Button>
+            </form>
+          </DialogContent>
+        </Dialog>
+        <HistoryTransfer athleteId={id} /><AthleteAttendanceReport athleteId={id} title="Seguimiento del atleta" label="PDF de seguimiento" clubId={athlete.club_id??undefined} prepare={async (brand,attendance) => { const [current,logros] = await Promise.all([loadStandardVersions(),loadAchievements(id)]); return athleteProgressPdf(athlete, results, current.data, current.activeVersion,logros,brand,undefined,attendance); }} /><ShareReport kind="athlete" athleteId={id}/><DeleteAthlete id={id} name={`${athlete.first_name} ${athlete.last_name}`} onDeleted={() => navigate({ to: "/athletes" })} />
+      </div>
       <section className="grid gap-6 rounded-lg border bg-card p-6 md:grid-cols-[1fr_auto]">
         <div>
-          <p className="time text-xs uppercase tracking-widest text-primary">{athlete.teams?.name ?? "Sin club"}</p>
+          <p className="time text-xs uppercase tracking-widest text-primary">{athlete.clubs?.full_name ?? athlete.teams?.name ?? "Sin club"} {effectiveTeamCode ? `· ${effectiveTeamCode}` : ""}</p>
           <h1 className="mt-1 text-5xl font-bold uppercase leading-none">
             {athlete.first_name} <span className="text-accent">{athlete.last_name}</span>
           </h1>
           <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            <Badge
+              variant={hytekAudit.canExportToMeetManager ? "secondary" : "destructive"}
+              className={
+                hytekAudit.canExportToMeetManager
+                  ? "gap-1 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : "gap-1 bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40"
+              }
+            >
+              {hytekAudit.canExportToMeetManager ? <ShieldCheck className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
+              {hytekAudit.status}
+            </Badge>
             <Badge variant="secondary">{athlete.gender === "F" ? "Femenino" : athlete.gender === "M" ? "Masculino" : "—"}</Badge>
             <Badge variant="secondary">{age != null ? `${age} años` : "Edad desconocida"}</Badge>
             {athlete.federation_id && <Badge variant="secondary" className="time">ID {athlete.federation_id}</Badge>}
+            <Badge variant="outline" className="time">LSC {hytekNormalized.lscCode} · {hytekNormalized.countryCode} · {hytekNormalized.attachedStatus}</Badge>
             {athlete.tm_athlete_id && <Badge variant="outline" className="time">{athlete.tm_athlete_id}</Badge>}
             {!athlete.active_status && <Badge variant="destructive">Inactivo</Badge>}
           </div>
+          {!hytekAudit.canExportToMeetManager && (
+            <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300">
+              Faltan datos obligatorios para exportar a Hy-Tek Meet Manager: {[...hytekAudit.missingFields, ...hytekAudit.invalidFields].join(", ")}.
+            </p>
+          )}
         </div>
         <div className="grid grid-cols-3 gap-4 text-center md:text-right">
           <Stat label="Pruebas" value={byEvent.length} />

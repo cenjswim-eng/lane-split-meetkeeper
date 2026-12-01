@@ -26,10 +26,14 @@ export interface Hy3Athlete {
   firstName: string;
   lastName: string;
   middleInitial?: string | null;
+  preferredName?: string | null;
   gender: 'M' | 'F' | 'X';
   birthDate: string; // ISO
   federationId?: string | null;
   teamCode: string;
+  lscCode?: string | null;
+  countryCode?: string | null;
+  attachedStatus?: 'A' | 'U' | null;
 }
 
 export interface Hy3IndividualEntry {
@@ -66,11 +70,34 @@ export interface Hy3RelayEntry {
   athletes?: (string | number)[]; // Up to 4 athlete ids
 }
 
-const ascii = (s: string | null | undefined): string =>
-  (s ?? '')
+const HYTEK_ASCII_MAP: Record<string, string> = {
+  ß: 'ss',
+  ẞ: 'SS',
+  æ: 'ae',
+  Æ: 'AE',
+  ø: 'o',
+  Ø: 'O',
+  '\u2018': "'",
+  '\u2019': "'",
+  '\u201C': '"',
+  '\u201D': '"',
+  '\u2013': '-',
+  '\u2014': '-',
+};
+
+const ascii = (s: string | null | undefined): string => {
+  if (!s) return '';
+  const mapped = Array.from(s)
+    .map((ch) => HYTEK_ASCII_MAP[ch] ?? ch)
+    .join('');
+  return mapped
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\x20-\x7e]/g, ' ');
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^\x20-\x7e]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
 
 const dateToMdy = (iso: string | null | undefined): string => {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
@@ -156,15 +183,57 @@ export function serializeHy3File(options: {
     const teamAthletes = options.athletes.filter((a) => a.teamCode === team.code);
     for (const [idx, athlete] of teamAthletes.entries()) {
       const athleteIdStr = String(idx + 1).padStart(5, '0');
+      const aRec = athlete as Record<string, unknown>;
+      const strField = (k1: string, k2?: string): string =>
+        typeof aRec[k1] === 'string'
+          ? (aRec[k1] as string)
+          : k2 && typeof aRec[k2] === 'string'
+            ? (aRec[k2] as string)
+            : '';
+      const cleanLast = ascii(athlete.lastName).replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+      const cleanFirst = ascii(athlete.firstName).replace(/,/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+      const cleanMiddle = ascii(strField('middleInitial', 'middle_initial'))
+        .replace(/[^A-Za-z0-9]/g, '')
+        .toUpperCase()
+        .slice(0, 1);
+      const cleanPreferred = ascii(strField('preferredName', 'preferred_name'))
+        .replace(/,/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 20);
+      const cleanFedId = ascii(athlete.federationId)
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 14);
+      const cleanAttached =
+        ascii(strField('attachedStatus', 'attached_status')).toUpperCase().slice(0, 1) === 'U'
+          ? 'U'
+          : 'A';
+      const cleanLsc =
+        ascii(strField('lscCode', 'lsc_code'))
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, '')
+          .slice(0, 2) || 'LA';
+      const cleanCountry =
+        ascii(strField('countryCode', 'country_code'))
+          .toUpperCase()
+          .replace(/[^A-Z]/g, '')
+          .slice(0, 3) || 'VEN';
+      const cleanGender = ascii(athlete.gender).toUpperCase().slice(0, 1);
+
       lines.push(
         formatHy3Record('D1', [
-          [3, 1, athlete.gender],
+          [3, 1, cleanGender === 'M' || cleanGender === 'F' ? cleanGender : ''],
           [4, 5, athleteIdStr],
-          [9, 20, athlete.lastName.slice(0, 20)],
-          [29, 20, athlete.firstName.slice(0, 20)],
-          [49, 1, (athlete.middleInitial ?? '').slice(0, 1)],
-          [70, 14, (athlete.federationId ?? '').slice(0, 14)],
+          [9, 20, cleanLast],
+          [29, 20, cleanFirst],
+          [49, 1, cleanMiddle],
+          [50, 20, cleanPreferred],
+          [70, 14, cleanFedId],
           [89, 8, dateToMdy(athlete.birthDate)],
+          [98, 1, cleanAttached],
+          [102, 2, cleanLsc],
+          [104, 3, cleanCountry.padEnd(3, 'X')],
         ])
       );
 

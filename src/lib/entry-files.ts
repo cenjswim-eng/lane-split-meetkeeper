@@ -21,9 +21,18 @@ export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "h
     return [{ athlete: { ...athlete, team_code: code }, event, seed_time_ms: e.seed_time_ms, final_time_ms: null, is_dq: false, place: null, aqua_points: null, course: e.seed_course ?? event.course ?? meet.course, round: "F", splits: [] }];
   });
   if (!rows.length) throw new Error("No hay inscripciones guardadas para esta competencia.");
+  const firstClubCode =
+    [...teams.keys()][0]
+      ?.normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toUpperCase()
+      .replace(/[^A-Z0-9]/g, "")
+      .slice(0, 5) || "CLUB";
+  const meetYear = (meet.start_date?.slice(0, 4) || String(new Date().getFullYear())).replace(/[^0-9]/g, "") || String(new Date().getFullYear());
+
   if (kind === "sd3") {
     const text = buildMeetManagerEntries(meet, rows, [...teams].map(([code, name]) => ({ code, name })));
-    return new File([encodeWindows1252(text)], exportFilename(meet.name, "_inscripciones.sd3"), { type: "application/octet-stream" });
+    return new File([encodeWindows1252(text)], `Entries_${firstClubCode}_${meetYear}.sd3`, { type: "application/octet-stream" });
   }
   if (kind === 'hy3') {
     // Each team has its own C1 block; never relabel athletes from another club.
@@ -31,8 +40,26 @@ export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "h
     const clubs = codes.map(code => ({ code, name: teams.get(code) ?? 'Unattached' }));
     const first = clubs[0];
     if (!first) throw new Error('No hay clubes para exportar.');
-    return new File([exportToHy3(meet, first, rows.map(r=>({...r,athlete:{...r.athlete,team_code:r.athlete.team_code ?? 'UN'}})), clubs)], exportFilename(meet.name, '_inscripciones.hy3'), { type: 'application/octet-stream' });
+    return new File([exportToHy3(meet, first, rows.map(r=>({...r,athlete:{...r.athlete,team_code:r.athlete.team_code ?? 'UN'}})), clubs)], `Entries_${firstClubCode}_${meetYear}.hy3`, { type: 'application/octet-stream' });
   }
-  const report: ReportRow[] = rows.map(r => ({ athlete: `${r.athlete.last_name}, ${r.athlete.first_name}`, club: teams.get(r.athlete.team_code ?? "") ?? "Sin equipo", age: ageAtDec31(r.athlete.birth_date, Number(meet.start_date?.slice(0, 4) ?? new Date().getFullYear())), gender: r.athlete.gender, event: eventLabel(r.event.distance, r.event.stroke), seedMs: r.seed_time_ms, finalMs: null, isDq: false, place: null, points: null }));
-  return entriesPdf(meet.name, `${meet.start_date ?? ""} · ${meet.course}`, report,brand);
+  const firstAthleteClub = rows[0]?.athlete?.clubs as { full_name?: string | null; team_code?: string | null; lsc_code?: string | null } | null | undefined;
+  const firstClubName = firstAthleteClub?.full_name || teams.get(firstClubCode) || firstClubCode;
+  const lscCode = firstAthleteClub?.lsc_code || "LA";
+  const cutoffDate = meet.start_date || `${meetYear}-12-31`;
+  const clubMeta = `${firstClubName} (${firstClubCode} · LSC ${lscCode}) · ${meet.course} · Fecha de corte: ${cutoffDate}`;
+  const report = rows.map(r => ({
+    athlete: `${r.athlete.last_name}, ${r.athlete.first_name}`,
+    federationId: r.athlete.federation_id ?? null,
+    birthDate: r.athlete.birth_date ?? null,
+    club: teams.get(r.athlete.team_code ?? "") ?? "Sin equipo",
+    age: ageAtDec31(r.athlete.birth_date, Number(meet.start_date?.slice(0, 4) ?? new Date().getFullYear())),
+    gender: r.athlete.gender,
+    event: eventLabel(r.event.distance, r.event.stroke),
+    seedMs: r.seed_time_ms,
+    finalMs: null,
+    isDq: false,
+    place: null,
+    points: null,
+  }));
+  return entriesPdf(meet.name, clubMeta, report, brand);
 }
