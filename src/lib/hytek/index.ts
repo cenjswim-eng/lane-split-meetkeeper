@@ -37,6 +37,18 @@ export {
   checkQualifyingStandard,
   getAthleteEntryCounts,
 } from "./entryValidator";
+export {
+  HYTEK_ROSTER_LIMITS,
+  normalizeHy3Text,
+  normalizeTeamCodeHy3,
+  normalizeFederationIdHy3,
+  normalizeTeamInput,
+  normalizeAthleteInput,
+  checkDuplicateAthlete,
+  transferAthlete,
+  transferAthleteInDb,
+  calculateRosterCategory,
+} from "./rosterService";
 export type { ParsedFile } from "./types";
 
 /** Fixed-width Hy-Tek (.hy3) and SDIF (.sd3, .cl2) records require ISO-8859-1 decoding to guarantee 1 byte per char and avoid shifting columns on accents and Ñ. */

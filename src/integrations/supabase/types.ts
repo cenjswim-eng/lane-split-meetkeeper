@@ -2070,6 +2070,113 @@ export type Database = {
           },
         ]
       }
+      teams: {
+        Row: {
+          country_code: string
+          created_at: string
+          email: string | null
+          head_coach: string | null
+          id: string
+          is_active: boolean
+          lsc_code: string
+          name: string
+          phone: string | null
+          short_name: string
+          team_code: string
+          team_type: string
+          updated_at: string
+        }
+        Insert: {
+          country_code?: string
+          created_at?: string
+          email?: string | null
+          head_coach?: string | null
+          id?: string
+          is_active?: boolean
+          lsc_code?: string
+          name: string
+          phone?: string | null
+          short_name: string
+          team_code: string
+          team_type?: string
+          updated_at?: string
+        }
+        Update: {
+          country_code?: string
+          created_at?: string
+          email?: string | null
+          head_coach?: string | null
+          id?: string
+          is_active?: boolean
+          lsc_code?: string
+          name?: string
+          phone?: string | null
+          short_name?: string
+          team_code?: string
+          team_type?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      athletes: {
+        Row: {
+          birth_date: string
+          country_code: string
+          created_at: string
+          federation_id: string | null
+          first_name: string
+          gender: string
+          id: string
+          is_unattached: boolean
+          last_name: string
+          middle_initial: string | null
+          preferred_name: string | null
+          status: string
+          team_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          birth_date: string
+          country_code?: string
+          created_at?: string
+          federation_id?: string | null
+          first_name: string
+          gender: string
+          id?: string
+          is_unattached?: boolean
+          last_name: string
+          middle_initial?: string | null
+          preferred_name?: string | null
+          status?: string
+          team_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          birth_date?: string
+          country_code?: string
+          created_at?: string
+          federation_id?: string | null
+          first_name?: string
+          gender?: string
+          id?: string
+          is_unattached?: boolean
+          last_name?: string
+          middle_initial?: string | null
+          preferred_name?: string | null
+          status?: string
+          team_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "athletes_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
