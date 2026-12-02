@@ -21,7 +21,22 @@ export {
   type Hytek0050RelayRow,
   type Hytek0050RelaySwimmerRow,
 } from "./hy3Generator";
-export * from "./entryValidator";
+export {
+  resolveAutoSeedTime,
+  validateIndividualEntry,
+  validateRelayEntry,
+  validateEntryBeforeSave,
+  evaluateEventsForAthlete,
+  validateRelayBeforeSave,
+  calculateExactAgeAtDate,
+  findBestHistoricalSeedTime,
+  parseSeedTimeInput,
+  formatSeedTimeDisplay,
+  normalizeCourseChar,
+  normalizeStrokeChar,
+  checkQualifyingStandard,
+  getAthleteEntryCounts,
+} from "./entryValidator";
 export type { ParsedFile } from "./types";
 
 /** Fixed-width Hy-Tek (.hy3) and SDIF (.sd3, .cl2) records require ISO-8859-1 decoding to guarantee 1 byte per char and avoid shifting columns on accents and Ñ. */

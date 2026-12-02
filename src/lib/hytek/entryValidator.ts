@@ -1,12 +1,258 @@
+import type {
+  AthleteProfile,
+  CourseType,
+  HistoricalBestTime,
+  Meet,
+  MeetEntry,
+  MeetEvent,
+  RelayEntry,
+  ValidationIssue,
+  ValidationResult,
+} from '../../types/hytek.ts';
+import { formatTimeMs } from './timeUtils.ts';
+
 /**
- * FASE 2: Motor de Validación de Inscripciones Hy-Tek (Entry Rules Engine)
- *
- * Valida antes de guardar cualquier inscripción individual o de relevo:
- * 1. Edad exacta al `age_up_date` del torneo dentro de [min_age, max_age].
- * 2. Género del atleta vs género de la prueba ('M', 'F', 'X').
- * 3. Límites de pruebas: max_ind_entries, max_relay_entries y max_entries_per_session.
- * 4. Auto-Seed Time desde mejores marcas históricas de BD (o null = NT) + edición manual
- *    y validación contra marca mínima (qualifying_time_ms).
+ * 1. Calcula la edad exacta del atleta al Age-Up Date del torneo.
+ */
+export function calculateAgeUp(birthDate: string, ageUpDate: string): number {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ay, am, ad] = ageUpDate.split('-').map(Number);
+
+  let age = ay - by;
+  if (am < bm || (am === bm && ad < bd)) {
+    age--;
+  }
+  return age;
+}
+
+/**
+ * 2. Resuelve automáticamente el Seed Time del atleta para una prueba.
+ * Prioriza el mejor tiempo histórico en la misma piscina del torneo.
+ * Si no existe marca, retorna null (NT).
+ */
+export function resolveAutoSeedTime(
+  athleteId: string,
+  event: MeetEvent,
+  meetCourse: CourseType,
+  historicalTimes: HistoricalBestTime[],
+  manualOverrideMs?: number | null
+): { seed_time_ms: number | null; seed_course: CourseType; is_custom_time: boolean } {
+  if (manualOverrideMs !== undefined) {
+    return {
+      seed_time_ms: manualOverrideMs,
+      seed_course: meetCourse,
+      is_custom_time: true,
+    };
+  }
+
+  const matchingTimes = historicalTimes.filter(
+    (t) =>
+      t.athlete_id === athleteId &&
+      t.distance === event.distance &&
+      t.stroke === event.stroke &&
+      t.course === meetCourse &&
+      t.time_ms > 0
+  );
+
+  if (matchingTimes.length === 0) {
+    return {
+      seed_time_ms: null, // NT
+      seed_course: meetCourse,
+      is_custom_time: false,
+    };
+  }
+
+  const best = matchingTimes.reduce((min, curr) =>
+    curr.time_ms < min.time_ms ? curr : min
+  );
+
+  return {
+    seed_time_ms: best.time_ms,
+    seed_course: best.course,
+    is_custom_time: false,
+  };
+}
+
+/**
+ * 3. Valida una inscripción INDIVIDUAL antes de guardarla.
+ */
+export function validateIndividualEntry(params: {
+  meet: Meet;
+  event: MeetEvent;
+  athlete: AthleteProfile;
+  seedTimeMs: number | null;
+  existingEntries: MeetEntry[];
+  existingRelays: RelayEntry[];
+  allEvents: MeetEvent[];
+  isUpdatingExisting?: boolean;
+}): ValidationResult {
+  const {
+    meet,
+    event,
+    athlete,
+    seedTimeMs,
+    existingEntries,
+    existingRelays,
+    allEvents,
+    isUpdatingExisting = false,
+  } = params;
+
+  const issues: ValidationIssue[] = [];
+  const eventMap = new Map(allEvents.map((e) => [e.id, e]));
+
+  const alreadyEntered = existingEntries.some(
+    (e) => e.athlete_id === athlete.id && e.event_id === event.id
+  );
+  if (alreadyEntered && !isUpdatingExisting) {
+    issues.push({
+      code: 'DUPLICATE_ENTRY',
+      severity: 'error',
+      message: `${athlete.first_name} ${athlete.last_name} ya está inscrito en la prueba #${event.event_number}.`,
+    });
+  }
+
+  const ageAtMeet = calculateAgeUp(athlete.birth_date, meet.age_up_date);
+  if (ageAtMeet < event.min_age || ageAtMeet > event.max_age) {
+    issues.push({
+      code: 'AGE_OUT_OF_RANGE',
+      severity: 'error',
+      message: `Edad no elegible: tiene ${ageAtMeet} años al ${meet.age_up_date} (rango permitido: ${event.min_age}-${event.max_age}).`,
+    });
+  }
+
+  if (event.gender !== 'X' && event.gender !== athlete.gender) {
+    issues.push({
+      code: 'GENDER_MISMATCH',
+      severity: 'error',
+      message: `Género incompatible: atleta (${athlete.gender}) en prueba (${event.gender}).`,
+    });
+  }
+
+  const athleteIndEntries = existingEntries.filter(
+    (e) => e.athlete_id === athlete.id && e.event_id !== event.id
+  );
+  if (athleteIndEntries.length + 1 > meet.max_ind_entries) {
+    issues.push({
+      code: 'MAX_IND_EXCEEDED',
+      severity: 'error',
+      message: `Límite excedido: máximo ${meet.max_ind_entries} pruebas individuales (actualmente tiene ${athleteIndEntries.length}).`,
+    });
+  }
+
+  const indInSession = athleteIndEntries.filter(
+    (e) => eventMap.get(e.event_id)?.session_number === event.session_number
+  ).length;
+
+  const relaysInSession = existingRelays.filter((r) => {
+    const relayEvent = eventMap.get(r.event_id);
+    if (!relayEvent || relayEvent.session_number !== event.session_number) return false;
+    return r.swimmers.some((s) => s.athlete_id === athlete.id && s.leg_order <= 4);
+  }).length;
+
+  if (indInSession + relaysInSession + 1 > meet.max_entries_per_session) {
+    issues.push({
+      code: 'MAX_SESSION_EXCEEDED',
+      severity: 'error',
+      message: `Límite por sesión excedido: máximo ${meet.max_entries_per_session} pruebas en la sesión ${event.session_number}.`,
+    });
+  }
+
+  if (event.qualifying_time_ms !== null) {
+    if (seedTimeMs === null || seedTimeMs > event.qualifying_time_ms) {
+      issues.push({
+        code: 'QUALIFYING_TIME_NOT_MET',
+        severity: 'warning',
+        message: `No cumple marca mínima (${formatTimeMs(event.qualifying_time_ms)}). Tiempo actual: ${formatTimeMs(seedTimeMs)}.`,
+      });
+    }
+  }
+
+  return {
+    isValid: !issues.some((i) => i.severity === 'error'),
+    issues,
+  };
+}
+
+/**
+ * 4. Valida la conformación de un RELEVO (4 titulares + hasta 4 suplentes).
+ */
+export function validateRelayEntry(params: {
+  meet: Meet;
+  event: MeetEvent;
+  relaySwimmerIds: { athlete_id: string; leg_order: number }[];
+  athletesMap: Map<string, AthleteProfile>;
+  existingRelays: RelayEntry[];
+  currentRelayId?: string;
+}): ValidationResult {
+  const { meet, event, relaySwimmerIds, athletesMap, existingRelays, currentRelayId } = params;
+  const issues: ValidationIssue[] = [];
+
+  const titulares = relaySwimmerIds.filter((s) => s.leg_order >= 1 && s.leg_order <= 4);
+  if (titulares.length < 4) {
+    issues.push({
+      code: 'RELAY_INCOMPLETE',
+      severity: 'error',
+      message: `El relevo requiere 4 nadadores titulares (actualmente tiene ${titulares.length}).`,
+    });
+  }
+
+  const seenAthletes = new Set<string>();
+  for (const leg of relaySwimmerIds) {
+    if (seenAthletes.has(leg.athlete_id)) {
+      issues.push({
+        code: 'RELAY_DUPLICATE_SWIMMER',
+        severity: 'error',
+        message: `Un mismo nadador no puede ocupar dos posiciones en el mismo relevo.`,
+      });
+      continue;
+    }
+    seenAthletes.add(leg.athlete_id);
+
+    const athlete = athletesMap.get(leg.athlete_id);
+    if (!athlete) continue;
+
+    const age = calculateAgeUp(athlete.birth_date, meet.age_up_date);
+    if (age < event.min_age || age > event.max_age) {
+      issues.push({
+        code: 'AGE_OUT_OF_RANGE',
+        severity: 'error',
+        message: `${athlete.first_name} ${athlete.last_name} (${age} años) fuera del rango ${event.min_age}-${event.max_age}.`,
+      });
+    }
+
+    if (event.gender !== 'X' && event.gender !== athlete.gender) {
+      issues.push({
+        code: 'GENDER_MISMATCH',
+        severity: 'error',
+        message: `${athlete.first_name} ${athlete.last_name} (${athlete.gender}) no coincide con relevo (${event.gender}).`,
+      });
+    }
+
+    if (leg.leg_order <= 4) {
+      const relayCount = existingRelays.filter(
+        (r) =>
+          r.id !== currentRelayId &&
+          r.swimmers.some((s) => s.athlete_id === athlete.id && s.leg_order <= 4)
+      ).length;
+
+      if (relayCount + 1 > meet.max_relay_entries) {
+        issues.push({
+          code: 'MAX_RELAY_EXCEEDED',
+          severity: 'error',
+          message: `${athlete.first_name} ${athlete.last_name} supera el límite de ${meet.max_relay_entries} relevos.`,
+        });
+      }
+    }
+  }
+
+  return {
+    isValid: !issues.some((i) => i.severity === 'error'),
+    issues,
+  };
+}
+
+/**
+ * Compatibilidad extendida para UI Dual y helpers existentes
  */
 
 export type HyTekCourseChar = 'L' | 'S' | 'Y';

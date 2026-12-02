@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import {
+  calculateAgeUp,
+  resolveAutoSeedTime,
+  validateIndividualEntry,
+  validateRelayEntry,
   calculateExactAgeAtDate,
   findBestHistoricalSeedTime,
   parseSeedTimeInput,
@@ -186,6 +190,71 @@ test("validateRelayBeforeSave checks 4 starters, alternates (5-8), duplicates an
   assert.equal(dupRelay.valid, false);
   assert.ok(dupRelay.blockers.some((b) => b.includes("4 nadadores titulares")));
   assert.ok(dupRelay.blockers.some((b) => b.includes("repetido")));
+});
+
+test("canonical resolveAutoSeedTime, validateIndividualEntry and validateRelayEntry return exact ValidationIssue codes", () => {
+  assert.equal(calculateAgeUp("2014-12-31", "2026-12-31"), 12);
+  const meetCanon = {
+    id: "m1",
+    club_id: "c1",
+    name: "Estadal",
+    location: "Merida",
+    start_date: "2026-06-15",
+    end_date: "2026-06-16",
+    age_up_date: "2026-12-31",
+    course: "L" as const,
+    max_ind_entries: 2,
+    max_relay_entries: 1,
+    max_entries_per_session: 2,
+  };
+  const evCanon = {
+    id: "ev1",
+    meet_id: "m1",
+    event_number: 1,
+    session_number: 1,
+    gender: "F" as const,
+    min_age: 11,
+    max_age: 12,
+    distance: 100,
+    stroke: "A" as const,
+    is_relay: false,
+    qualifying_time_ms: 68000,
+  };
+  const athCanon = {
+    id: "a1",
+    first_name: "Ana",
+    last_name: "Perez",
+    gender: "F" as const,
+    birth_date: "2014-05-10",
+  };
+  const auto = resolveAutoSeedTime("a1", evCanon, "L", [
+    { athlete_id: "a1", distance: 100, stroke: "A", course: "L", time_ms: 69500, achieved_at: "2026-03-01" },
+  ]);
+  assert.equal(auto.seed_time_ms, 69500);
+  assert.equal(auto.is_custom_time, false);
+
+  const indRes = validateIndividualEntry({
+    meet: meetCanon,
+    event: evCanon,
+    athlete: athCanon,
+    seedTimeMs: auto.seed_time_ms,
+    existingEntries: [],
+    existingRelays: [],
+    allEvents: [evCanon],
+  });
+  assert.equal(indRes.isValid, true);
+  assert.equal(indRes.issues[0]?.code, "QUALIFYING_TIME_NOT_MET");
+  assert.equal(indRes.issues[0]?.severity, "warning");
+
+  const relRes = validateRelayEntry({
+    meet: meetCanon,
+    event: { ...evCanon, id: "rel-ev", is_relay: true, gender: "X" },
+    relaySwimmerIds: [{ athlete_id: "a1", leg_order: 1 }],
+    athletesMap: new Map([["a1", athCanon]]),
+    existingRelays: [],
+  });
+  assert.equal(relRes.isValid, false);
+  assert.equal(relRes.issues[0]?.code, "RELAY_INCOMPLETE");
 });
 
 console.log(`\nAll ${passed} entryValidator tests passed!`);
