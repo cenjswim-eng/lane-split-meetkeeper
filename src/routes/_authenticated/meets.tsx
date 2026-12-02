@@ -57,7 +57,7 @@ function MeetsPage() {
               <div className="time text-xs text-muted-foreground">{m.start_date ?? "—"} · {m.location ?? "—"} · {m.course} · {m.results?.[0]?.count ?? 0} resultados</div>
             </div>
             <MeetExport name={m.name} prepare={(kind,brand) => kind === "sd3" ? exportMeet(m) : exportPdf(m, kind === 'results' ? 'results' : 'entries',brand)} />
-            <Button asChild variant="outline"><Link to="/entries" search={{meet:m.id}}>Inscripciones y asistente SD3</Link></Button><Button asChild variant="outline"><Link to="/reports">Resultados y parciales</Link></Button>
+            <Button asChild variant="outline"><Link to="/entries" search={{meet:m.id, dual:"1"}}>Inscripciones Dual MM/TM</Link></Button><Button asChild variant="outline"><Link to="/entries" search={{meet:m.id}}>Asistente SD3</Link></Button><Button asChild variant="outline"><Link to="/reports">Resultados y parciales</Link></Button>
           </div>
         ))}
       </div>
