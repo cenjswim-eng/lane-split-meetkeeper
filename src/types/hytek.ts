@@ -55,6 +55,7 @@ export interface HytekMeetEntry {
   athlete_id: string;
   seed_time_ms: number | null; // NULL = NT
   seed_course: HytekCourse;
+  is_custom_time?: boolean;
   is_exhibition: boolean;
   is_bonus: boolean;
 }

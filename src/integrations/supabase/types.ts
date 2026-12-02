@@ -1850,32 +1850,38 @@ export type Database = {
       meet_entries: {
         Row: {
           athlete_id: string
+          created_at: string | null
           event_id: string
           id: string
-          is_bonus: boolean | null
-          is_exhibition: boolean | null
+          is_bonus: boolean
+          is_custom_time: boolean
+          is_exhibition: boolean
           meet_id: string
-          seed_course: string | null
+          seed_course: string
           seed_time_ms: number | null
         }
         Insert: {
           athlete_id: string
+          created_at?: string | null
           event_id: string
           id?: string
-          is_bonus?: boolean | null
-          is_exhibition?: boolean | null
+          is_bonus?: boolean
+          is_custom_time?: boolean
+          is_exhibition?: boolean
           meet_id: string
-          seed_course?: string | null
+          seed_course: string
           seed_time_ms?: number | null
         }
         Update: {
           athlete_id?: string
+          created_at?: string | null
           event_id?: string
           id?: string
-          is_bonus?: boolean | null
-          is_exhibition?: boolean | null
+          is_bonus?: boolean
+          is_custom_time?: boolean
+          is_exhibition?: boolean
           meet_id?: string
-          seed_course?: string | null
+          seed_course?: string
           seed_time_ms?: number | null
         }
         Relationships: [
@@ -1950,43 +1956,46 @@ export type Database = {
           age_up_date: string
           club_id: string
           course: string
-          created_at: string | null
+          created_at: string
           end_date: string
           id: string
           location: string | null
-          max_entries_per_session: number | null
-          max_ind_entries: number | null
-          max_relay_entries: number | null
+          max_entries_per_session: number
+          max_ind_entries: number
+          max_relay_entries: number
           name: string
           start_date: string
+          updated_at: string
         }
         Insert: {
           age_up_date: string
           club_id: string
           course: string
-          created_at?: string | null
+          created_at?: string
           end_date: string
           id?: string
           location?: string | null
-          max_entries_per_session?: number | null
-          max_ind_entries?: number | null
-          max_relay_entries?: number | null
+          max_entries_per_session?: number
+          max_ind_entries?: number
+          max_relay_entries?: number
           name: string
           start_date: string
+          updated_at?: string
         }
         Update: {
           age_up_date?: string
           club_id?: string
           course?: string
-          created_at?: string | null
+          created_at?: string
           end_date?: string
           id?: string
           location?: string | null
-          max_entries_per_session?: number | null
-          max_ind_entries?: number | null
-          max_relay_entries?: number | null
+          max_entries_per_session?: number
+          max_ind_entries?: number
+          max_relay_entries?: number
           name?: string
           start_date?: string
+          updated_at?: string
         }
         Relationships: []
       }
