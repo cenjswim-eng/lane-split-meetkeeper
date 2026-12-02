@@ -14,6 +14,20 @@ import {
 import { entriesPdf, resultsPdf, type ReportRow } from "@/lib/reports";
 import { seedingPdf, type ProgramEvent, type SeedingReport } from "@/lib/seeding-reports";
 import type { ReportBrand } from "@/lib/report-brand";
+import {
+  generateHy3File,
+  generateHy3FromSchema0050,
+  appendHy3Checksum,
+  calculateAgeUp,
+  type Athlete as Hy3GeneratorAthlete,
+  type MeetConfig as Hy3GeneratorMeetConfig,
+  type EntryRecord as Hy3GeneratorEntryRecord,
+  type Hytek0050MeetRow,
+  type Hytek0050EventRow,
+  type Hytek0050EntryRow,
+  type Hytek0050RelayRow,
+  type Hytek0050RelaySwimmerRow,
+} from "@/lib/hytek/hy3Generator";
 
 export {
   buildEv3SetupText,
@@ -21,6 +35,10 @@ export {
   buildCompleteHy3Text,
   buildMeetEntriesZipFilename,
   computeHy3Checksum,
+  generateHy3File,
+  generateHy3FromSchema0050,
+  appendHy3Checksum,
+  calculateAgeUp,
 };
 
 async function createZipArchiveFile(
@@ -88,6 +106,46 @@ export async function exportMeetEntriesZip(
   const sig = sanitizeHyTekAscii(clubCode, { uppercase: true }).replace(/[^A-Z0-9]/g, "").slice(0, 5) || "CLUB";
   const hy3Filename = `${sig}-Entries.hy3`;
   const zipName = buildMeetEntriesZipFilename(sig, bundle.meet.name, bundle.meet.startDate, "Entries");
+  const zipFile = await createZipArchiveFile(zipName, [
+    { name: hy3Filename, data: encodeWindows1252Bytes(hy3Text) },
+  ]);
+  return { zipFile, hy3Text, hy3Filename };
+}
+
+/**
+ * MÓDULO 4.2b: Exportador .ZIP usando `generateHy3File` / esquema `hytek.*` de la migración 0050.
+ */
+export async function exportSchema0050EntriesZip(params: {
+  meet: Hytek0050MeetRow;
+  teamCode: string;
+  teamName: string;
+  events: Hytek0050EventRow[];
+  entries: Hytek0050EntryRow[];
+  athletesById: Map<string, Hy3GeneratorAthlete> | Record<string, Hy3GeneratorAthlete>;
+  relays?: Hytek0050RelayRow[];
+  relaySwimmers?: Hytek0050RelaySwimmerRow[];
+}): Promise<{ zipFile: File; hy3Text: string; hy3Filename: string }> {
+  const hy3Text = generateHy3FromSchema0050(params);
+  const sig = sanitizeHyTekAscii(params.teamCode, { uppercase: true }).replace(/[^A-Z0-9]/g, "").slice(0, 5) || "CLUB";
+  const hy3Filename = `${sig}-Entries.hy3`;
+  const zipName = buildMeetEntriesZipFilename(sig, params.meet.name, params.meet.start_date, "Entries");
+  const zipFile = await createZipArchiveFile(zipName, [
+    { name: hy3Filename, data: encodeWindows1252Bytes(hy3Text) },
+  ]);
+  return { zipFile, hy3Text, hy3Filename };
+}
+
+/**
+ * MÓDULO 4.2c: Exportar .ZIP directamente desde `MeetConfig` + `EntryRecord[]` de `hy3Generator.ts`.
+ */
+export async function exportHy3GeneratorEntriesZip(
+  meet: Hy3GeneratorMeetConfig,
+  entries: Hy3GeneratorEntryRecord[]
+): Promise<{ zipFile: File; hy3Text: string; hy3Filename: string }> {
+  const hy3Text = generateHy3File(meet, entries);
+  const sig = sanitizeHyTekAscii(meet.teamCode, { uppercase: true }).replace(/[^A-Z0-9]/g, "").slice(0, 5) || "CLUB";
+  const hy3Filename = `${sig}-Entries.hy3`;
+  const zipName = buildMeetEntriesZipFilename(sig, meet.name, meet.startDate, "Entries");
   const zipFile = await createZipArchiveFile(zipName, [
     { name: hy3Filename, data: encodeWindows1252Bytes(hy3Text) },
   ]);

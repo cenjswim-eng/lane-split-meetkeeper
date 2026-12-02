@@ -7,6 +7,20 @@ import { extractAllSwimFilesFromZip } from "../swim-io/encodingAndTime";
 
 export { HyTekSDIFHandler, type SDIFTeamData, type SDIFEntryData, type SDIFParsedResult } from "./hytek-sdif-handler";
 export { SwimmerIdentityResolver, type DBSwimmer, type ParsedMeetEntry, type ProcessedMeetResults } from "../hytek-bridge/swimmer-identity-resolver";
+export {
+  generateHy3File,
+  generateHy3FromSchema0050,
+  appendHy3Checksum,
+  calculateAgeUp,
+  type Athlete as Hy3GeneratorAthlete,
+  type MeetConfig as Hy3GeneratorMeetConfig,
+  type EntryRecord as Hy3GeneratorEntryRecord,
+  type Hytek0050MeetRow,
+  type Hytek0050EventRow,
+  type Hytek0050EntryRow,
+  type Hytek0050RelayRow,
+  type Hytek0050RelaySwimmerRow,
+} from "./hy3Generator";
 export type { ParsedFile } from "./types";
 
 /** Fixed-width Hy-Tek (.hy3) and SDIF (.sd3, .cl2) records require ISO-8859-1 decoding to guarantee 1 byte per char and avoid shifting columns on accents and Ñ. */
