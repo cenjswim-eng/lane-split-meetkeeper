@@ -55,10 +55,18 @@ async function test(name: string, fn: () => void | Promise<void>) {
 }
 
 await test("timeUtils converts ms <-> MM:SS.hh / SS.hh and handles NT", () => {
+  assert.equal(timeUtils.formatTimeMs(62450), "1:02.45");
+  assert.equal(timeUtils.formatTimeMs(28120), "28.12");
+  assert.equal(timeUtils.formatTimeMs(null), "NT");
+  assert.equal(timeUtils.formatTimeMs(0), "NT");
   assert.equal(timeUtils.msToMmSsHh(62450), "1:02.45");
-  assert.equal(timeUtils.msToMmSsHh(28120), "28.12");
-  assert.equal(timeUtils.msToMmSsHh(null), "NT");
-  assert.equal(timeUtils.msToMmSsHh(0), "NT");
+
+  assert.equal(timeUtils.parseTimeToMs("1:02.45"), 62450);
+  assert.equal(timeUtils.parseTimeToMs("28.90"), 28900);
+  assert.equal(timeUtils.parseTimeToMs("NT"), null);
+  assert.equal(timeUtils.parseTimeToMs(""), null);
+  assert.throws(() => timeUtils.parseTimeToMs("1:65.00"), /Segundos fuera de rango/);
+  assert.throws(() => timeUtils.parseTimeToMs("invalid"), /Formato de tiempo inválido/);
 
   assert.deepEqual(timeUtils.mmSsHhToMs("1:02.45"), { valid: true, ms: 62450 });
   assert.deepEqual(timeUtils.mmSsHhToMs("28.12"), { valid: true, ms: 28120 });

@@ -6,27 +6,55 @@
 import type { HytekCourse, HytekStroke } from "../../types/hytek.ts";
 
 /**
- * Convierte milisegundos enteros positivos a formato legible "MM:SS.hh" o "SS.hh".
- * Si ms es null, undefined o <= 0 devuelve "NT".
+ * Convierte milisegundos a formato legible de natación (MM:SS.hh o SS.hh).
+ * Retorna "NT" si el valor es null o <= 0.
  */
-export function msToMmSsHh(ms: number | null | undefined): string {
-  if (ms == null || !Number.isFinite(ms) || ms <= 0) return "NT";
-  const totalCentis = Math.round(ms / 10);
-  const centis = totalCentis % 100;
-  const totalSeconds = Math.floor(totalCentis / 100);
-  const secs = totalSeconds % 60;
-  const mins = Math.floor(totalSeconds / 60);
+export function formatTimeMs(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || ms <= 0) return "NT";
 
-  if (mins > 0) {
-    return `${mins}:${String(secs).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
+  const totalCentiseconds = Math.round(ms / 10);
+  const cs = totalCentiseconds % 100;
+  const totalSeconds = Math.floor(totalCentiseconds / 100);
+  const seconds = totalSeconds % 60;
+  const minutes = Math.floor(totalSeconds / 60);
+
+  const csStr = String(cs).padStart(2, "0");
+  if (minutes > 0) {
+    return `${minutes}:${String(seconds).padStart(2, "0")}.${csStr}`;
   }
-  return `${secs}.${String(centis).padStart(2, "0")}`;
+  return `${seconds}.${csStr}`;
 }
 
 /**
- * Parsea "MM:SS.hh", "SS.hh" o "NT" a milisegundos (null para "NT" o vacío).
- * Lanza { valid: false, ms: null } si el formato es inválido.
+ * Parsea un string ingresado por el entrenador ("1:02.45", "28.90", "NT") a milisegundos.
+ * Retorna null para "NT" o vacío, y lanza error si el formato es inválido.
  */
+export function parseTimeToMs(input: string): number | null {
+  const clean = input.trim().toUpperCase();
+  if (!clean || clean === "NT") return null;
+
+  const match = clean.match(/^(?:(\d+):)?(\d{1,2})\.(\d{1,2})$/);
+  if (!match) {
+    throw new Error(`Formato de tiempo inválido: "${input}". Usa MM:SS.hh o SS.hh`);
+  }
+
+  const minutes = match[1] ? parseInt(match[1], 10) : 0;
+  const seconds = parseInt(match[2], 10);
+  const centiseconds = parseInt(match[3].padEnd(2, "0"), 10);
+
+  if (seconds >= 60) {
+    throw new Error(`Segundos fuera de rango en "${input}".`);
+  }
+
+  return (minutes * 60 + seconds) * 1000 + centiseconds * 10;
+}
+
+/** Alias de compatibilidad para los componentes del módulo Dual */
+export function msToMmSsHh(ms: number | null | undefined): string {
+  return formatTimeMs(ms);
+}
+
+/** Wrapper seguro (sin throw) reutilizando `parseTimeToMs` para validaciones en tiempo real en formularios */
 export function mmSsHhToMs(raw: string | number | null | undefined): {
   valid: boolean;
   ms: number | null;
@@ -40,25 +68,12 @@ export function mmSsHhToMs(raw: string | number | null | undefined): {
   if (!clean || clean === "NT" || clean === "0" || clean === "0.00") {
     return { valid: true, ms: null };
   }
-
-  const mmssMatch = /^(\d+):([0-5]\d)\.(\d{1,2})$/.exec(clean);
-  if (mmssMatch) {
-    const mins = Number(mmssMatch[1]);
-    const secs = Number(mmssMatch[2]);
-    const centis = Number(mmssMatch[3].padEnd(2, "0"));
-    const ms = mins * 60_000 + secs * 1000 + centis * 10;
-    return ms > 0 ? { valid: true, ms } : { valid: false, ms: null };
+  try {
+    const ms = parseTimeToMs(clean);
+    return ms == null || ms > 0 ? { valid: true, ms } : { valid: false, ms: null };
+  } catch {
+    return { valid: false, ms: null };
   }
-
-  const secMatch = /^(\d+)\.(\d{1,2})$/.exec(clean);
-  if (secMatch) {
-    const secs = Number(secMatch[1]);
-    const centis = Number(secMatch[2].padEnd(2, "0"));
-    const ms = secs * 1000 + centis * 10;
-    return ms > 0 ? { valid: true, ms } : { valid: false, ms: null };
-  }
-
-  return { valid: false, ms: null };
 }
 
 /**
