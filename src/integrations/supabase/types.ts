@@ -1845,6 +1845,236 @@ export type Database = {
       [_ in never]: never
     }
   }
+  hytek: {
+    Tables: {
+      meet_entries: {
+        Row: {
+          athlete_id: string
+          event_id: string
+          id: string
+          is_bonus: boolean | null
+          is_exhibition: boolean | null
+          meet_id: string
+          seed_course: string | null
+          seed_time_ms: number | null
+        }
+        Insert: {
+          athlete_id: string
+          event_id: string
+          id?: string
+          is_bonus?: boolean | null
+          is_exhibition?: boolean | null
+          meet_id: string
+          seed_course?: string | null
+          seed_time_ms?: number | null
+        }
+        Update: {
+          athlete_id?: string
+          event_id?: string
+          id?: string
+          is_bonus?: boolean | null
+          is_exhibition?: boolean | null
+          meet_id?: string
+          seed_course?: string | null
+          seed_time_ms?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meet_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "meet_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meet_entries_meet_id_fkey"
+            columns: ["meet_id"]
+            isOneToOne: false
+            referencedRelation: "meets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meet_events: {
+        Row: {
+          distance: number
+          event_number: number
+          gender: string
+          id: string
+          is_relay: boolean | null
+          max_age: number | null
+          meet_id: string
+          min_age: number | null
+          qualifying_time_ms: number | null
+          session_number: number | null
+          stroke: string
+        }
+        Insert: {
+          distance: number
+          event_number: number
+          gender: string
+          id?: string
+          is_relay?: boolean | null
+          max_age?: number | null
+          meet_id: string
+          min_age?: number | null
+          qualifying_time_ms?: number | null
+          session_number?: number | null
+          stroke: string
+        }
+        Update: {
+          distance?: number
+          event_number?: number
+          gender?: string
+          id?: string
+          is_relay?: boolean | null
+          max_age?: number | null
+          meet_id?: string
+          min_age?: number | null
+          qualifying_time_ms?: number | null
+          session_number?: number | null
+          stroke?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meet_events_meet_id_fkey"
+            columns: ["meet_id"]
+            isOneToOne: false
+            referencedRelation: "meets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      meets: {
+        Row: {
+          age_up_date: string
+          club_id: string
+          course: string
+          created_at: string | null
+          end_date: string
+          id: string
+          location: string | null
+          max_entries_per_session: number | null
+          max_ind_entries: number | null
+          max_relay_entries: number | null
+          name: string
+          start_date: string
+        }
+        Insert: {
+          age_up_date: string
+          club_id: string
+          course: string
+          created_at?: string | null
+          end_date: string
+          id?: string
+          location?: string | null
+          max_entries_per_session?: number | null
+          max_ind_entries?: number | null
+          max_relay_entries?: number | null
+          name: string
+          start_date: string
+        }
+        Update: {
+          age_up_date?: string
+          club_id?: string
+          course?: string
+          created_at?: string | null
+          end_date?: string
+          id?: string
+          location?: string | null
+          max_entries_per_session?: number | null
+          max_ind_entries?: number | null
+          max_relay_entries?: number | null
+          name?: string
+          start_date?: string
+        }
+        Relationships: []
+      }
+      relay_entries: {
+        Row: {
+          event_id: string
+          id: string
+          meet_id: string
+          seed_course: string | null
+          seed_time_ms: number | null
+          team_letter: string
+        }
+        Insert: {
+          event_id: string
+          id?: string
+          meet_id: string
+          seed_course?: string | null
+          seed_time_ms?: number | null
+          team_letter?: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          meet_id?: string
+          seed_course?: string | null
+          seed_time_ms?: number | null
+          team_letter?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "relay_entries_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "meet_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "relay_entries_meet_id_fkey"
+            columns: ["meet_id"]
+            isOneToOne: false
+            referencedRelation: "meets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      relay_swimmers: {
+        Row: {
+          athlete_id: string
+          id: string
+          leg_order: number
+          relay_entry_id: string
+        }
+        Insert: {
+          athlete_id: string
+          id?: string
+          leg_order: number
+          relay_entry_id: string
+        }
+        Update: {
+          athlete_id?: string
+          id?: string
+          leg_order?: number
+          relay_entry_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "relay_swimmers_relay_entry_id_fkey"
+            columns: ["relay_entry_id"]
+            isOneToOne: false
+            referencedRelation: "relay_entries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
 }
 
 type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
