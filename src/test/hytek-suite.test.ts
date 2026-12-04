@@ -85,7 +85,7 @@ describe("Hy-Tek 4-Module Suite (.ZIP, .EV3, .HY3, .STD, Templates & Seeding)", 
     zip.file("JSWIM-Entries.hy3", encodeWindows1252Bytes(hy3Text));
 
     const zipBytes = await zip.generateAsync({ type: "uint8array" });
-    const file = new File([zipBytes], "Paquete_Estadal.zip", { type: "application/zip" });
+    const file = new File([zipBytes as BlobPart], "Paquete_Estadal.zip", { type: "application/zip" });
     const inspected = await parseUniversalHytekPackage(file);
 
     expect(inspected.totalFilesFound).toBe(3);

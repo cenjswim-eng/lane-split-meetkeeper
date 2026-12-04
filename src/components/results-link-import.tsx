@@ -230,8 +230,8 @@ export function ResultsLinkImport({ disabled, onParsed }: { disabled?: boolean; 
             return [p];
           });
         } else {
-          lines = htmlToLines(res.html);
-          info = meetIndexInfo(res.html, res.html);
+          lines = htmlToLines(res.html ?? "");
+          info = meetIndexInfo(res.html ?? "", res.html ?? "");
         }
       }
 

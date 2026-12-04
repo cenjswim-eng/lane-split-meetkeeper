@@ -6,7 +6,7 @@ export async function createSharedReport(file:File,clubId:string,title:string,br
  const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw Error('Inicia sesión nuevamente.');
  const bytes=crypto.getRandomValues(new Uint8Array(32));const token=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');const hash=await tokenHash(token),id=crypto.randomUUID();
  const path=`${data.user.id}/${clubId}/${id}.pdf`;const up=await supabase.storage.from('shared-reports').upload(path,file,{contentType:'application/pdf'});if(up.error)throw up.error;
- const saved=await supabase.from('shared_reports').insert({id,club_id:clubId,token_hash:hash,title,storage_path:path,brand:brand as unknown as Json,privacy:privacy as unknown as Json,expires_at:reportExpiry(days)});
+ const saved=await supabase.from('shared_reports').insert({id,club_id:clubId,token_hash:hash,title,storage_path:path,brand:brand as any,privacy:privacy as any,expires_at:reportExpiry(days)});
  if(saved.error){await supabase.storage.from('shared-reports').remove([path]);throw saved.error;}
  return `${window.location.origin}/share/${token}`;
 }

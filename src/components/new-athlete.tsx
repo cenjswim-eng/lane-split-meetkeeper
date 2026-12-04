@@ -51,7 +51,7 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         lsc_code: lscCode,
         country_code: countryCode,
         attached_status: attachedStatus,
-      });
+      } as any);
       if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message))) {
         ({ error } = await supabase.from("athletes").insert(baseInsert));
       }

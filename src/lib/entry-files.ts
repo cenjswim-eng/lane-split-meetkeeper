@@ -42,7 +42,7 @@ export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "h
     if (!first) throw new Error('No hay clubes para exportar.');
     return new File([exportToHy3(meet, first, rows.map(r=>({...r,athlete:{...r.athlete,team_code:r.athlete.team_code ?? 'UN'}})), clubs)], `Entries_${firstClubCode}_${meetYear}.hy3`, { type: 'application/octet-stream' });
   }
-  const firstAthleteClub = rows[0]?.athlete?.clubs as { full_name?: string | null; team_code?: string | null; lsc_code?: string | null; region_lsc?: string | null } | null | undefined;
+  const firstAthleteClub = (rows[0]?.athlete as any)?.clubs as { full_name?: string | null; team_code?: string | null; lsc_code?: string | null; region_lsc?: string | null } | null | undefined;
   const firstClubName = firstAthleteClub?.full_name || teams.get(firstClubCode) || firstClubCode;
   const lscCode = firstAthleteClub?.lsc_code ?? firstAthleteClub?.region_lsc ?? "LA";
   const cutoffDate = meet.start_date || `${meetYear}-12-31`;

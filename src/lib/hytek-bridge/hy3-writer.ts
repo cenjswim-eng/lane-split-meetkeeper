@@ -183,7 +183,7 @@ export function serializeHy3File(options: {
     const teamAthletes = options.athletes.filter((a) => a.teamCode === team.code);
     for (const [idx, athlete] of teamAthletes.entries()) {
       const athleteIdStr = String(idx + 1).padStart(5, '0');
-      const aRec = athlete as Record<string, unknown>;
+      const aRec = athlete as unknown as Record<string, unknown>;
       const strField = (k1: string, k2?: string): string =>
         typeof aRec[k1] === 'string'
           ? (aRec[k1] as string)

@@ -68,7 +68,7 @@ function Profile() {
         {
           ...athlete,
           team_code: effectiveTeamCode,
-          lsc_code: athlete.lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
+          lsc_code: (athlete as any).lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
         },
         effectiveTeamCode
       ),
@@ -80,7 +80,7 @@ function Profile() {
         {
           ...athlete,
           team_code: effectiveTeamCode,
-          lsc_code: athlete.lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
+          lsc_code: (athlete as any).lsc_code ?? athlete.clubs?.region_lsc ?? "LA",
         },
         effectiveTeamCode
       ),
@@ -90,7 +90,7 @@ function Profile() {
   const [savingSheet, setSavingSheet] = useState(false);
   const [editGender, setEditGender] = useState(athlete.gender ?? "none");
   const [editAttached, setEditAttached] = useState(
-    athlete.attached_status ?? (athlete.is_unattached ? "U" : "A")
+    (athlete as any).attached_status ?? (athlete.is_unattached ? "U" : "A")
   );
 
   async function saveHyTekSheet(e: React.FormEvent<HTMLFormElement>) {
@@ -128,7 +128,7 @@ function Profile() {
           lsc_code,
           country_code,
           attached_status: editAttached,
-        })
+        } as any)
         .eq("id", id);
       if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message))) {
         ({ error } = await supabase.from("athletes").update(basePayload).eq("id", id));
@@ -198,7 +198,7 @@ function Profile() {
           setEditOpen(o);
           if (o) {
             setEditGender(athlete.gender ?? "none");
-            setEditAttached(athlete.attached_status ?? (athlete.is_unattached ? "U" : "A"));
+            setEditAttached((athlete as any).attached_status ?? (athlete.is_unattached ? "U" : "A"));
           }
         }}>
           <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>

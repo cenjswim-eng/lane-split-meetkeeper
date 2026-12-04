@@ -61,7 +61,7 @@ export async function createZipFile(zip: JSZip, zipFilename: string): Promise<Fi
       platform: "DOS",
     });
     const cleanBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-    blob = new Blob([cleanBuffer], { type: "application/zip" });
+    blob = new Blob([cleanBuffer as ArrayBuffer], { type: "application/zip" });
   }
 
   return new File([blob], cleanName, {

@@ -118,7 +118,7 @@ export function crawlResultToParsedFile(crawl: HyTekWebCrawlResult): ParsedFile 
           course: ev.course,
           place: r.place,
           isDq: r.isDq,
-          status: r.status,
+          status: r.status as any,
           round: ev.round,
           splits,
         });
