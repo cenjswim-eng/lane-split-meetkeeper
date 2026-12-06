@@ -5,7 +5,7 @@ import {
   generateHy3File,
   generateHy3FromSchema0050,
 } from "../lib/hytek/hy3Generator.ts";
-import { computeHy3Checksum } from "../lib/hytek-bridge/hytek-core.ts";
+import { computeHy3Checksum, parseHy3Complete } from "../lib/hytek-bridge/hytek-core.ts";
 
 let passed = 0;
 function test(name: string, fn: () => void) {
@@ -89,8 +89,20 @@ test("generateHy3File outputs A1, B1, B2, C1, D1, E1 with 130 chars CRLF and val
   assert.equal(lines[2]!.slice(98, 99), "L");
   assert.ok(lines[3]!.startsWith("C1JSWIMClub JSWIM"));
   assert.ok(lines[4]!.startsWith("D1M    1Perez"));
-  assert.ok(lines[5]!.includes("  62.45L"));
+  assert.ok(lines[5]!.includes("   62.45L"));
   assert.ok(lines[6]!.includes("   0.00L"));
+
+  // Verificar round-trip real con parseHy3Complete (columnas E1 estándar 16..21, 22, 43..50, 51)
+  const parsed = parseHy3Complete(hy3);
+  assert.equal(parsed.checksumErrors, 0);
+  assert.equal(parsed.athletes.length, 1);
+  assert.equal(parsed.entries.length, 2);
+  assert.equal(parsed.entries[0]?.distance, 100);
+  assert.equal(parsed.entries[0]?.stroke, 1);
+  assert.equal(parsed.entries[0]?.seedTimeMs, 62450);
+  assert.equal(parsed.entries[1]?.distance, 50);
+  assert.equal(parsed.entries[1]?.stroke, 4);
+  assert.equal(parsed.entries[1]?.seedTimeMs, null);
 });
 
 test("generateHy3FromSchema0050 bridges 0050 tables including relays and alternates (1-8)", () => {

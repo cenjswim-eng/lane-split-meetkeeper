@@ -442,27 +442,33 @@ export function HytekMeetWizard() {
         })
         .eq("id", meetId);
 
-      // Persistir sesiones configuradas
+      // Persistir sesiones configuradas (con respaldo si migración 0049 aún no se ha aplicado)
       for (const s of sessions) {
         const tl = timelines.find((t) => t.sessionNumber === s.sessionNumber);
-        await supabase.from("meet_seeding_sessions").upsert(
-          {
-            meet_id: meetId,
-            session_number: s.sessionNumber,
-            lanes: setup.lanesCount,
-            mode: seedingMode,
-            title: s.title,
-            session_date: s.sessionDate || setup.startDate,
-            start_time: s.startTime,
-            interval_seconds: s.intervalSeconds,
-            estimated_duration_seconds: tl?.totalDurationSeconds ?? 0,
-          },
-          { onConflict: "meet_id,session_number" }
-        );
+        const fullSession = {
+          meet_id: meetId,
+          session_number: s.sessionNumber,
+          lanes: setup.lanesCount,
+          mode: seedingMode,
+          title: s.title,
+          session_date: s.sessionDate || setup.startDate,
+          start_time: s.startTime,
+          interval_seconds: s.intervalSeconds,
+          estimated_duration_seconds: tl?.totalDurationSeconds ?? 0,
+        };
+        let { error: sessErr } = await supabase
+          .from("meet_seeding_sessions")
+          .upsert(fullSession, { onConflict: "meet_id,session_number" });
+        if (sessErr && (sessErr.code === "42703" || sessErr.code === "PGRST204" || /column .* does not exist/i.test(sessErr.message))) {
+          await supabase.from("meet_seeding_sessions").upsert(
+            { meet_id: meetId, session_number: s.sessionNumber, lanes: setup.lanesCount, mode: seedingMode },
+            { onConflict: "meet_id,session_number" }
+          );
+        }
       }
 
       if (standards.length) {
-        await supabase.from("time_standards").insert(
+        const { error: stdErr } = await supabase.from("time_standards").insert(
           standards.map((st) => ({
             meet_id: meetId,
             name: st.name,
@@ -477,6 +483,9 @@ export function HytekMeetWizard() {
             max_time_ms: st.maxTimeMs,
           }))
         );
+        if (stdErr) {
+          toast.warning("Torneo guardado, pero `time_standards` requiere ejecutar la migración SQL 0049.");
+        }
       }
 
       await Promise.all([

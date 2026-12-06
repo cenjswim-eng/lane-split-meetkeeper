@@ -324,7 +324,7 @@ export default function MeetEntriesPage({ meetId: propMeetId, clubId, params }: 
     const s3 = legs.find((l) => l.leg_order === 3)?.athlete_id;
     const s4 = legs.find((l) => l.leg_order === 4)?.athlete_id;
     if (!s1 || !s2 || !s3 || !s4) return;
-    const { error } = await supabase.from("relay_entries").insert({
+    const payload = {
       meet_id: meet.id,
       event_id: relay.event_id,
       club_id: activeClub.id,
@@ -337,7 +337,11 @@ export default function MeetEntriesPage({ meetId: propMeetId, clubId, params }: 
       swimmer_4_id: s4,
       alt_1_id: legs.find((l) => l.leg_order === 5)?.athlete_id ?? null,
       alt_2_id: legs.find((l) => l.leg_order === 6)?.athlete_id ?? null,
-    });
+    };
+    const isExistingDbRelay = relays.some((r) => r.id === relay.id && !r.id.startsWith("relay-"));
+    const { error } = isExistingDbRelay
+      ? await supabase.from("relay_entries").update(payload).eq("id", relay.id)
+      : await supabase.from("relay_entries").insert(payload);
     if (error) {
       toast.error(error.message);
       return;

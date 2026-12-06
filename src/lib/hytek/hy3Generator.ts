@@ -88,15 +88,26 @@ export interface Hytek0050RelaySwimmerRow {
   leg_order: number; // 1-4 titulares, 5-8 suplentes
 }
 
+function hy3Ascii(raw: string | null | undefined, stripCommas = false): string {
+  if (!raw) return '';
+  let s = raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/[^\x20-\x7e]/g, '');
+  if (stripCommas) s = s.replace(/,/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+
 /**
- * Calcula la edad exacta del atleta a la fecha de corte (Age-Up Date)
+ * Calcula la edad exacta del atleta a la fecha de corte (Age-Up Date) sin desfase horario.
  */
 export function calculateAgeUp(birthDate: string, ageUpDate: string): number {
-  const dob = new Date(birthDate);
-  const cutoff = new Date(ageUpDate);
-  let age = cutoff.getFullYear() - dob.getFullYear();
-  const m = cutoff.getMonth() - dob.getMonth();
-  if (m < 0 || (m === 0 && cutoff.getDate() < dob.getDate())) {
+  const [by, bm, bd] = birthDate.split('-').map(Number);
+  const [ay, am, ad] = ageUpDate.split('-').map(Number);
+  if (!by || !bm || !bd || !ay || !am || !ad) return 0;
+  let age = ay - by;
+  if (am < bm || (am === bm && ad < bd)) {
     age--;
   }
   return age;
@@ -111,13 +122,13 @@ function formatHy3Date(isoDate: string): string {
 }
 
 /**
- * Formatea milisegundos a segundos con 2 decimales (ej. 62450 -> "  62.45")
- * Hy-Tek usa segundos totales en el campo E1 (no MM:SS.hh)
+ * Formatea milisegundos a segundos con 2 decimales en 8 caracteres (ej. 62450 -> "   62.45")
+ * Hy-Tek usa el campo E1 cols 43..50 (ancho 8) seguido del curso en col 51.
  */
 function formatHy3Time(ms: number | null): string {
-  if (ms === null || ms <= 0) return '   0.00';
+  if (ms === null || ms <= 0) return '    0.00';
   const seconds = (ms / 1000).toFixed(2);
-  return seconds.padStart(7, ' ');
+  return seconds.padStart(8, ' ');
 }
 
 /**
@@ -166,8 +177,8 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
   // B1: Datos del Torneo
   const b1 =
     'B1' +
-    meet.name.slice(0, 45).padEnd(45, ' ') +
-    meet.location.slice(0, 45).padEnd(45, ' ') +
+    hy3Ascii(meet.name).slice(0, 45).padEnd(45, ' ') +
+    hy3Ascii(meet.location).slice(0, 45).padEnd(45, ' ') +
     formatHy3Date(meet.startDate) +
     formatHy3Date(meet.endDate) +
     formatHy3Date(meet.ageUpDate);
@@ -180,8 +191,8 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
   // C1: Datos del Club
   const c1 =
     'C1' +
-    meet.teamCode.slice(0, 5).padEnd(5, ' ') +
-    meet.teamName.slice(0, 30).padEnd(30, ' ');
+    hy3Ascii(meet.teamCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5).padEnd(5, ' ') +
+    hy3Ascii(meet.teamName).slice(0, 30).padEnd(30, ' ');
   lines.push(appendHy3Checksum(c1));
 
   // Agrupar inscripciones por atleta
@@ -197,35 +208,38 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
     const ath = athleteEntries[0].athlete;
     const age = calculateAgeUp(ath.birthDate, meet.ageUpDate);
     const athNum = String(athleteCounter++).padStart(5, ' ');
+    const cleanLast = hy3Ascii(ath.lastName, true).slice(0, 20);
+    const cleanFirst = hy3Ascii(ath.firstName, true).slice(0, 20);
+    const cleanFed = hy3Ascii(ath.federationId).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 14);
 
     // D1: Registro del Atleta
     const d1 =
       'D1' +
       ath.gender +
       athNum +
-      ath.lastName.slice(0, 20).padEnd(20, ' ') +
-      ath.firstName.slice(0, 20).padEnd(20, ' ') +
+      cleanLast.padEnd(20, ' ') +
+      cleanFirst.padEnd(20, ' ') +
       ' '.repeat(21) + // Nickname / Middle initial
-      (ath.federationId || '').slice(0, 14).padEnd(14, ' ') +
+      cleanFed.padEnd(14, ' ') +
       ' '.repeat(5) +
       formatHy3Date(ath.birthDate) +
       String(age).padStart(3, ' ');
     lines.push(appendHy3Checksum(d1));
 
-    // E1: Inscripciones individuales del atleta
+    // E1: Inscripciones individuales del atleta (cols estándar: distance 16..21, stroke 22, ages 23..28, ev 39..42, time 43..50, course 51)
     for (const ev of athleteEntries) {
       const e1 =
         'E1' +
         ath.gender +
         athNum +
-        ath.lastName.slice(0, 5).padEnd(5, ' ') +
+        cleanLast.slice(0, 5).padEnd(5, ' ') +
         ev.gender +
         ev.gender +
-        String(ev.distance).padStart(4, ' ') +
+        String(ev.distance).padStart(6, ' ') +
         ev.stroke +
         String(ev.minAge).padStart(3, ' ') +
         String(ev.maxAge).padStart(3, ' ') +
-        ' '.repeat(12) +
+        ' '.repeat(10) +
         String(ev.eventNumber).padStart(4, ' ') +
         formatHy3Time(ev.seedTimeMs) +
         ev.seedCourse;
@@ -302,11 +316,11 @@ export function generateHy3FromSchema0050(params: {
       ' '.repeat(4) +
       ev.gender +
       ev.gender +
-      String(ev.distance).padStart(4, ' ') +
-      ev.stroke +
+      String(ev.distance).padStart(6, ' ') +
+      (ev.stroke === 'E' ? 'E' : 'A') +
       String(ev.min_age ?? 0).padStart(3, ' ') +
       String(ev.max_age ?? 99).padStart(3, ' ') +
-      ' '.repeat(11) +
+      ' '.repeat(10) +
       String(ev.event_number).padStart(4, ' ') +
       formatHy3Time(rel.seed_time_ms ?? null) +
       seedCourse;
