@@ -114,6 +114,7 @@ import {
   resolveImportConflictManually,
   type UnifiedImportResult,
 } from "@/lib/unified-import";
+import type { RepresentationType } from "@/lib/hytek/representationFilter";
 import { LiveServerLinkReader } from "@/components/imports/LiveServerLinkReader";
 
 interface UnifiedResultsImportHubProps {
@@ -201,7 +202,8 @@ export function UnifiedResultsImportHub({
     teamDatabases: defaultDestinations?.teamDatabases ?? false,
   });
 
-  // Filtro de Clubes (Opcional)
+  // Filtro de Clubes (Opcional) y Tipo de Representación obligatorio en campeonato
+  const [representationType, setRepresentationType] = useState<RepresentationType>("club");
   const [showClubFilter, setShowClubFilter] = useState(false);
   const [selectedClubCodes, setSelectedClubCodes] = useState<Set<string>>(new Set());
 
@@ -842,6 +844,7 @@ export function UnifiedResultsImportHub({
         myClubCode,
         selectedClubs: selectedClubCodes,
         dbSwimmers,
+        representationType,
         queryClient: qc,
         onProgress: (pct, stage) => {
           setImportProgress(pct);
@@ -1780,6 +1783,45 @@ export function UnifiedResultsImportHub({
               </div>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* SELECTOR OBLIGATORIO: TIPO DE REPRESENTACIÓN EN ESTE CAMPEONATO */}
+              <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/5 p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sm text-foreground flex items-center gap-2">
+                    🏅 Tipo de representación en este campeonato *
+                  </span>
+                  <Badge variant="outline" className="text-[11px] font-semibold">
+                    {representationType === "club"
+                      ? "Por Club (por defecto)"
+                      : representationType === "asociacion"
+                        ? "Por Asociación (protege Club Base)"
+                        : "Por Estado (protege Club Base)"}
+                  </Badge>
+                </div>
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+                  <Select
+                    value={representationType}
+                    onValueChange={(val) => setRepresentationType(val as RepresentationType)}
+                  >
+                    <SelectTrigger
+                      aria-label="Tipo de representación en este campeonato"
+                      className="w-full sm:w-80 h-9 text-xs font-semibold bg-background"
+                    >
+                      <SelectValue placeholder="Selecciona tipo de representación" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="club">1. Por Club (por defecto)</SelectItem>
+                      <SelectItem value="asociacion">2. Por Asociación (ej. ADAEL)</SelectItem>
+                      <SelectItem value="estado">3. Por Estado (ej. Lara)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground">
+                    {representationType === "club"
+                      ? "Cada código Team/TeamCode se registra como representación por Club."
+                      : "El código del archivo se guarda en el resultado como Asociación/Estado sin sobrescribir el Club Base habitual del atleta."}
+                  </p>
+                </div>
+              </div>
+
               {/* SELECTOR Y AUDITORÍA DE CLUB A IMPORTAR */}
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">

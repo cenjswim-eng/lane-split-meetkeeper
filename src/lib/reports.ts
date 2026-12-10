@@ -17,6 +17,9 @@ import { latestMeetAchievements, achievementLabels, type Achievement } from './a
 export interface ReportRow {
   athlete: string;
   club: string;
+  baseClub?: string;
+  representedEntity?: string;
+  category?: string;
   gender: string | null;
   age: number | null;
   event: string;
@@ -57,18 +60,18 @@ export function resultsPdf(meetName: string, meta: string, rows: ReportRow[],bra
   header(doc, `Listado de marcas — ${meetName}`, meta);
   autoTable(doc, {
     startY: 28,
-    head: [["#", "Atleta", "Club", "G", "Edad", "Prueba", "Sembrado", "Final", "Puesto", "AQUA"]],
+    head: [["#", "Atleta", "Categoría", "G", "Prueba", "Tiempo", "Puesto", "Puntos AQUA", "Representó a (Evento)", "Club Base"]],
     body: rows.map((r, i) => [
       i + 1,
       r.athlete,
-      r.club,
+      r.category ?? (r.age != null ? ageGroup(r.age) : "—"),
       r.gender ?? "—",
-      r.age ?? "—",
       r.event,
-      formatTime(r.seedMs),
       r.isDq ? "DQ" : formatTime(r.finalMs),
       r.place ?? "—",
       r.points ?? "—",
+      r.representedEntity ?? r.club,
+      r.baseClub ?? r.club,
     ]),
     styles: { fontSize: 8 },
     headStyles: { fillColor: [12, 74, 110] },

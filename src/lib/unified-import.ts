@@ -26,6 +26,7 @@ import {
 } from "@/lib/hytek-bridge";
 import { syncFromParsedFileToAdael2026 } from "@/lib/adael-2026/service";
 import type { ParsedFile } from "@/lib/hytek/types";
+import type { EntityMappingRule, RepresentationType } from "@/lib/hytek/representationFilter";
 import type { QueryClient } from "@tanstack/react-query";
 
 export interface ImportDestinations {
@@ -112,6 +113,8 @@ export interface UnifiedImportParams {
   myClubCode?: string;
   selectedClubs?: Set<string>;
   dbSwimmers?: DBSwimmer[];
+  representationType?: RepresentationType;
+  entityMappings?: readonly EntityMappingRule[];
   queryClient?: QueryClient;
   onProgress?: (pct: number, stage: string) => void;
 }
@@ -279,7 +282,7 @@ export async function saveToOfficialCircuit2026(
  */
 export async function syncTeamDatabasesFromEntries(
   parsed: ParsedFile,
-  options?: { selectedClubCodes?: Set<string> }
+  options?: { selectedClubCodes?: Set<string>; representationType?: RepresentationType }
 ): Promise<{
   success: boolean;
   clubsCreated: number;
@@ -287,6 +290,7 @@ export async function syncTeamDatabasesFromEntries(
   teamsProcessed: number;
   error?: string;
 }> {
+  const repType: RepresentationType = options?.representationType ?? "club";
   try {
     const { data: auth } = await supabase.auth.getUser();
     const ownerId = auth?.user?.id ?? null;
@@ -313,8 +317,9 @@ export async function syncTeamDatabasesFromEntries(
     let clubsCreated = 0;
     let teamsProcessed = 0;
 
-    // 2. Procesar cada equipo del entry list y asegurar su existencia en `clubs` y `teams`
+    // 2. Procesar cada equipo del entry list y asegurar su existencia en `clubs` y `teams` (solo si el torneo es Por Club)
     for (const t of parsed.teams) {
+      if (repType !== "club") break;
       const norm = normalizeTeamCode(t.code, t.name);
       if (options?.selectedClubCodes && options.selectedClubCodes.size > 0) {
         if (!options.selectedClubCodes.has(norm.code)) continue;
@@ -429,8 +434,8 @@ export async function syncTeamDatabasesFromEntries(
       });
 
       if (match) {
-        // Actualizar asociación de club si no la tenía
-        if (targetClubId && (!match.club_id || match.club_id !== targetClubId)) {
+        // Actualizar asociación de club SOLO si el torneo representa a su club; nunca sobrescribir club base si compitió por Asociación o Estado
+        if (repType === "club" && targetClubId && (!match.club_id || match.club_id !== targetClubId)) {
           await supabase
             .from("athletes")
             .update({ club_id: targetClubId, team_id: targetTeamId })
@@ -438,7 +443,7 @@ export async function syncTeamDatabasesFromEntries(
           athletesLinked++;
         }
       } else {
-        // Insertar atleta en la base de datos representando a este club
+        // Insertar atleta en la base de datos manteniendo club nulo si vino solo por Asociación o Estado
         try {
           const { error: athErr } = await supabase.from("athletes").insert({
             first_name: (a.firstName || "Atleta").trim(),
@@ -446,8 +451,11 @@ export async function syncTeamDatabasesFromEntries(
             birth_date: birth,
             gender: a.gender || "M",
             federation_id: a.federationId || null,
-            club_id: targetClubId,
-            team_id: targetTeamId,
+            club_id: repType === "club" ? targetClubId : null,
+            team_id: repType === "club" ? targetTeamId : null,
+            club_name: repType === "club" ? norm.name : null,
+            asociacion_name: repType === "asociacion" ? (parsed.teams.find((t) => t.code === a.teamCode)?.name || norm.lsc) : (norm.lsc || null),
+            estado_name: repType === "estado" ? (parsed.teams.find((t) => t.code === a.teamCode)?.name || norm.state) : (norm.state || null),
             tm_athlete_id: a.tmId || null,
             is_active: true,
             is_federated: true,
@@ -491,6 +499,8 @@ export async function executeUnifiedImport({
   myClubCode,
   selectedClubs,
   dbSwimmers,
+  representationType = "club",
+  entityMappings = [],
   queryClient,
   onProgress,
 }: UnifiedImportParams): Promise<UnifiedImportResult> {
@@ -570,6 +580,7 @@ export async function executeUnifiedImport({
     parsed: readyParsed,
     existingAthletes: existingFederativeAthletes,
     defaultFederationCode: "FEVEDA",
+    representationType,
   });
 
   // Guardar conflictos detectados en `import_conflicts` (degradación elegante si migración aún no está aplicada)
@@ -620,7 +631,7 @@ export async function executeUnifiedImport({
       readyParsed.meet.name,
       readyParsed,
       (pct) => onProgress?.(Math.round(25 + pct * 0.35), "Sincronizando tiempos e historial..."),
-      { teamCode: teamCodeOption }
+      { teamCode: teamCodeOption, representationType, mappings: entityMappings }
     );
   }
 
@@ -630,6 +641,7 @@ export async function executeUnifiedImport({
     onProgress?.(65, "Sincronizando base de datos de equipos y atletas representantes...");
     const teamDbRes = await syncTeamDatabasesFromEntries(readyParsed, {
       selectedClubCodes: selectedClubs,
+      representationType,
     });
     clubsCreated = teamDbRes.clubsCreated;
   }

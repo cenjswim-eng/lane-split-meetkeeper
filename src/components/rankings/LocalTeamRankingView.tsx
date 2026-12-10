@@ -37,19 +37,32 @@ import {
 import { formatTime, strokeNameFromCode } from '@/lib/swim';
 import { calculateAgeGroup2026 } from '@/lib/adael-2026/service';
 import { downloadFile } from '@/lib/file-delivery';
-import { normalizeTeamCode } from '@/data/fevedaClubs';
+import {
+  filterResultsByRepresentation,
+  getResultEffectiveRepresentation,
+  normalizeEntityKey,
+  resolveAthleteMasterHierarchy,
+  type EntityMappingRule,
+  type RepresentationClubLike,
+  type RepresentationType,
+} from '@/lib/hytek/representationFilter';
+import { RepresentationFilterBar } from '@/components/results/RepresentationFilterBar';
 import { toast } from 'sonner';
 
 interface LocalTeamRankingViewProps {
   results: readonly any[];
   athletes: readonly any[];
   activeClub?: any;
+  clubs?: readonly RepresentationClubLike[];
+  mappings?: readonly EntityMappingRule[];
 }
 
 export function LocalTeamRankingView({
   results = [],
   athletes = [],
   activeClub = null,
+  clubs = [],
+  mappings = [],
 }: LocalTeamRankingViewProps) {
   // Filtros
   const [selectedStroke, setSelectedStroke] = useState<string>('all');
@@ -59,33 +72,48 @@ export function LocalTeamRankingView({
   const [selectedAgeGroup, setSelectedAgeGroup] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [onlyPB, setOnlyPB] = useState<boolean>(true);
+  const [repLevel, setRepLevel] = useState<RepresentationType>('club');
+  const [repEntity, setRepEntity] = useState<string>('all');
+  const [includeStateAndAssociationForClub, setIncludeStateAndAssociationForClub] = useState<boolean>(true);
 
   // Nombre y código del club local
   const clubName = activeClub?.full_name || activeClub?.name || 'Club Escuela JSwim Lara';
-  const clubCode = (activeClub?.team_code || activeClub?.short_name || 'JSWIM').toUpperCase().trim();
-
-  // Filtrar atletas pertenecientes exclusivamente a nuestro club
-  const localAthletes = useMemo(() => {
-    const targetNorm = clubCode ? normalizeTeamCode(clubCode).code : 'JSWIM';
-    return athletes.filter((a) => {
-      const aClubId = a.club_id || a.clubs?.id;
-      if (activeClub?.id && aClubId && aClubId === activeClub.id) return true;
-      const aTeamCode = a.teams?.code || a.team_code || a.origin_team || '';
-      if (aTeamCode) {
-        return normalizeTeamCode(aTeamCode).code === targetNorm;
-      }
-      // Atleta registrado manualmente sin club explícito pero perteneciente a la cuenta
-      return !a.teams?.code;
-    });
-  }, [athletes, activeClub, clubCode]);
+  const clubCode = (activeClub?.team_code || activeClub?.code || activeClub?.short_name || 'JSWIM').toUpperCase().trim();
 
   const athleteMap = useMemo(() => {
     const map = new Map<string, any>();
-    localAthletes.forEach((a) => map.set(a.id, a));
+    athletes.forEach((a) => map.set(a.id, a));
     return map;
-  }, [localAthletes]);
+  }, [athletes]);
 
-  // Normalizar y enriquecer resultados EXCLUSIVAMENTE de los atletas de nuestro club
+  // Aplicar filtro de representación (Por Club / Por Asociación / Por Estado + Checkbox Estatal/Asociación)
+  const representationFiltered = useMemo(() => {
+    const effectiveEntity =
+      repLevel === 'club' && repEntity === 'all' && activeClub?.team_code && results.some((r) => {
+        const ath = athleteMap.get(r.athlete_id) ?? r.athletes;
+        const m = resolveAthleteMasterHierarchy(ath, clubs, mappings);
+        return normalizeEntityKey(m.clubCode) === normalizeEntityKey(clubCode);
+      })
+        ? 'all'
+        : repEntity;
+
+    const base = filterResultsByRepresentation(results as any[], athletes as any[], {
+      level: repLevel,
+      entityValue: effectiveEntity,
+      includeStateAndAssociationForClub,
+      clubs,
+      mappings,
+    });
+
+    // Cuando level === 'club', entityValue === 'all', e includeStateAndAssociationForClub === false,
+    // excluir los resultados representados por Asociación o Estado.
+    if (repLevel === 'club' && effectiveEntity === 'all' && !includeStateAndAssociationForClub) {
+      return base.filter((r) => (r.representation_type || 'club') === 'club');
+    }
+    return base;
+  }, [results, athletes, athleteMap, repLevel, repEntity, includeStateAndAssociationForClub, clubs, mappings, activeClub, clubCode]);
+
+  // Normalizar y enriquecer resultados tras el filtro de entidad deportiva
   const enrichedResults = useMemo(() => {
     const list: Array<{
       id: string;
@@ -105,16 +133,18 @@ export function LocalTeamRankingView({
       aquaPoints: number;
       meetName: string;
       meetDate: string;
+      representedLabel: string;
+      baseClubName: string;
+      representationType: RepresentationType;
       splits: any[];
     }> = [];
 
-    for (const r of results) {
+    for (const r of representationFiltered) {
       if (r.is_dq) continue;
       const finalMs = r.final_time_ms;
       if (!finalMs || finalMs <= 0) continue;
 
-      // Restricción estricta: Solo nadadores de nuestro club
-      const ath = athleteMap.get(r.athlete_id);
+      const ath = athleteMap.get(r.athlete_id) ?? r.athletes;
       if (!ath) continue;
 
       const athFirst = ath.first_name || '';
@@ -130,6 +160,10 @@ export function LocalTeamRankingView({
       const strokeName = typeof rawStroke === 'number' ? strokeNameFromCode(rawStroke) : (rawStroke || 'Libre');
       const eventCode = `${distance}m ${strokeName}`;
       const course: 'LCM' | 'SCM' = r.course === 'SCM' ? 'SCM' : 'LCM';
+
+      const rep = getResultEffectiveRepresentation(r, ath, clubs, mappings);
+      const master = resolveAthleteMasterHierarchy(ath, clubs, mappings);
+      const typeTag = rep.type === 'estado' ? 'Estado' : rep.type === 'asociacion' ? 'Asociación' : 'Club';
 
       list.push({
         id: r.id,
@@ -149,12 +183,15 @@ export function LocalTeamRankingView({
         aquaPoints: r.aqua_points || 0,
         meetName: r.meets?.name || 'Torneo Oficial',
         meetDate: r.meets?.start_date || '2026',
+        representedLabel: `${rep.label} [${typeTag}]`,
+        baseClubName: master.clubName || master.clubCode || 'Sin club base',
+        representationType: rep.type,
         splits: r.splits || [],
       });
     }
 
     return list;
-  }, [results, athleteMap]);
+  }, [representationFiltered, athleteMap, clubs, mappings]);
 
   // Aplicar filtros seleccionados
   const filteredRankings = useMemo(() => {
@@ -228,14 +265,13 @@ export function LocalTeamRankingView({
         (r) => `<Row>
           <Cell><Data ss:Type="Number">${r.rank}</Data></Cell>
           <Cell><Data ss:Type="String">${r.athleteName}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.gender}</Data></Cell>
-          <Cell><Data ss:Type="Number">${r.birthYear}</Data></Cell>
           <Cell><Data ss:Type="String">${r.ageGroup}</Data></Cell>
           <Cell><Data ss:Type="String">${r.eventCode}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.course}</Data></Cell>
           <Cell><Data ss:Type="String">${r.finalFormatted}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.diffFormatted}</Data></Cell>
           <Cell><Data ss:Type="Number">${r.aquaPoints}</Data></Cell>
+          <Cell><Data ss:Type="String">${r.representedLabel}</Data></Cell>
+          <Cell><Data ss:Type="String">${r.baseClubName}</Data></Cell>
+          <Cell><Data ss:Type="String">${r.course}</Data></Cell>
           <Cell><Data ss:Type="String">${r.meetName}</Data></Cell>
         </Row>`
       )
@@ -250,14 +286,13 @@ export function LocalTeamRankingView({
    <Row>
     <Cell><Data ss:Type="String">Puesto</Data></Cell>
     <Cell><Data ss:Type="String">Atleta</Data></Cell>
-    <Cell><Data ss:Type="String">Sexo</Data></Cell>
-    <Cell><Data ss:Type="String">Año Nac.</Data></Cell>
     <Cell><Data ss:Type="String">Categoría</Data></Cell>
     <Cell><Data ss:Type="String">Prueba</Data></Cell>
-    <Cell><Data ss:Type="String">Curso</Data></Cell>
-    <Cell><Data ss:Type="String">Mejor Tiempo</Data></Cell>
-    <Cell><Data ss:Type="String">Dif. #1</Data></Cell>
+    <Cell><Data ss:Type="String">Tiempo</Data></Cell>
     <Cell><Data ss:Type="String">Puntos AQUA</Data></Cell>
+    <Cell><Data ss:Type="String">Representó a (Evento)</Data></Cell>
+    <Cell><Data ss:Type="String">Club Base</Data></Cell>
+    <Cell><Data ss:Type="String">Curso</Data></Cell>
     <Cell><Data ss:Type="String">Torneo</Data></Cell>
    </Row>
    ${rowsXml}
@@ -265,8 +300,8 @@ export function LocalTeamRankingView({
  </Worksheet>
 </Workbook>`;
 
-    downloadFile(new File([xml], `Ranking_Equipo_Local_${clubCode}.xls`, { type: 'application/vnd.ms-excel;charset=utf-8;' }));
-    toast.success('Ranking del equipo local exportado a Excel.');
+    downloadFile(new File([xml], `Ranking_${repLevel}_${repEntity === 'all' ? clubCode : repEntity}.xls`, { type: 'application/vnd.ms-excel;charset=utf-8;' }));
+    toast.success('Ranking exportado a Excel respetando el filtro activo.');
   };
 
   // Exportar a CSV
@@ -276,24 +311,23 @@ export function LocalTeamRankingView({
       return;
     }
 
-    const headers = ['Puesto', 'Atleta', 'Sexo', 'Año_Nac', 'Categoria', 'Prueba', 'Curso', 'Tiempo_Final', 'Dif_Lider', 'Puntos_AQUA', 'Torneo'];
+    const headers = ['Puesto', 'Atleta', 'Categoría', 'Prueba', 'Tiempo', 'Puntos AQUA', 'Representó a (Evento)', 'Club Base', 'Curso', 'Torneo'];
     const rows = filteredRankings.map((r) => [
       r.rank,
       `"${r.athleteName}"`,
-      r.gender,
-      r.birthYear,
       `"${r.ageGroup}"`,
       `"${r.eventCode}"`,
-      r.course,
       r.finalFormatted,
-      r.diffFormatted,
       r.aquaPoints,
+      `"${r.representedLabel}"`,
+      `"${r.baseClubName}"`,
+      r.course,
       `"${r.meetName}"`,
     ]);
 
     const csv = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\r\n');
-    downloadFile(new File([csv], `Ranking_Equipo_Local_${clubCode}.csv`, { type: 'text/csv;charset=utf-8;' }));
-    toast.success('Ranking del equipo local exportado a CSV.');
+    downloadFile(new File([csv], `Ranking_${repLevel}_${repEntity === 'all' ? clubCode : repEntity}.csv`, { type: 'text/csv;charset=utf-8;' }));
+    toast.success('Ranking exportado a CSV respetando el filtro activo.');
   };
 
   return (
@@ -423,6 +457,22 @@ export function LocalTeamRankingView({
             </Button>
           </div>
 
+          {/* Selector de Agrupación: Por Club / Por Asociación / Por Estado */}
+          <div className="pt-2">
+            <RepresentationFilterBar
+              level={repLevel}
+              entityValue={repEntity}
+              includeStateAndAssociationForClub={includeStateAndAssociationForClub}
+              onLevelChange={setRepLevel}
+              onEntityValueChange={setRepEntity}
+              onIncludeStateAndAssociationChange={setIncludeStateAndAssociationForClub}
+              results={results as any[]}
+              athletes={athletes as any[]}
+              clubs={clubs}
+              mappings={mappings}
+            />
+          </div>
+
           {/* Filtros de Selección */}
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 pt-3">
             <Select value={selectedCourse} onValueChange={(v) => setSelectedCourse(v as 'LCM' | 'SCM')}>
@@ -520,14 +570,16 @@ export function LocalTeamRankingView({
                 <thead className="bg-muted/50 border-b font-medium text-muted-foreground uppercase text-[10px] tracking-wider">
                   <tr>
                     <th className="py-2.5 px-3 text-center">Puesto</th>
-                    <th className="py-2.5 px-3">Nadador (Mi Club)</th>
+                    <th className="py-2.5 px-3">Atleta</th>
                     <th className="py-2.5 px-3 text-center">Sexo</th>
-                    <th className="py-2.5 px-3">Categoría (31/12)</th>
+                    <th className="py-2.5 px-3">Categoría</th>
                     <th className="py-2.5 px-3">Prueba</th>
                     <th className="py-2.5 px-3 text-center">Curso</th>
-                    <th className="py-2.5 px-3 text-right font-bold">Mejor Marca</th>
-                    <th className="py-2.5 px-3 text-right">Dif. #1 Club</th>
-                    <th className="py-2.5 px-3 text-center">Ptos AQUA</th>
+                    <th className="py-2.5 px-3 text-right font-bold">Tiempo</th>
+                    <th className="py-2.5 px-3 text-right">Dif. #1</th>
+                    <th className="py-2.5 px-3 text-center">Puntos AQUA</th>
+                    <th className="py-2.5 px-3">Representó a (Evento)</th>
+                    <th className="py-2.5 px-3">Club Base</th>
                     <th className="py-2.5 px-3">Torneo Oficial</th>
                   </tr>
                 </thead>
@@ -595,6 +647,17 @@ export function LocalTeamRankingView({
                         </td>
                         <td className="py-2.5 px-3 text-center font-mono font-bold text-primary">
                           {item.aquaPoints > 0 ? item.aquaPoints : '—'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Badge
+                            variant={item.representationType === 'club' ? 'outline' : 'secondary'}
+                            className="text-[10px] font-semibold whitespace-nowrap"
+                          >
+                            {item.representedLabel}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-3 text-xs text-muted-foreground">
+                          {item.baseClubName}
                         </td>
                         <td className="py-2.5 px-3 text-muted-foreground text-[11px]">
                           <div className="truncate max-w-[150px]">{item.meetName}</div>

@@ -12,6 +12,8 @@ import { clubManagementQuery } from '@/lib/club-management-data';
 import { HytekFileCenter } from '@/components/hytek-file-center';
 import { HytekMeetWizard } from '@/components/hytek-meet-wizard';
 import { matchesMeet,useWorkspaceFilters } from '@/lib/workspace-filters';
+import { RepresentationFilterBar } from '@/components/results/RepresentationFilterBar';
+import type { RepresentationType } from '@/lib/hytek/representationFilter';
 
 const meetsQuery = queryOptions({
   queryKey: ["meets"],
@@ -34,8 +36,13 @@ export const Route = createFileRoute("/_authenticated/meets")({
 });
 
 function MeetsPage() {
-  const { data:all } = useSuspenseQuery(meetsQuery);const {filters}=useWorkspaceFilters();const search=Route.useSearch();const data=all.filter(m=>matchesMeet(m,filters)&&(!search.meet||m.id===search.meet));
+  const { data:all } = useSuspenseQuery(meetsQuery);
+  const { data:coach } = useSuspenseQuery(coachQuery);
+  const {filters}=useWorkspaceFilters();const search=Route.useSearch();const data=all.filter(m=>matchesMeet(m,filters)&&(!search.meet||m.id===search.meet));
   const [showWizard, setShowWizard] = useState(search.wizard === "1");
+  const [repLevel, setRepLevel] = useState<RepresentationType>("club");
+  const [repEntity, setRepEntity] = useState<string>("all");
+  const [includeStateAssoc, setIncludeStateAssoc] = useState<boolean>(true);
   return (
     <div>
       <h1 className="text-4xl font-bold uppercase">Competencias</h1>
@@ -46,8 +53,23 @@ function MeetsPage() {
         <SwimFileImporterModal/><Button asChild variant="outline"><Link to="/run">Torneo en vivo</Link></Button><Button asChild variant="outline"><Link to="/seeding">Organizar torneo</Link></Button><Button asChild variant="outline"><Link to="/import">Cargar eventos EV3 / HYV</Link></Button><Button asChild variant="outline"><Link to="/entries">Inscripciones</Link></Button><Button asChild variant="outline"><Link to="/reports">Reportes</Link></Button>
       </div>
       {showWizard && <div className="mt-6"><HytekMeetWizard /></div>}
-      <div className="mt-6 space-y-2">
+      <div className="mt-6 space-y-3">
         <HytekFileCenter meets={data}/>
+        {data.length > 0 && (
+          <RepresentationFilterBar
+            level={repLevel}
+            entityValue={repEntity}
+            includeStateAndAssociationForClub={includeStateAssoc}
+            onLevelChange={setRepLevel}
+            onEntityValueChange={setRepEntity}
+            onIncludeStateAndAssociationChange={setIncludeStateAssoc}
+            results={coach.results}
+            athletes={coach.athletes}
+            clubs={coach.clubs}
+            mappings={coach.entityMappings}
+            title="Filtro activo para exportación PDF de competencias"
+          />
+        )}
         {search.meet&&<Button asChild variant="outline"><Link to="/meets" search={{}}>Todas las competencias</Link></Button>}
         {data.length === 0 && <div className="space-y-3 border-y py-6"><p className="text-muted-foreground">Aún no hay competencias para esta selección.</p><Button asChild><Link to="/import">Importar competencia</Link></Button></div>}
         {data.map((m) => (
@@ -56,7 +78,7 @@ function MeetsPage() {
               <div className="font-display text-xl font-semibold uppercase">{m.name}</div>
               <div className="time text-xs text-muted-foreground">{m.start_date ?? "—"} · {m.location ?? "—"} · {m.course} · {m.results?.[0]?.count ?? 0} resultados</div>
             </div>
-            <MeetExport name={m.name} prepare={(kind,brand) => kind === "sd3" ? exportMeet(m) : exportPdf(m, kind === 'results' ? 'results' : 'entries',brand)} />
+            <MeetExport name={m.name} prepare={(kind,brand) => kind === "sd3" ? exportMeet(m) : exportPdf(m, kind === 'results' ? 'results' : 'entries', brand, { level: repLevel, entityValue: repEntity, includeStateAndAssociationForClub: includeStateAssoc })} />
             <Button asChild variant="outline"><Link to="/entries" search={{meet:m.id, dual:"1"}}>Inscripciones Dual MM/TM</Link></Button><Button asChild variant="outline"><Link to="/entries" search={{meet:m.id}}>Asistente SD3</Link></Button><Button asChild variant="outline"><Link to="/reports">Resultados y parciales</Link></Button>
           </div>
         ))}

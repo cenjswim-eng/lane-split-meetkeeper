@@ -78,9 +78,15 @@ function Rankings() {
     return s;
   }, [data.athletes, profileData?.club, myClubCode]);
 
-  const results = data.results
-    .filter((r) => clubAthletesSet.has(r.athlete_id))
-    .filter((r) => matchesResult(r, filters, categories));
+  const allWorkspaceResults = useMemo(
+    () => data.results.filter((r) => matchesResult(r, filters, categories)),
+    [data.results, filters, categories]
+  );
+
+  const results = useMemo(
+    () => allWorkspaceResults.filter((r) => clubAthletesSet.has(r.athlete_id)),
+    [allWorkspaceResults, clubAthletesSet]
+  );
 
   return (
     <div className="space-y-6">
@@ -126,12 +132,14 @@ function Rankings() {
           </TabsTrigger>
         </TabsList>
 
-        {/* 1. RANKING INTERNO Y SEGUIMIENTO DEL EQUIPO LOCAL */}
+        {/* 1. RANKING Y CONSULTA POR CLUB / ASOCIACIÓN / ESTADO */}
         <TabsContent value="club" className="space-y-6 pt-1">
           <LocalTeamRankingView
-            results={results}
+            results={allWorkspaceResults}
             athletes={data.athletes}
             activeClub={profileData?.club}
+            clubs={data.clubs}
+            mappings={data.entityMappings}
           />
         </TabsContent>
 

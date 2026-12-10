@@ -147,9 +147,12 @@ export type Database = {
       athletes: {
         Row: {
           active_status: boolean
+          asociacion_name: string | null
           birth_date: string | null
           club_id: string | null
+          club_name: string | null
           created_at: string
+          estado_name: string | null
           federation_id: string | null
           first_name: string
           gender: string | null
@@ -171,9 +174,12 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active_status?: boolean
+          asociacion_name?: string | null
           birth_date?: string | null
           club_id?: string | null
+          club_name?: string | null
           created_at?: string
+          estado_name?: string | null
           federation_id?: string | null
           first_name: string
           gender?: string | null
@@ -194,9 +200,12 @@ export type Database = {
         }
         Update: {
           active_status?: boolean
+          asociacion_name?: string | null
           birth_date?: string | null
           club_id?: string | null
+          club_name?: string | null
           created_at?: string
+          estado_name?: string | null
           federation_id?: string | null
           first_name?: string
           gender?: string | null
@@ -568,6 +577,60 @@ export type Database = {
           },
         ]
       }
+      entity_mappings: {
+        Row: {
+          asociacion_name: string | null
+          club_id: string | null
+          club_name: string | null
+          created_at: string
+          entity_name: string
+          entity_type: string
+          estado_name: string | null
+          hytek_code: string
+          id: string
+          is_global: boolean
+          owner_id: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          asociacion_name?: string | null
+          club_id?: string | null
+          club_name?: string | null
+          created_at?: string
+          entity_name: string
+          entity_type: string
+          estado_name?: string | null
+          hytek_code: string
+          id?: string
+          is_global?: boolean
+          owner_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          asociacion_name?: string | null
+          club_id?: string | null
+          club_name?: string | null
+          created_at?: string
+          entity_name?: string
+          entity_type?: string
+          estado_name?: string | null
+          hytek_code?: string
+          id?: string
+          is_global?: boolean
+          owner_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "entity_mappings_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       events: {
         Row: {
           course: string | null
@@ -697,6 +760,9 @@ export type Database = {
           meet_id: string
           owner_id: string
           reference_date: string | null
+          representation_code: string | null
+          representation_name: string | null
+          representation_type: string
           seed_course: string | null
           seed_time_ms: number | null
           seeding_time_ms: number | null
@@ -716,6 +782,9 @@ export type Database = {
           meet_id: string
           owner_id?: string
           reference_date?: string | null
+          representation_code?: string | null
+          representation_name?: string | null
+          representation_type?: string
           seed_course?: string | null
           seed_time_ms?: number | null
           seeding_time_ms?: number | null
@@ -734,6 +803,9 @@ export type Database = {
           meet_id?: string
           owner_id?: string
           reference_date?: string | null
+          representation_code?: string | null
+          representation_name?: string | null
+          representation_type?: string
           seed_course?: string | null
           seed_time_ms?: number | null
           seeding_time_ms?: number | null
@@ -1124,6 +1196,9 @@ export type Database = {
           owner_id: string | null
           place: number | null
           points_scored: number | null
+          representation_code: string | null
+          representation_name: string | null
+          representation_type: string
           round: string | null
           run_entry_id: string | null
           scoring_category: string | null
@@ -1156,6 +1231,9 @@ export type Database = {
           owner_id?: string | null
           place?: number | null
           points_scored?: number | null
+          representation_code?: string | null
+          representation_name?: string | null
+          representation_type?: string
           round?: string | null
           run_entry_id?: string | null
           scoring_category?: string | null
@@ -1187,6 +1265,9 @@ export type Database = {
           owner_id?: string | null
           place?: number | null
           points_scored?: number | null
+          representation_code?: string | null
+          representation_name?: string | null
+          representation_type?: string
           round?: string | null
           run_entry_id?: string | null
           scoring_category?: string | null

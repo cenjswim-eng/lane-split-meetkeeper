@@ -4,12 +4,32 @@ import { standardApplies } from "@/lib/standard-rules";
 export interface DashboardResult {
   id: string;
   athlete_id: string;
+  meet_id?: string | null;
   final_time_ms: number | null;
+  seed_time_ms?: number | null;
   is_dq: boolean;
+  status?: string | null;
+  place?: number | null;
+  aqua_points?: number | null;
   course: string | null;
+  origin_team?: string | null;
+  scoring_club_id?: string | null;
+  representation_type?: string | null;
+  representation_name?: string | null;
+  representation_code?: string | null;
   meets: { id: string; name: string; start_date: string | null } | null;
   events: { distance: number; stroke: number; is_relay: boolean } | null;
-  athletes: { first_name: string; last_name: string; gender: string | null; birth_date: string | null } | null;
+  athletes: {
+    first_name: string;
+    last_name: string;
+    gender: string | null;
+    birth_date: string | null;
+    club_id?: string | null;
+    club_name?: string | null;
+    asociacion_name?: string | null;
+    estado_name?: string | null;
+    team_id?: string | null;
+  } | null;
 }
 
 export interface DashboardStandard {

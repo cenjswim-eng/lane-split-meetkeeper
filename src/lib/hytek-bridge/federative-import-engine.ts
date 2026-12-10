@@ -514,7 +514,9 @@ export function runFederativeImportEngine(params: {
   defaultFederationCode?: string;
   meetDateOverride?: string;
   preferMdyDates?: boolean;
+  representationType?: "club" | "asociacion" | "estado";
 }): FederativeImportReport {
+  const representationType = params.representationType || "club";
   const fedCode = params.defaultFederationCode || "FEVEDA";
   const nowIso = new Date().toISOString();
 
@@ -757,8 +759,9 @@ export function runFederativeImportEngine(params: {
         federationIdsBackfilled++;
       }
 
-      // Nivel 3: Cambio de club sin duplicar perfil
-      if (club.code && matched.current_club_code && matched.current_club_code !== club.code) {
+      // Nivel 3: Cambio de club sin duplicar perfil (SOLO cuando el campeonato es por Club;
+      // cuando compite por Asociación o Estado se preserva intacto su club habitual).
+      if (representationType === "club" && club.code && matched.current_club_code && matched.current_club_code !== club.code) {
         const prevMeetDate = matched.last_meet_date || "1900-01-01";
         const isMoreRecent = meetDateIso >= prevMeetDate;
 
