@@ -13,7 +13,7 @@ import {
 describe("Filtros y Representación Deportiva (Club / Asociación / Estado)", () => {
   it("mantiene el club base cuando el atleta compite por Asociación o Estado", () => {
     const preserved = preserveMasterClubOnDedup(
-      { club_id: "c1", club_name: "J Swim Club Lara", team_code: "JSWIM" },
+      { club_id: "c1", club_name: "J Swim Club Lara", team_code: "JSWIM", asociacion_name: null as string | null, estado_name: null as string | null },
       { club_id: null, club_name: null, team_code: "LAR", asociacion_name: "ADAEL", estado_name: "Lara" },
       "estado"
     );

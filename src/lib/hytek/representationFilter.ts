@@ -17,7 +17,8 @@ export const REPRESENTATION_TYPE_LABELS: Record<RepresentationType, string> = {
 export interface EntityMappingRule {
   id?: string;
   hytek_code: string;
-  entity_type: RepresentationType;
+  /** Stored as text; compare through normalizeRepresentationType. */
+  entity_type: string;
   entity_name: string;
   club_id?: string | null;
   club_name?: string | null;
@@ -189,6 +190,10 @@ export function resolveResultRepresentation(
   const cleanCode = (rawTeamCode || "").trim().toUpperCase();
   const cleanName = (rawTeamName || "").trim();
   const mapping = findMappingRule(cleanCode, cleanName, representationType, mappings);
+  // A catalogued code decides the level: "ADAEL" is an association even when the import was tagged as club.
+  if (mapping && cleanCode && normalizeEntityKey(mapping.hytek_code) === normalizeEntityKey(cleanCode)) {
+    representationType = normalizeRepresentationType(mapping.entity_type);
+  }
 
   if (representationType === "asociacion") {
     const lscMatch =

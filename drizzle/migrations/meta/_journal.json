@@ -330,6 +330,13 @@
       "when": 1795469000000,
       "tag": "0046_adael_module_2026",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797290174573,
+      "tag": "0047_entity_representation_catalog",
+      "breakpoints": true
     }
   ]
 }

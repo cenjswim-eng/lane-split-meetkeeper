@@ -142,6 +142,9 @@ const fedStateReport = runFederativeImportEngine({
       course: "LCM",
       round: "F",
       final_time_ms: 61450,
+      seed_time_ms: null,
+      status: "OK",
+      place: null,
     },
   ],
 });
