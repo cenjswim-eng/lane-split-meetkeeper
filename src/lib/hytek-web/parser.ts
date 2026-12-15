@@ -75,13 +75,15 @@ const STATUS_RE = String.raw`DQ|DSQ|DES|DESC|NS|NP|SCR|BAJ|BAJA|FOR|DFS|DNF|RET`
  * Detecta si la respuesta HTML/texto recibida es en realidad una página de bloqueo
  * antibot (Cloudflare, Imunify360, LiteSpeed) o un mensaje de error de proxy CORS.
  */
+// Solo marcas propias de la pantalla de verificación. Cloudflare inyecta un script
+// "/cdn-cgi/challenge-platform/" también en las páginas reales, así que esa ruta no cuenta.
 export function isBotChallengeOrProxyError(text: string): boolean {
   if (!text) return true;
   const trimmed = text.trim();
   if (trimmed.length < 40 && /^error\s+code:\s*\d+/i.test(trimmed)) return true;
   if (trimmed.startsWith("{") && /"error"\s*:/i.test(trimmed)) return true;
   return (
-    /_cf_chl_opt|challenges\.cloudflare\.com|challenge-platform|<title>\s*(?:Just a moment|One moment, please|Attention Required)/i.test(
+    /_cf_chl_opt|<title>\s*(?:Just a moment|One moment, please|Attention Required)/i.test(
       trimmed
     ) ||
     /Performing security verification|Enable JavaScript and cookies to continue|wsidchk/i.test(

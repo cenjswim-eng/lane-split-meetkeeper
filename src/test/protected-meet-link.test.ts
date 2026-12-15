@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filterToRoster, healDamagedName, isFramesetHtml, type RosterAthlete } from "@/lib/results-link";
 import { detectIndexFrameUrl } from "@/lib/hytek-web/crawler";
-import { cumulativeSplits } from "@/lib/hytek-web/parser";
+import { cumulativeSplits, isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
 import type { ParsedFile } from "@/lib/hytek/types";
 
 const rendered = '<html><head><title>Meet Results: X</title></head><div cols="250,*" data-original-tag="frameset"><div name="index" src="cid:frame-1@mhtml.blink" data-original-tag="frame"></div></div></html>';
@@ -12,6 +12,12 @@ describe("protected Meet Manager links", () => {
     expect(isFramesetHtml(rendered)).toBe(true);
     expect(detectIndexFrameUrl(rendered, "https://feveda.org/2026/pasionacuatica/")).toBe("https://feveda.org/2026/pasionacuatica/evtindex.htm");
     expect(isFramesetHtml("<html><body><pre>Evento 1</pre></body></html>")).toBe(false);
+  });
+
+  it("does not mistake a real page carrying Cloudflare's injected script for a challenge", () => {
+    const real = `<html><head><title>Index Page</title></head><body><a href="261208F001.htm">#1 Mujeres 400 Libre</a><script>d.innerHTML="window.__CF$cv$params={r:'a6a6'};var a=document.createElement('script');a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';"</script></body></html>`;
+    expect(isBotChallengeOrProxyError(real)).toBe(false);
+    expect(isBotChallengeOrProxyError("<title>Just a moment...</title><script>window._cf_chl_opt={}</script><script src='/cdn-cgi/challenge-platform/h/b/orchestrate'></script>")).toBe(true);
   });
 
   it("turns lap-only splits into running totals that end at the final time", () => {
