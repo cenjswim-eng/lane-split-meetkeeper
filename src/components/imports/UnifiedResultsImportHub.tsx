@@ -90,6 +90,16 @@ import {
   filterToRoster,
 } from "@/lib/results-link";
 import {
+  parseMeet2WebUrl,
+  meet2webAthletePath,
+  meet2webRosterFile,
+  meet2webToParsedFile,
+  isMeet2WebText,
+  parseMeet2WebText,
+  type Meet2WebAthleteDetail,
+} from "@/lib/meet2web";
+import { openMeet2WebEvent, readMeet2WebAthletePages } from "@/lib/meet2web.functions";
+import {
   crawlHyTekResults,
   crawlResultToParsedFile,
   parseHyTekPagesFromRecords,
@@ -224,6 +234,62 @@ export function UnifiedResultsImportHub({
   const fetchLink = useServerFn(fetchResultsLink);
   const startBatch = useServerFn(startBrowserBatch);
   const batchStatus = useServerFn(browserBatchStatus);
+  const openMeet2Web = useServerFn(openMeet2WebEvent);
+  const readMeet2WebPages = useServerFn(readMeet2WebAthletePages);
+  // Evento de Meet2Web cuyos resultados vende el organizador (requiere código de acceso)
+  const [meet2webLocked, setMeet2webLocked] = useState<{ name: string; url: string } | null>(null);
+
+  const registeredRoster = () =>
+    ((coachData?.athletes ?? []) as any[]).map((a) => ({
+      id: a.id as string,
+      first_name: (a.first_name ?? "") as string,
+      last_name: (a.last_name ?? "") as string,
+      birth_date: (a.birth_date ?? null) as string | null,
+      gender: (a.gender ?? null) as string | null,
+      federation_id: (a.federation_id ?? null) as string | null,
+      tm_athlete_id: (a.tm_athlete_id ?? null) as string | null,
+    }));
+
+  // Meet2Web: lee la lista pública de atletas y abre solo las páginas de los atletas ya registrados.
+  const handleMeet2Web = async (slug: string, link: string) => {
+    setLinkProgressText("Abriendo el evento en Meet2Web...");
+    const opened = await openMeet2Web({ data: { slug } });
+    if (opened.locked) {
+      setMeet2webLocked({ name: opened.meet?.name ?? "Este evento", url: link });
+      toast.info("Este evento de Meet2Web pide un código de acceso para ver los resultados. Sigue los pasos de abajo.");
+      return;
+    }
+    const meet = opened.meet ?? { name: slug, startDate: null, endDate: null, course: "LCM", location: null };
+    const roster = registeredRoster();
+    if (!roster.length) {
+      throw new Error("Aún no tienes atletas registrados. Registra primero a tus atletas para extraer sus resultados.");
+    }
+    const mine = filterToRoster(meet2webRosterFile(meet, opened.athletes), roster).parsed.athletes;
+    if (!mine.length) {
+      throw new Error(
+        `Meet2Web lista ${opened.athletes.length} nadadores en este evento, pero ninguno coincide con tus atletas registrados. No se guardó nada.`
+      );
+    }
+    const wanted = new Set(mine.map((a) => a.key));
+    const paths = opened.athletes.map(meet2webAthletePath).filter((path) => wanted.has(`m2w:${path}`));
+    const details: Meet2WebAthleteDetail[] = [];
+    let failed = 0;
+    for (let i = 0; i < paths.length; i += 20) {
+      setLinkProgressText(`Leyendo resultados de tus atletas (${Math.min(i + 20, paths.length)} de ${paths.length})...`);
+      const part = await readMeet2WebPages({ data: { slug, paths: paths.slice(i, i + 20) } });
+      details.push(...part.details);
+      failed += part.failed;
+    }
+    const parsed = meet2webToParsedFile(meet, details);
+    if (!parsed.results.length) {
+      throw new Error("Tus atletas aparecen en el evento, pero Meet2Web todavía no publica sus tiempos.");
+    }
+    setupStagedData(parsed, link, true);
+    toast.success(
+      `Meet2Web: ${parsed.results.length} resultados de ${details.length} de tus atletas (${opened.athletes.length} nadadores en el evento).`
+    );
+    if (failed) toast.warning(`No se pudo abrir la página de ${failed} atleta(s). Vuelve a intentarlo para completarlos.`);
+  };
 
   // Recepción automática vía postMessage cuando el usuario ejecuta el extractor en la pestaña oficial
   useEffect(() => {
@@ -369,6 +435,7 @@ export function UnifiedResultsImportHub({
     const cleanLink = normalizeResultsUrl(raw);
     setLinkUrl(cleanLink);
     setBlockedHostError(null);
+    setMeet2webLocked(null);
     setFevedaMeets(null);
     setImportSuccessResult(null);
     setIsFetchingLink(true);
@@ -381,6 +448,12 @@ export function UnifiedResultsImportHub({
       });
 
     try {
+      const meet2web = parseMeet2WebUrl(cleanLink);
+      if (meet2web) {
+        await handleMeet2Web(meet2web.slug, cleanLink);
+        return;
+      }
+
       // Directorio FEVEDA
       if (isFevedaDirectoryUrl(cleanLink)) {
         setLinkProgressText("Consultando índice de torneos FEVEDA...");
@@ -585,6 +658,10 @@ export function UnifiedResultsImportHub({
 
   // Helper común para parsear texto pegado, HTML o JSON completo del extractor HY-TEK
   const parseDirectOrFallback = (rawText: string, fallbackTitle: string, courseFallback: "LCM" | "SCM" | "SCY") => {
+    if (isMeet2WebText(rawText)) {
+      const m2w = parseMeet2WebText(rawText, fallbackTitle, courseFallback);
+      if (m2w.results.length) return { parsed: m2w, eventCount: 0 };
+    }
     const crawl = parseHyTekDirectInput(rawText, fallbackTitle);
     if (crawl && crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
       const parsed = crawlResultToParsedFile(crawl);
@@ -1607,6 +1684,40 @@ export function UnifiedResultsImportHub({
                             </Button>
                           </div>
                         ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {meet2webLocked && (
+                    <div role="alert" className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3 shadow-xs animate-in fade-in-50">
+                      <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
+                        <Sparkles className="h-4 w-4 text-primary shrink-0" />
+                        <span>Meet2Web pide un código de acceso para este evento</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground leading-relaxed">
+                        El organizador de <strong>{meet2webLocked.name}</strong> vende el acceso a los resultados, así que no se pueden leer
+                        automáticamente. Con tu código de Meet2Web puedes traerlos gratis: abre cada prueba en tu navegador, copia la
+                        página y pégala aquí. Solo se guardan las marcas de tus atletas registrados.
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => window.open(meet2webLocked.url, "_blank", "noopener")}
+                          className="gap-1.5 font-semibold text-xs"
+                        >
+                          1. Abrir Meet2Web <ExternalLink className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => setInputTab("paste" as any)}
+                          className="gap-1.5 font-semibold text-xs"
+                        >
+                          <ClipboardPaste className="h-3.5 w-3.5" />
+                          2. Pegar la prueba copiada
+                        </Button>
                       </div>
                     </div>
                   )}
