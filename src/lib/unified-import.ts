@@ -13,7 +13,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { importParsed, type ImportSummary } from "@/lib/importer";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
-import { filterParsedByClubCodes } from "@/lib/results-link";
+import { filterParsedByClubCodes, restrictToRegistered, type RosterAthlete } from "@/lib/results-link";
 import {
   filterParsedWithResolver,
   runFederativeImportEngine,
@@ -114,6 +114,8 @@ export interface UnifiedImportParams {
   myClubCode?: string;
   selectedClubs?: Set<string>;
   dbSwimmers?: DBSwimmer[];
+  /** Extraction sources (link, pasted table, live reader): keep only athletes already registered in the account. */
+  registeredOnly?: boolean;
   representationType?: RepresentationType;
   entityMappings?: readonly EntityMappingRule[];
   queryClient?: QueryClient;
@@ -501,11 +503,17 @@ export async function executeUnifiedImport({
   myClubCode,
   selectedClubs,
   dbSwimmers,
+  registeredOnly = false,
   representationType = "club",
   entityMappings = [],
   queryClient,
   onProgress,
 }: UnifiedImportParams): Promise<UnifiedImportResult> {
+  if (registeredOnly) {
+    // Never widen an extraction to other clubs, whatever the caller selected.
+    destinations = { ...destinations, stateRanking: false, teamDatabases: false, myClub: true };
+    selectedClubs = undefined;
+  }
   if (
     !destinations.stateRanking &&
     !destinations.myClub &&
@@ -544,7 +552,15 @@ export async function executeUnifiedImport({
   let skippedExternalCount = 0;
   let mergedProfiles: MergedProfileLog[] = [];
 
-  if (!destinations.stateRanking || (selectedClubs && selectedClubs.size < targetParsed.teams.length)) {
+  if (registeredOnly) {
+    const { data, error } = await supabase
+      .from("athletes")
+      .select("id, first_name, last_name, birth_date, gender, federation_id, tm_athlete_id");
+    if (error) throw new Error("No se pudo leer tu lista de atletas.");
+    const res = restrictToRegistered(targetParsed, (data ?? []) as RosterAthlete[]);
+    readyParsed = res.parsed;
+    skippedExternalCount = res.skipped;
+  } else if (!destinations.stateRanking || (selectedClubs && selectedClubs.size < targetParsed.teams.length)) {
     if (dbSwimmers && dbSwimmers.length > 0) {
       const res = filterParsedWithResolver(targetParsed, targetClubCodes, dbSwimmers);
       readyParsed = res.filtered;
@@ -627,7 +643,7 @@ export async function executeUnifiedImport({
   if (destinations.stateRanking || destinations.myClub) {
     onProgress?.(25, "Guardando atletas y marcas en base de datos central...");
 
-    const teamCodeOption = destinations.stateRanking ? "all" : (targetClubCodes[0] || myClubCode || "all");
+    const teamCodeOption = destinations.stateRanking || registeredOnly ? "all" : (targetClubCodes[0] || myClubCode || "all");
 
     coreSummary = await importParsed(
       readyParsed.meet.name,

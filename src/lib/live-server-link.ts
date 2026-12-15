@@ -341,6 +341,7 @@ export async function syncLiveResultsToDatabase(params: {
     destinations: DESTINATION_PRESETS.my_club_only.destinations,
     myClubCode: params.myClubCode,
     destinationPreset: "my_club_only",
+    registeredOnly: true,
     queryClient: params.queryClient,
   });
 

@@ -104,6 +104,21 @@ export function filterToRoster(parsed: ParsedFile, roster: RosterAthlete[]) {
   return { parsed: out, found, names: [...new Set([...matched.values()].map((r) => `${r.first_name} ${r.last_name}`))] };
 }
 
+/**
+ * Extraction rule: results read from links, pasted tables or the live reader are saved only for
+ * athletes already registered in the account. A swimmer who is not registered is dropped whatever
+ * team code they carry, and a registered one is kept even under an association or state code.
+ */
+export function restrictToRegistered(parsed: ParsedFile, roster: RosterAthlete[]) {
+  const total = new Set(parsed.athletes.map((a) => a.key)).size;
+  if (!roster.length) throw new Error("Aún no tienes atletas registrados. Registra primero a tus atletas para extraer sus resultados.");
+  const r = filterToRoster(parsed, roster);
+  if (!r.parsed.results.length) {
+    throw new Error(`Se leyeron ${parsed.results.length} resultados de ${total} nadadores, pero ninguno coincide con tus atletas registrados. No se guardó nada.`);
+  }
+  return { parsed: r.parsed, found: r.found, names: r.names, skipped: total - r.parsed.athletes.length };
+}
+
 /** Meet Manager web results: a frameset whose index frame links one page per event (e.g. 260813F001.htm). */
 export function indexFrameUrl(html: string, base: string): string | null {
   // 1. Meta-refresh tag (ej. <meta http-equiv="refresh" content="0;url=evtindex.htm">)

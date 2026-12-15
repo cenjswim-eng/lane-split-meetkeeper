@@ -32,6 +32,7 @@ import {
   Layers,
   ExternalLink,
   ShieldAlert,
+  ShieldCheck,
   Trash2,
   Calendar,
   RotateCcw,
@@ -86,6 +87,7 @@ import {
   extractAllClubsFromParsed,
   type DetectedMeetClub,
   fetchLinkResilient,
+  filterToRoster,
 } from "@/lib/results-link";
 import {
   crawlHyTekResults,
@@ -188,6 +190,8 @@ export function UnifiedResultsImportHub({
   // Datos Parseados Cargados en el Hub
   const [parsedData, setParsedData] = useState<ParsedFile | null>(null);
   const [sourceName, setSourceName] = useState<string>("");
+  // Enlaces, tablas pegadas y lectura del navegador: solo atletas ya registrados.
+  const [registeredOnly, setRegisteredOnly] = useState(false);
 
   // Edición rápida de la competencia
   const [meetName, setMeetName] = useState("");
@@ -244,7 +248,7 @@ export function UnifiedResultsImportHub({
         if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
         if (urlInfo.course) parsed.meet.course = urlInfo.course;
 
-        setupStagedData(parsed, payload.meetUrl || "Extracción Directa Navegador");
+        setupStagedData(parsed, payload.meetUrl || "Extracción Directa Navegador", true);
         setBlockedHostError(null);
         toast.success(
           `¡Sincronización completa! ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas).`
@@ -429,7 +433,7 @@ export function UnifiedResultsImportHub({
             if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
             if (urlInfo.course) parsed.meet.course = urlInfo.course;
 
-            setupStagedData(parsed, cleanLink);
+            setupStagedData(parsed, cleanLink, true);
             toast.success(
               `Campeonato importado: ${parsed.results.length} resultados de ${parsed.teams.length} clubes (${crawl.events.length} pruebas)`
             );
@@ -546,7 +550,7 @@ export function UnifiedResultsImportHub({
       if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
       if (urlInfo.course) parsed.meet.course = urlInfo.course;
 
-      setupStagedData(parsed, cleanLink);
+      setupStagedData(parsed, cleanLink, true);
       toast.success(`Enlace procesado: ${parsed.results.length} resultados de ${parsed.teams.length} clubes`);
     } catch (err: any) {
       const msg = err?.message || "Error al conectar con el servidor.";
@@ -624,7 +628,7 @@ export function UnifiedResultsImportHub({
         throw new Error("No se detectaron nadadores ni marcas válidas en el texto pegado.");
       }
 
-      setupStagedData(parsed, eventCount ? `Paquete HY-TEK (${eventCount} pruebas)` : "Tabla de Texto Pegado");
+      setupStagedData(parsed, eventCount ? `Paquete HY-TEK (${eventCount} pruebas)` : "Tabla de Texto Pegado", true);
       toast.success(`Texto procesado: ${parsed.results.length} marcas de ${parsed.teams.length} clubes`);
     } catch (err: any) {
       toast.error(err?.message || "Error al procesar el texto.");
@@ -689,7 +693,8 @@ export function UnifiedResultsImportHub({
 
       setupStagedData(
         parsed,
-        eventCount ? `Extracción Completa (${eventCount} pruebas)` : "Resultados Copiados de Portapapeles"
+        eventCount ? `Extracción Completa (${eventCount} pruebas)` : "Resultados Copiados de Portapapeles",
+        true
       );
       setBlockedHostError(null);
       toast.success(`¡Éxito! Se extrajeron ${parsed.results.length} resultados de ${parsed.teams.length} clubes sin usar créditos.`);
@@ -702,7 +707,8 @@ export function UnifiedResultsImportHub({
   };
 
   // Inicializar los datos cargados en el formulario de configuración
-  const setupStagedData = (parsed: ParsedFile, source: string) => {
+  const setupStagedData = (parsed: ParsedFile, source: string, extracted = false) => {
+    setRegisteredOnly(extracted);
     setParsedData(parsed);
     setSourceName(source);
 
@@ -715,6 +721,13 @@ export function UnifiedResultsImportHub({
         ? parsed.meet.course
         : "LCM"
     );
+
+    if (extracted) {
+      setSelectedPreset("my_club_only");
+      setDestinations((prev) => ({ ...prev, stateRanking: false, teamDatabases: false, myClub: true }));
+      setSelectedClubCodes(new Set([normalizeTeamCode(myClubCode).code]));
+      return;
+    }
 
     // Auto-detección y preselección EXCLUSIVA de nuestro equipo
     const normMyClub = normalizeTeamCode(myClubCode).code;
@@ -809,6 +822,23 @@ export function UnifiedResultsImportHub({
     representationType,
   ]);
 
+  // Vista previa: cuántos atletas registrados aparecen en lo extraído
+  const registeredPreview = useMemo(() => {
+    if (!parsedData || !registeredOnly) return null;
+    const roster = ((coachData?.athletes ?? []) as any[]).map((a) => ({
+      id: a.id as string,
+      first_name: (a.first_name ?? "") as string,
+      last_name: (a.last_name ?? "") as string,
+      birth_date: (a.birth_date ?? null) as string | null,
+      gender: (a.gender ?? null) as string | null,
+      federation_id: (a.federation_id ?? null) as string | null,
+      tm_athlete_id: (a.tm_athlete_id ?? null) as string | null,
+    }));
+    const total = new Set(parsedData.athletes.map((a) => a.key)).size;
+    const r = filterToRoster(parsedData, roster);
+    return { found: r.found, results: r.parsed.results.length, names: r.names, others: total - r.parsed.athletes.length, rosterSize: roster.length };
+  }, [parsedData, registeredOnly, coachData?.athletes]);
+
   // Selección de preset
   const handleApplyPreset = (preset: DestinationPreset) => {
     setSelectedPreset(preset);
@@ -889,6 +919,7 @@ export function UnifiedResultsImportHub({
         myClubCode,
         selectedClubs: selectedClubCodes,
         dbSwimmers,
+        registeredOnly,
         representationType,
         queryClient: qc,
         onProgress: (pct, stage) => {
@@ -1843,7 +1874,7 @@ export function UnifiedResultsImportHub({
                     size="sm"
                     variant={selectedPreset === "all_in_one" ? "default" : "outline"}
                     onClick={() => handleApplyPreset("all_in_one")}
-                    className="h-7 text-xs font-semibold gap-1"
+                    className={`h-7 text-xs font-semibold gap-1${registeredOnly ? " hidden" : ""}`}
                   >
                     ⚡ Torneo Completo
                   </Button>
@@ -1890,8 +1921,31 @@ export function UnifiedResultsImportHub({
                 </div>
               </div>
 
+              {registeredOnly && registeredPreview && (
+                <div data-testid="registered-only-notice" className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-1.5 text-sm">
+                  <p className="font-bold text-foreground flex items-center gap-2">
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-primary" />
+                    Solo se guardan tus atletas registrados
+                  </p>
+                  {registeredPreview.rosterSize === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Aún no tienes atletas registrados. Regístralos primero para poder extraer sus resultados.
+                    </p>
+                  ) : registeredPreview.found === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      Ninguno de tus atletas registrados aparece en estos resultados. No se guardará nada.
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      {registeredPreview.found} de tus atletas encontrados con {registeredPreview.results} resultados: {registeredPreview.names.join(", ")}.
+                      {registeredPreview.others > 0 && ` Se descartan ${registeredPreview.others} nadadores que no están registrados en tu club.`}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* SELECTOR Y AUDITORÍA DE CLUB A IMPORTAR */}
-              <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
+              <div className={`rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3${registeredOnly ? " hidden" : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-sm text-foreground flex items-center gap-2">
                     <Building2 className="h-4 w-4 text-primary" />
@@ -1935,7 +1989,7 @@ export function UnifiedResultsImportHub({
                 {/* DESTINO 1: RANKING Y MARCAS DEL CLUB */}
                 <div
                   onClick={() => handleToggleDestination("stateRanking")}
-                  className={`cursor-pointer rounded-xl border-2 p-4 transition-all ${
+                  className={`${registeredOnly ? "hidden " : ""}cursor-pointer rounded-xl border-2 p-4 transition-all ${
                     destinations.stateRanking
                       ? "border-primary bg-primary/5 shadow-sm"
                       : "border-muted hover:border-muted-foreground/30 opacity-70"
@@ -2051,7 +2105,7 @@ export function UnifiedResultsImportHub({
               </div>
 
               {/* Acordeón Opcional: Filtro y Auditoría de Clubes */}
-              <div className="border-t pt-3">
+              <div className={`border-t pt-3${registeredOnly ? " hidden" : ""}`}>
                 <button
                   type="button"
                   onClick={() => setShowClubFilter((prev) => !prev)}
@@ -2141,7 +2195,7 @@ export function UnifiedResultsImportHub({
                 <Button
                   size="lg"
                   onClick={handleConfirmImport}
-                  disabled={isImporting || selectedClubCodes.size === 0}
+                  disabled={isImporting || selectedClubCodes.size === 0 || (registeredOnly && (registeredPreview?.found ?? 0) === 0)}
                   className="gap-2 bg-primary font-bold shadow-md text-sm px-6"
                 >
                   {isImporting ? (

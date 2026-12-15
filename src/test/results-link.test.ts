@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classifyResultsLinkError, commaTimes, filterToRoster, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo } from "@/lib/results-link";
+import { classifyResultsLinkError, commaTimes, filterToRoster, restrictToRegistered, htmlToLines, indexFrameUrl, meetEventPages, meetIndexInfo } from "@/lib/results-link";
 import type { ParsedFile } from "@/lib/hytek/types";
 
 const base = (names: [string, string][]): ParsedFile => ({
@@ -22,6 +22,22 @@ describe("results link", () => {
     const r = filterToRoster(base([["Barreto", "Ezequiel A"], ["Pérez", "Luis"]]), roster);
     expect(r.parsed.results).toHaveLength(1);
     expect(r.parsed.athletes[0]).toMatchObject({ firstName: "Ezequiel", birthDate: "2010-01-02", federationId: "V1" });
+  });
+  it("drops an unregistered swimmer even when they carry my club code, and keeps a registered one under another code", () => {
+    const roster = [{ id: "a1", first_name: "Ezequiel", last_name: "Barreto", birth_date: "2010-01-02", gender: "M", federation_id: "V1", tm_athlete_id: null }];
+    const p = base([["Barreto", "Ezequiel"], ["Pérez", "Luis"]]);
+    p.teams = [{ code: "JSWIM", name: "JSwim" }, { code: "ADAEL", name: "ADAEL" }];
+    p.athletes[0]!.teamCode = "ADAEL";
+    p.athletes[1]!.teamCode = "JSWIM";
+    const r = restrictToRegistered(p, roster);
+    expect(r.parsed.athletes.map((a) => a.lastName)).toEqual(["Barreto"]);
+    expect(r.parsed.results).toHaveLength(1);
+    expect(r.skipped).toBe(1);
+  });
+  it("saves nothing when no registered athlete appears or the roster is empty", () => {
+    const roster = [{ id: "a1", first_name: "Ezequiel", last_name: "Barreto", birth_date: "2010-01-02", gender: "M", federation_id: "V1", tm_athlete_id: null }];
+    expect(() => restrictToRegistered(base([["Pérez", "Luis"]]), roster)).toThrow(/ninguno coincide/);
+    expect(() => restrictToRegistered(base([["Barreto", "Ezequiel"]]), [])).toThrow(/no tienes atletas registrados/);
   });
   it("extracts pre text lines from html", () => {
     expect(htmlToLines("<pre>Event 1  Boys\n 1 Barreto, Ezequiel &amp; X</pre>")).toEqual(["Event 1  Boys", " 1 Barreto, Ezequiel & X"]);
