@@ -204,6 +204,7 @@ export function UnifiedResultsImportHub({
   const [sourceName, setSourceName] = useState<string>("");
   // Enlaces, tablas pegadas y lectura del navegador: solo atletas ya registrados.
   const [registeredOnly, setRegisteredOnly] = useState(false);
+  const [saveGeneralRanking, setSaveGeneralRanking] = useState(true);
 
   // Edición rápida de la competencia
   const [meetName, setMeetName] = useState("");
@@ -1054,6 +1055,8 @@ export function UnifiedResultsImportHub({
         selectedClubs: selectedClubCodes,
         dbSwimmers,
         registeredOnly,
+        saveGeneralRanking,
+        rankingCatalog: coachData?.entityMappings ?? [],
         representationType,
         queryClient: qc,
         onProgress: (pct, stage) => {
@@ -1358,6 +1361,20 @@ export function UnifiedResultsImportHub({
                 )}
               </div>
             </div>
+
+            {importSuccessResult.generalRankingSaved != null && (
+              <div data-testid="general-ranking-saved" className="flex flex-wrap items-center gap-2.5 rounded-lg border border-primary/30 bg-primary/5 px-3.5 py-2.5 text-xs">
+                <span className="min-w-0 flex-1">
+                  <strong>Ranking General:</strong> {importSuccessResult.generalRankingSaved} marcas del torneo guardadas aparte de tu club.
+                </span>
+                <Link to="/general-ranking" className="font-semibold text-primary underline">Ver ranking</Link>
+              </div>
+            )}
+            {importSuccessResult.generalRankingFailed && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2.5 text-xs">
+                No se pudo guardar el Ranking General de este torneo. Los resultados de tu club sí se guardaron.
+              </div>
+            )}
 
             {/* Aislamiento estricto de club y unificación de perfiles */}
             {importSuccessResult.skippedExternalCount != null && importSuccessResult.skippedExternalCount > 0 && (
@@ -2129,6 +2146,16 @@ export function UnifiedResultsImportHub({
                   )}
                 </div>
               )}
+
+              <label data-testid="general-ranking-option" className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card p-4 text-sm">
+                <Checkbox className="mt-0.5" checked={saveGeneralRanking} onCheckedChange={(v) => setSaveGeneralRanking(v === true)} />
+                <span className="min-w-0 space-y-1">
+                  <span className="block font-bold text-foreground">Guardar también el torneo completo en el Ranking General</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Las marcas de todos los nadadores del torneo se guardan aparte, para el ranking por asociación y edad. No se crean atletas ni cambia la información de tu club.
+                  </span>
+                </span>
+              </label>
 
               {/* SELECTOR Y AUDITORÍA DE CLUB A IMPORTAR */}
               <div className={`rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3${registeredOnly ? " hidden" : ""}`}>

@@ -36,6 +36,7 @@ import { Route as AuthenticatedClubRouteImport } from './routes/_authenticated/c
 import { Route as AuthenticatedClubsRouteImport } from './routes/_authenticated/clubs'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedEntriesRouteImport } from './routes/_authenticated/entries'
+import { Route as AuthenticatedGeneralRankingRouteImport } from './routes/_authenticated/general-ranking'
 import { Route as AuthenticatedImportRouteImport } from './routes/_authenticated/import'
 import { Route as AuthenticatedMeetsRouteImport } from './routes/_authenticated/meets'
 import { Route as AuthenticatedProfileRouteImport } from './routes/_authenticated/profile'
@@ -188,6 +189,12 @@ const AuthenticatedEntriesRoute = AuthenticatedEntriesRouteImport.update({
   path: '/entries',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedGeneralRankingRoute =
+  AuthenticatedGeneralRankingRouteImport.update({
+    id: '/general-ranking',
+    path: '/general-ranking',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedImportRoute = AuthenticatedImportRouteImport.update({
   id: '/import',
   path: '/import',
@@ -298,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/clubs': typeof AuthenticatedClubsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/entries': typeof AuthenticatedEntriesRoute
+  '/general-ranking': typeof AuthenticatedGeneralRankingRoute
   '/import': typeof AuthenticatedImportRoute
   '/meets': typeof AuthenticatedMeetsRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -341,6 +349,7 @@ export interface FileRoutesByTo {
   '/clubs': typeof AuthenticatedClubsRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/entries': typeof AuthenticatedEntriesRoute
+  '/general-ranking': typeof AuthenticatedGeneralRankingRoute
   '/import': typeof AuthenticatedImportRoute
   '/meets': typeof AuthenticatedMeetsRoute
   '/profile': typeof AuthenticatedProfileRoute
@@ -387,6 +396,7 @@ export interface FileRoutesById {
   '/_authenticated/clubs': typeof AuthenticatedClubsRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/entries': typeof AuthenticatedEntriesRoute
+  '/_authenticated/general-ranking': typeof AuthenticatedGeneralRankingRoute
   '/_authenticated/import': typeof AuthenticatedImportRoute
   '/_authenticated/meets': typeof AuthenticatedMeetsRoute
   '/_authenticated/profile': typeof AuthenticatedProfileRoute
@@ -433,6 +443,7 @@ export interface FileRouteTypes {
     | '/clubs'
     | '/dashboard'
     | '/entries'
+    | '/general-ranking'
     | '/import'
     | '/meets'
     | '/profile'
@@ -476,6 +487,7 @@ export interface FileRouteTypes {
     | '/clubs'
     | '/dashboard'
     | '/entries'
+    | '/general-ranking'
     | '/import'
     | '/meets'
     | '/profile'
@@ -521,6 +533,7 @@ export interface FileRouteTypes {
     | '/_authenticated/clubs'
     | '/_authenticated/dashboard'
     | '/_authenticated/entries'
+    | '/_authenticated/general-ranking'
     | '/_authenticated/import'
     | '/_authenticated/meets'
     | '/_authenticated/profile'
@@ -753,6 +766,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEntriesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/general-ranking': {
+      id: '/_authenticated/general-ranking'
+      path: '/general-ranking'
+      fullPath: '/general-ranking'
+      preLoaderRoute: typeof AuthenticatedGeneralRankingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/import': {
       id: '/_authenticated/import'
       path: '/import'
@@ -879,6 +899,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedClubsRoute: typeof AuthenticatedClubsRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
   AuthenticatedEntriesRoute: typeof AuthenticatedEntriesRoute
+  AuthenticatedGeneralRankingRoute: typeof AuthenticatedGeneralRankingRoute
   AuthenticatedImportRoute: typeof AuthenticatedImportRoute
   AuthenticatedMeetsRoute: typeof AuthenticatedMeetsRoute
   AuthenticatedProfileRoute: typeof AuthenticatedProfileRoute
@@ -903,6 +924,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedClubsRoute: AuthenticatedClubsRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
   AuthenticatedEntriesRoute: AuthenticatedEntriesRoute,
+  AuthenticatedGeneralRankingRoute: AuthenticatedGeneralRankingRoute,
   AuthenticatedImportRoute: AuthenticatedImportRoute,
   AuthenticatedMeetsRoute: AuthenticatedMeetsRoute,
   AuthenticatedProfileRoute: AuthenticatedProfileRoute,

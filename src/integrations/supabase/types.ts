@@ -988,6 +988,76 @@ export type Database = {
         }
         Relationships: []
       }
+      ranking_swims: {
+        Row: {
+          association: string | null
+          birth_year: number | null
+          course: string
+          created_at: string
+          distance: number
+          first_name: string
+          gender: string | null
+          id: string
+          last_name: string
+          meet_date: string | null
+          meet_key: string
+          meet_name: string
+          owner_id: string
+          round: string
+          season_year: number
+          stroke: number
+          swimmer_key: string
+          team_code: string | null
+          team_name: string | null
+          time_ms: number
+        }
+        ComputedFields: never
+        Insert: {
+          association?: string | null
+          birth_year?: number | null
+          course: string
+          created_at?: string
+          distance: number
+          first_name: string
+          gender?: string | null
+          id?: string
+          last_name: string
+          meet_date?: string | null
+          meet_key: string
+          meet_name: string
+          owner_id?: string
+          round?: string
+          season_year: number
+          stroke: number
+          swimmer_key: string
+          team_code?: string | null
+          team_name?: string | null
+          time_ms: number
+        }
+        Update: {
+          association?: string | null
+          birth_year?: number | null
+          course?: string
+          created_at?: string
+          distance?: number
+          first_name?: string
+          gender?: string | null
+          id?: string
+          last_name?: string
+          meet_date?: string | null
+          meet_key?: string
+          meet_name?: string
+          owner_id?: string
+          round?: string
+          season_year?: number
+          stroke?: number
+          swimmer_key?: string
+          team_code?: string | null
+          team_name?: string | null
+          time_ms?: number
+        }
+        Relationships: []
+      }
       record_transfers: {
         Row: {
           copied: number
@@ -1723,6 +1793,36 @@ export type Database = {
           title: string
         }[]
       }
+      ranking_board: {
+        Args: {
+          p_age_max?: number
+          p_age_min?: number
+          p_association?: string
+          p_course: string
+          p_distance: number
+          p_gender?: string
+          p_limit?: number
+          p_meet_key?: string
+          p_season: number
+          p_stroke: number
+        }
+        Returns: {
+          age: number
+          association: string
+          first_name: string
+          gender: string
+          last_name: string
+          meet_date: string
+          meet_name: string
+          place: number
+          swimmer_key: string
+          swims: number
+          team_code: string
+          team_name: string
+          time_ms: number
+        }[]
+      }
+      ranking_options: { Args: Record<PropertyKey, never>; Returns: Json }
       recalculate_run_event: {
         Args: { p_event: string; p_round: string }
         Returns: undefined

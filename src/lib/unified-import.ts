@@ -11,6 +11,8 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import { rankingRowsFromParsed } from "./general-ranking";
+import { saveRankingSwims } from "./general-ranking-data";
 import { importParsed, type ImportSummary } from "@/lib/importer";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { filterParsedByClubCodes, restrictToRegistered, type RosterAthlete } from "@/lib/results-link";
@@ -116,6 +118,9 @@ export interface UnifiedImportParams {
   dbSwimmers?: DBSwimmer[];
   /** Extraction sources (link, pasted table, live reader): keep only athletes already registered in the account. */
   registeredOnly?: boolean;
+  /** Also keep every swimmer's swims in the separate general ranking (no athletes are created). */
+  saveGeneralRanking?: boolean;
+  rankingCatalog?: readonly EntityMappingRule[];
   representationType?: RepresentationType;
   entityMappings?: readonly EntityMappingRule[];
   queryClient?: QueryClient;
@@ -138,6 +143,8 @@ export interface UnifiedImportResult {
   officialCircuitSaved: boolean;
   officialCircuitCount: number;
   stateRankingSaved: boolean;
+  generalRankingSaved?: number;
+  generalRankingFailed?: boolean;
   myClubSaved: boolean;
   teamDatabasesSynced: boolean;
   clubsCreated: number;
@@ -504,6 +511,8 @@ export async function executeUnifiedImport({
   selectedClubs,
   dbSwimmers,
   registeredOnly = false,
+  saveGeneralRanking = false,
+  rankingCatalog = [],
   representationType = "club",
   entityMappings = [],
   queryClient,
@@ -538,6 +547,19 @@ export async function executeUnifiedImport({
           : "LCM",
     },
   };
+
+  // Ranking general: todas las marcas del torneo, en su propia tabla y sin crear atletas.
+  let generalRankingSaved: number | undefined;
+  let generalRankingFailed = false;
+  if (saveGeneralRanking) {
+    try {
+      generalRankingSaved = await saveRankingSwims(rankingRowsFromParsed(targetParsed, rankingCatalog));
+      await queryClient?.invalidateQueries({ queryKey: ["general-ranking"] });
+    } catch (rankingError) {
+      console.warn("No se pudo guardar el ranking general:", rankingError);
+      generalRankingFailed = true;
+    }
+  }
 
   // Determinar los clubes a procesar
   const targetClubCodes = (selectedClubs && selectedClubs.size > 0)
@@ -735,6 +757,8 @@ export async function executeUnifiedImport({
     officialCircuitSaved,
     officialCircuitCount,
     stateRankingSaved: destinations.stateRanking,
+    ...(generalRankingSaved != null ? { generalRankingSaved } : {}),
+    generalRankingFailed,
     myClubSaved: destinations.myClub,
     teamDatabasesSynced: destinations.teamDatabases,
     clubsCreated,
