@@ -184,7 +184,8 @@ export function UnifiedResultsImportHub({
 
   // Estado del Enlace Web
   const [linkUrl, setLinkUrl] = useState("");
-  const [allowBrowser, setAllowBrowser] = useState(false);
+  // Decisión del dueño: los sitios protegidos se leen solos, sin pedir confirmación.
+  const [allowBrowser, setAllowBrowser] = useState(true);
   const [isFetchingLink, setIsFetchingLink] = useState(false);
   const [linkProgressText, setLinkProgressText] = useState<string | null>(null);
   const [fevedaMeets, setFevedaMeets] = useState<FevedaMeet[] | null>(null);
@@ -1718,7 +1719,7 @@ export function UnifiedResultsImportHub({
                       onCheckedChange={(c) => setAllowBrowser(Boolean(c))}
                     />
                     <label htmlFor="allow-browser-hub" className="cursor-pointer">
-                      Usar lector para páginas protegidas (puede consumir créditos). La lectura directa y pegar texto son gratuitos.
+                      Leer automáticamente las páginas protegidas, como FEVEDA (consume pocos créditos). Desmárcalo para usar solo la lectura directa y pegar texto, que son gratuitos.
                     </label>
                   </div>
 
