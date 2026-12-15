@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Pencil, LoaderCircle, ShieldCheck, AlertTriangle } from "lucide-react";
@@ -16,7 +16,8 @@ import { DeleteAthlete } from "@/components/delete-athlete";
 import { athleteProgressPdf } from "@/lib/reports";
 import { rankedAthleteRecords } from "@/lib/athlete-records";
 import { Button } from "@/components/ui/button";
-import { AffiliationFields } from "@/components/affiliation-fields";
+import { AffiliationFields, affiliationCatalogQuery } from "@/components/affiliation-fields";
+import { classifyTeamCode, COMPETED_AS_LABEL } from "@/lib/affiliations";
 import { AthleteTrainingZones } from "@/components/athlete-training-zones";
 import { standardApplies } from "@/lib/standard-rules";
 import { loadStandardVersions } from "@/lib/standard-version-data";
@@ -176,6 +177,11 @@ function Profile() {
   const age = ageAt(athlete.birth_date);
   const totalPts = Math.max(0, ...valid.map((r) => r.aqua_points ?? 0));
 
+  const catalog = useQuery(affiliationCatalogQuery);
+  const competedAs = (code: string) => {
+    const kind = classifyTeamCode(code, { clubId: athlete.club_id, clubCode: athlete.clubs?.team_code ?? athlete.teams?.code, clubName: athlete.clubs?.full_name ?? athlete.teams?.name, asociacion: athlete.asociacion_name, estado: athlete.estado_name }, catalog.data?.rows ?? []);
+    return kind ? `Compitió por: ${COMPETED_AS_LABEL[kind]}` : undefined;
+  };
   const clubOf = (r: Res) => r.representation_code ?? r.origin_team ?? athlete.teams?.name ?? "Sin club";
   const clubs = [...new Set(results.map(clubOf))];
   const [club, setClub] = useState("");
@@ -415,7 +421,7 @@ function Profile() {
                 <span className="w-16 time text-xs text-muted-foreground">{r.meets?.start_date ?? ""}</span>
                 <span className="flex-1 font-medium">{r.events ? eventLabel(r.events.distance, r.events.stroke) : "—"} <span className="text-muted-foreground">· {r.meets?.name}</span></span>
                 {r.round === "P" && <Badge variant="outline">Elim.</Badge>}
-                {r.representation_code && <Badge variant="outline" className="font-mono text-[11px]" title={r.representation_type === "asociacion" ? "Compitió por su asociación" : r.representation_type === "estado" ? "Compitió por su estado" : "Compitió por su club"}>{r.representation_code}</Badge>}
+                {r.representation_code && <Badge variant="outline" className="font-mono text-[11px]" title={competedAs(r.representation_code)}>{r.representation_code}</Badge>}
                 {r.origin_team && r.origin_team !== r.representation_code && <Badge variant="secondary">Club anterior: {r.origin_team}</Badge>}
                 <span className="time text-xs text-muted-foreground">sembrado {formatTime(r.seed_time_ms)}</span>
                 <span className="time w-20 text-right font-semibold">{r.is_dq ? <span className="text-destructive">DQ</span> : formatTime(r.final_time_ms)}</span>

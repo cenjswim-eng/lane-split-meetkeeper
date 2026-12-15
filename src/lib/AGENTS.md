@@ -10,3 +10,5 @@
 - Standalone attendance PDFs reuse attendance rows and summaries with explicit period/club/athlete filters; preserve optional attendance inclusion in individual reports and the prepared-file delivery flow.
 
 - Relay age-scope filtering uses relay-category.ts and account categories at December-31 competition age; open removes only the optional category filter, never official event eligibility.
+- Club/association/state classification: `entity_mappings` is the owner-scoped catalog (one row per code, extra codes are aliases; global rows are read-only seeds). Results keep the file's team code in `representation_code` and its level in `representation_type`; a catalogued code decides the level, and imports never overwrite an athlete's base club. Pure rules live in `affiliations.ts` and `hytek/representationFilter.ts`; do not add a parallel affiliations table.
+- Migrations 0045/0046 (ADAEL 2026 tables) are intentionally commented out: they opened public read and any-user write access; that module stays browser-local.
