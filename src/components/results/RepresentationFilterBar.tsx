@@ -114,13 +114,13 @@ export function RepresentationFilterBar({
               >
                 <span className="truncate">
                   {entityValue === "all" || !selectedOption
-                    ? `Todas (${options.length} ${
+                    ? `Todos (unificado) · ${options.length} ${
                         level === "club"
                           ? "clubes"
                           : level === "asociacion"
                             ? "asociaciones"
                             : "estados"
-                      })`
+                      }`
                     : `${selectedOption.label} (${selectedOption.count})`}
                 </span>
                 <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-60" />
@@ -147,7 +147,7 @@ export function RepresentationFilterBar({
                         entityValue === "all" ? "opacity-100" : "opacity-0"
                       }`}
                     />
-                    <span>Todas las entidades disponibles ({results.length})</span>
+                    <span>Todos (unificado) · {results.length} resultados</span>
                   </CommandItem>
                   {options.map((opt) => (
                     <CommandItem

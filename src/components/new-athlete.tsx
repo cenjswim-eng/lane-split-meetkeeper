@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AffiliationFields, type AffiliationValue } from "@/components/affiliation-fields";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 
 export function NewAthlete({ clubId }: { clubId?: string }) {
@@ -15,6 +16,7 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
   const [team, setTeam] = useState("none");
   const [gender, setGender] = useState("none");
   const [attachedStatus, setAttachedStatus] = useState("A");
+  const [affiliation, setAffiliation] = useState<AffiliationValue>({ clubId: clubId ?? "", asociacion: "", estado: "" });
   const queryClient = useQueryClient();
   const teams = useQuery({ queryKey: ["athlete-team-options"], enabled: open, queryFn: async () => {
     const { data, error } = await supabase.from("teams").select("id, name").order("name");
@@ -44,7 +46,9 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         federation_id: federationId,
         is_unattached: attachedStatus === "U",
         team_id: team === "none" ? null : team,
-        club_id: clubId ?? null,
+        club_id: clubId ?? (affiliation.clubId || null),
+        asociacion_name: affiliation.asociacion.trim() || null,
+        estado_name: affiliation.estado.trim() || null,
       };
       let { error } = await supabase.from("athletes").insert({
         ...baseInsert,
@@ -85,6 +89,7 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         </div>
         <Select value={gender} onValueChange={setGender}><SelectTrigger aria-label="Sexo"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Sexo sin especificar</SelectItem><SelectItem value="M">Masculino (M)</SelectItem><SelectItem value="F">Femenino (F)</SelectItem></SelectContent></Select>
         <Select value={team} onValueChange={setTeam}><SelectTrigger aria-label="Equipo"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">Sin equipo</SelectItem>{teams.data?.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}</SelectContent></Select>
+        <AffiliationFields value={affiliation} onChange={setAffiliation} lockClub={Boolean(clubId)} />
         {teams.isError && <p className="text-sm text-destructive">No se pudieron cargar los equipos.</p>}
         <Button type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Guardar atleta</Button>
       </form>

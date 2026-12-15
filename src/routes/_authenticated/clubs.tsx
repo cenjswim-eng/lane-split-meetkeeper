@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClubEditor } from "@/components/club-editor";
+import { EntityCatalog } from "@/components/affiliation-fields";
 import { QuickAthleteEntry } from "@/components/quick-athlete-entry";
 import { ClubRosterTable } from "@/components/club-roster-table";
 import { AthleteClubTransfer } from "@/components/athlete-club-transfer";
@@ -444,6 +445,7 @@ function Clubs() {
           </details>
         </div>
       )}
+      <EntityCatalog />
     </div>
   );
 }

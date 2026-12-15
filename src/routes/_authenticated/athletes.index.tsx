@@ -24,7 +24,7 @@ const athletesQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("athletes")
-      .select("id, first_name, last_name, birth_date, gender, federation_id, active_status, club_id, teams(code, name)")
+      .select("id, first_name, last_name, birth_date, gender, federation_id, active_status, club_id, asociacion_name, estado_name, clubs(name, full_name, team_code), teams(code, name)")
       .order("last_name")
       .limit(1000);
     if (error) throw error;
@@ -45,6 +45,9 @@ function AthletesPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [isPurging, setIsPurging] = useState(false);
+  const [fClub, setFClub] = useState("");
+  const [fAso, setFAso] = useState("");
+  const [fEst, setFEst] = useState("");
   const { filters } = useWorkspaceFilters();
   const categories = useSwimCategories();
 
@@ -80,9 +83,19 @@ function AthletesPage() {
   const list = useMemo(() => {
     return clubAthletes.filter((a) =>
       matchesAthlete(a, filters, categories, filters.season === "all" ? new Date().getFullYear() : Number(filters.season)) &&
+      (!fClub || a.club_id === fClub) &&
+      (!fAso || a.asociacion_name === fAso) &&
+      (!fEst || a.estado_name === fEst) &&
       `${a.first_name} ${a.last_name} ${a.federation_id ?? ""}`.toLowerCase().includes(q.toLowerCase())
     );
-  }, [clubAthletes, filters, categories, q]);
+  }, [clubAthletes, filters, categories, q, fClub, fAso, fEst]);
+
+  const filterOptions = useMemo(() => {
+    const uniq = (values: (string | null)[]) => [...new Set(values.filter((v): v is string => Boolean(v)))].sort((x, y) => x.localeCompare(y, "es")).map((v) => [v, v] as [string, string]);
+    const clubs = new Map<string, string>();
+    for (const a of clubAthletes) if (a.club_id && a.clubs) clubs.set(a.club_id, a.clubs.team_code || a.clubs.full_name || a.clubs.name);
+    return { clubs: [...clubs], asociaciones: uniq(clubAthletes.map((a) => a.asociacion_name)), estados: uniq(clubAthletes.map((a) => a.estado_name)) };
+  }, [clubAthletes]);
 
   // Acción para depurar de la base de datos a los nadadores de otros equipos
   const handlePurgeRivalAthletes = async () => {
@@ -175,6 +188,19 @@ function AthletesPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap gap-2">
+        {([
+          ["Club", fClub, setFClub, filterOptions.clubs, "Todos los clubes"],
+          ["Asociación", fAso, setFAso, filterOptions.asociaciones, "Todas las asociaciones"],
+          ["Estado", fEst, setFEst, filterOptions.estados, "Todos los estados"],
+        ] as const).map(([label, value, set, options, all]) => (
+          <select key={label} aria-label={`Filtrar por ${label}`} className="h-9 rounded-md border bg-background px-2 text-sm" value={value} onChange={(e) => set(e.target.value)}>
+            <option value="">{all}</option>
+            {options.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+          </select>
+        ))}
+      </div>
+
       {/* BANNER DE DEPURACIÓN (Si existen atletas de otros clubes en la base de datos) */}
       {rivalAthletes.length > 0 && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 transition-all">
@@ -238,6 +264,7 @@ function AthletesPage() {
                       <span className="font-semibold text-primary">{myClubCode}</span>
                       <span>·</span>
                       <span>{a.teams?.name ?? myClubName}</span>
+                      {(a.asociacion_name || a.estado_name) && <span>· {[a.asociacion_name, a.estado_name].filter(Boolean).join(" · ")}</span>}
                     </div>
                   </div>
                   <span className="time rounded bg-secondary px-2 py-0.5 text-xs font-medium shrink-0">
