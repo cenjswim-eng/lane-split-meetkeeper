@@ -15,6 +15,8 @@ import type { ParseFileResult } from '@/lib/swim-io/types';
 import { importParsed } from '@/lib/importer';
 import { eventLabel, formatTime } from '@/lib/swim';
 import type { RepresentationType } from '@/lib/hytek/representationFilter';
+import { buildClubGeneralSummaryFromParsed } from '@/lib/hytek/clubSummary';
+import { ClubResultsSummaryPanel } from '@/components/results/ClubResultsSummaryPanel';
 
 export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React.ReactNode } = {}) {
  const { data } = useSuspenseQuery(coachQuery), { data: management } = useSuspenseQuery(clubManagementQuery), qc = useQueryClient();
@@ -26,6 +28,8 @@ export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React
  const resolved=Object.fromEntries(matches.flatMap(m=>{const id=links[m.athlete.key]??m.match?.id;return id&&id!=='new'?[[m.athlete.key,id]]:[];}));
  const unresolved=matches.some(m=>m.status==='possible'&&!links[m.athlete.key]);
  const results=file?.parsed.results.filter(r=>athletes.some(a=>a.key===r.athleteKey))??[];
+ const selectedClubObj=management.clubs.find(c=>c.id===clubId);
+ const parsedClubSummary=file?buildClubGeneralSummaryFromParsed(file.parsed,{targetClubCode:teamCode==='all'?(selectedClubObj?.team_code??'ALL'):teamCode,targetClubName:teamCode==='all'?selectedClubObj?.name:undefined,representationType}):null;
  const mutation=useMutation({mutationFn:async()=>{
   if(!file) throw new Error('Selecciona un archivo.');
   return importParsed(file.name,file.parsed,setProgress,{hash:file.hash,...(clubId==='none'?{}:{clubId}),teamCode,links:resolved,representationType});
@@ -53,6 +57,6 @@ export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React
  {unresolved&&<p className="text-sm text-accent">Revisa las posibles coincidencias antes de confirmar.</p>}
  <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={()=>setStep(1)} disabled={mutation.isPending}><ArrowLeft/>Cambiar archivo</Button><Button disabled={mutation.isPending||!athletes.length||unresolved||!file.parsed.meet.name.trim()||!file.parsed.meet.startDate} onClick={()=>{setStep(3);setProgress(5);mutation.mutate();}}><ArrowRight/>Confirmar e Importar</Button></div>
  </div>}
- {step===3&&<div className="space-y-5 py-6"><Progress value={progress}/>{mutation.isPending?<p role="status">Guardando la competencia y sus registros…</p>:<><Check className="size-12 text-success"/><h2 className="text-xl font-semibold">Importación completada</h2><p>{mutation.data?.athletesNew} atletas nuevos · {mutation.data?.athletesMatched} existentes · {mutation.data?.results} marcas · {mutation.data?.splits} parciales</p><p role="status">{mutation.data?.achievements}</p><Button onClick={()=>setOpen(false)}>Cerrar</Button></>}</div>}
+ {step===3&&<div className="space-y-5 py-6"><Progress value={progress}/>{mutation.isPending?<p role="status">Guardando la competencia y sus registros…</p>:<><Check className="size-12 text-success"/><h2 className="text-xl font-semibold">Importación completada</h2><p>{mutation.data?.athletesNew} atletas nuevos · {mutation.data?.athletesMatched} existentes · {mutation.data?.results} marcas · {mutation.data?.splits} parciales</p><p role="status">{mutation.data?.achievements}</p>{parsedClubSummary&&<ClubResultsSummaryPanel summary={parsedClubSummary} title="Resumen General del Club (Resultados Importados)" />}<Button onClick={()=>setOpen(false)}>Cerrar</Button></>}</div>}
  </DialogContent></Dialog>;
 }

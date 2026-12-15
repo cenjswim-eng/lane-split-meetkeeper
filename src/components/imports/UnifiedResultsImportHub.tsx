@@ -115,6 +115,8 @@ import {
   type UnifiedImportResult,
 } from "@/lib/unified-import";
 import type { RepresentationType } from "@/lib/hytek/representationFilter";
+import { buildClubGeneralSummaryFromParsed } from "@/lib/hytek/clubSummary";
+import { ClubResultsSummaryPanel } from "@/components/results/ClubResultsSummaryPanel";
 import { LiveServerLinkReader } from "@/components/imports/LiveServerLinkReader";
 
 interface UnifiedResultsImportHubProps {
@@ -764,6 +766,49 @@ export function UnifiedResultsImportHub({
       .sort((a, b) => b.count - a.count);
   }, [parsedData, meetStartDate]);
 
+  // Resumen general completo del club extraído directamente del archivo/enlace cargado
+  const previewClubSummary = useMemo(() => {
+    if (!parsedData) return null;
+    const selectedArr = Array.from(selectedClubCodes);
+    const activeCode =
+      selectedArr.length === 1
+        ? selectedArr[0]
+        : !destinations.stateRanking
+          ? myClubCode
+          : "ALL";
+    const clubMeta = detectedClubs.find((c) => c.code === activeCode);
+    return buildClubGeneralSummaryFromParsed(
+      {
+        ...parsedData,
+        meet: {
+          ...parsedData.meet,
+          name: meetName.trim() || parsedData.meet.name || "Torneo Oficial",
+          startDate: meetStartDate,
+          endDate: meetEndDate || meetStartDate,
+          course: meetCourse,
+        },
+      },
+      {
+        targetClubCode: activeCode,
+        targetClubName: clubMeta?.name || (activeCode === myClubCode ? myClubName : undefined),
+        representationType,
+        scopeLabel: `Vista Previa · ${meetName.trim() || parsedData.meet.name || "Torneo"}`,
+      }
+    );
+  }, [
+    parsedData,
+    selectedClubCodes,
+    destinations.stateRanking,
+    myClubCode,
+    myClubName,
+    detectedClubs,
+    meetName,
+    meetStartDate,
+    meetEndDate,
+    meetCourse,
+    representationType,
+  ]);
+
   // Selección de preset
   const handleApplyPreset = (preset: DestinationPreset) => {
     setSelectedPreset(preset);
@@ -1168,6 +1213,14 @@ export function UnifiedResultsImportHub({
                   <strong className="underline">{importSuccessResult.mergedProfiles.length} nadadores</strong> de tu club que compitieron bajo siglas de asociación (ej. ADAEL / LARA / UNAT).
                 </span>
               </div>
+            )}
+
+            {/* RESUMEN GENERAL COMPLETO EXTRAÍDO DE LOS RESULTADOS IMPORTADOS */}
+            {importSuccessResult.clubSummary && (
+              <ClubResultsSummaryPanel
+                summary={importSuccessResult.clubSummary}
+                title="Resumen General del Club (Resultados Importados)"
+              />
             )}
 
             {/* BOTONES DE NAVEGACIÓN INMEDIATA A DESTINOS */}
@@ -1736,6 +1789,21 @@ export function UnifiedResultsImportHub({
                   <p className="font-mono text-xl font-bold text-foreground">{detectedCategories.length}</p>
                 </div>
               </div>
+
+              {/* Resumen previo completo del club extraído de los resultados detectados */}
+              {previewClubSummary && (
+                <details className="rounded-lg border bg-muted/20 p-3" open>
+                  <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-primary select-none">
+                    📊 Resumen Completo del Club Extraído del Archivo ({previewClubSummary.clubCode} · {previewClubSummary.totals.athletes} atletas · {previewClubSummary.totals.validResults} marcas válidas · 🥇{previewClubSummary.medalsAndPoints.gold} 🥈{previewClubSummary.medalsAndPoints.silver} 🥉{previewClubSummary.medalsAndPoints.bronze})
+                  </summary>
+                  <div className="mt-3">
+                    <ClubResultsSummaryPanel
+                      summary={previewClubSummary}
+                      title="Resumen Pre-Importación del Club"
+                    />
+                  </div>
+                </details>
+              )}
             </CardContent>
           </Card>
 

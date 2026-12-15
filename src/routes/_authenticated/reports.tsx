@@ -21,6 +21,8 @@ import { loadAchievements } from '@/lib/achievement-data';
 import { ShareReport } from '@/components/share-report';
 import { SharedReportManager } from '@/components/shared-report-manager';
 import { RepresentationFilterBar } from '@/components/results/RepresentationFilterBar';
+import { ClubResultsSummaryPanel } from '@/components/results/ClubResultsSummaryPanel';
+import { buildClubGeneralSummaryFromResults } from '@/lib/hytek/clubSummary';
 import {
   buildRepresentationExportRows,
   filterResultsByRepresentation,
@@ -57,10 +59,31 @@ function Reports() {
   const [rankRepLevel, setRankRepLevel] = useState<RepresentationType>("club");
   const [rankRepEntity, setRankRepEntity] = useState<string>("all");
   const [rankIncludeStateAssoc, setRankIncludeStateAssoc] = useState<boolean>(true);
+  const [summaryClubId, setSummaryClubId] = useState<string>(data.clubs[0]?.id ?? "all");
+  const [summaryMeetId, setSummaryMeetId] = useState<string>("all");
 
   const athlete = data.athletes.find((a) => a.id === athleteId);
   const meet = data.meets.find((m) => m.id === meetId);
   const results = rankedAthleteRecords(data.results.filter((r) => r.athlete_id === athleteId));
+
+  const clubGeneralSummary = useMemo(() => {
+    const selectedClub = data.clubs.find((c) => c.id === summaryClubId);
+    const scopedResults =
+      summaryMeetId === "all"
+        ? data.results
+        : data.results.filter((r) => r.meets?.id === summaryMeetId);
+    return buildClubGeneralSummaryFromResults(scopedResults, data.athletes, {
+      clubId: summaryClubId === "all" ? null : summaryClubId,
+      clubCode: selectedClub?.team_code || selectedClub?.short_name || "ALL",
+      clubName: selectedClub?.full_name || selectedClub?.name || "Todos los Clubes",
+      clubs: data.clubs,
+      mappings: data.entityMappings,
+      scopeLabel:
+        summaryMeetId === "all"
+          ? "Resumen Consolidado del Club (Todas las Competencias)"
+          : `Resumen del Club · ${data.meets.find((m) => m.id === summaryMeetId)?.name ?? "Torneo"}`,
+    });
+  }, [data.results, data.athletes, data.clubs, data.entityMappings, data.meets, summaryClubId, summaryMeetId]);
 
   const meetRawResults = useMemo(
     () => data.results.filter((r) => r.meets?.id === meetId),
@@ -164,12 +187,46 @@ function Reports() {
         <Button asChild variant="outline"><Link to="/entries">PDF y archivos de inscripciones</Link></Button>
       </div>
 
-      <Tabs defaultValue="athlete">
-        <TabsList className="grid h-auto w-full grid-cols-3 sm:w-auto">
+      <Tabs defaultValue="club-summary">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4 sm:w-auto">
+          <TabsTrigger value="club-summary">Resumen del Club</TabsTrigger>
           <TabsTrigger value="athlete">Atleta</TabsTrigger>
           <TabsTrigger value="meet">Competencia</TabsTrigger>
           <TabsTrigger value="ranking">Ranking</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="club-summary" className="space-y-5 pt-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Club</p>
+              <Select value={summaryClubId} onValueChange={setSummaryClubId}>
+                <SelectTrigger aria-label="Club para resumen general"><SelectValue placeholder="Selecciona club" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos mis clubes</SelectItem>
+                  {data.clubs.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>{c.full_name || c.name} ({c.team_code || "—"})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Competencia</p>
+              <Select value={summaryMeetId} onValueChange={setSummaryMeetId}>
+                <SelectTrigger aria-label="Competencia del resumen"><SelectValue placeholder="Todas las competencias" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas las competencias importadas ({data.meets.length})</SelectItem>
+                  {data.meets.map((m) => (
+                    <SelectItem key={m.id} value={m.id}>{m.name} ({m.start_date ?? "—"})</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <ClubResultsSummaryPanel
+            summary={clubGeneralSummary}
+            title="Resumen Completo del Club"
+          />
+        </TabsContent>
 
         <TabsContent value="athlete" className="space-y-5 pt-4">
           <h2 className="text-2xl font-semibold">Ficha del atleta</h2>

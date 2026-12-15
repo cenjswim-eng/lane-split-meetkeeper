@@ -27,6 +27,7 @@ import {
 import { syncFromParsedFileToAdael2026 } from "@/lib/adael-2026/service";
 import type { ParsedFile } from "@/lib/hytek/types";
 import type { EntityMappingRule, RepresentationType } from "@/lib/hytek/representationFilter";
+import { buildClubGeneralSummaryFromParsed, type ClubGeneralSummary } from "@/lib/hytek/clubSummary";
 import type { QueryClient } from "@tanstack/react-query";
 
 export interface ImportDestinations {
@@ -145,6 +146,7 @@ export interface UnifiedImportResult {
   achievements?: string;
   skippedExternalCount?: number;
   mergedProfiles?: MergedProfileLog[];
+  clubSummary?: ClubGeneralSummary;
 }
 
 /**
@@ -692,6 +694,15 @@ export async function executeUnifiedImport({
   const matchedCount = Math.max(coreSummary.athletesMatched, fedReport.athletesMatchedDuplicatesAvoided);
   const newCount = coreSummary.athletesNew || fedReport.athletesCreated;
 
+  const summaryClubCode =
+    targetClubCodes.length === 1 ? targetClubCodes[0] : (myClubCode || targetClubCodes[0] || "CLUB");
+  const clubSummary = buildClubGeneralSummaryFromParsed(readyParsed, {
+    targetClubCode: destinations.stateRanking && targetClubCodes.length > 1 ? "ALL" : summaryClubCode,
+    representationType,
+    mappings: entityMappings,
+    scopeLabel: `Resumen Post-Importación · ${readyParsed.meet.name}`,
+  });
+
   return {
     meetId: coreSummary.meetId,
     meetName: coreSummary.meetName,
@@ -718,6 +729,7 @@ export async function executeUnifiedImport({
     achievements: coreSummary.achievements,
     skippedExternalCount,
     mergedProfiles,
+    clubSummary,
   };
 }
 
