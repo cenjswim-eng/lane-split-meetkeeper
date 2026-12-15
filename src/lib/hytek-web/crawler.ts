@@ -37,7 +37,8 @@ export function detectIndexFrameUrl(html: string, base: string): string | null {
       if (u !== base) return u;
     } catch {}
   }
-  if (/<frameset/i.test(html)) {
+  // A browser-rendered copy turns <frameset> into <div data-original-tag="frameset"> and hides the frame address.
+  if (/<frameset|data-original-tag=["']?frameset/i.test(html)) {
     try {
       const u = new URL("evtindex.htm", base).toString();
       if (u !== base) return u;

@@ -88,6 +88,7 @@ import {
   type DetectedMeetClub,
   fetchLinkResilient,
   filterToRoster,
+  isFramesetHtml,
 } from "@/lib/results-link";
 import {
   parseMeet2WebUrl,
@@ -425,7 +426,36 @@ export function UnifiedResultsImportHub({
   };
 
   // 2. EXTRACCIÓN POR ENLACE WEB (ADAEL / FEVEDA)
-  const handleFetchLink = async (targetUrl?: string) => {
+  // Descarga en un solo lote todas las pruebas de un sitio protegido (una página por prueba).
+  const downloadProtectedBatch = async (pages: string[]): Promise<Map<string, string>> => {
+    const found = new Map<string, string>();
+    const { id } = await startBatch({ data: { urls: pages } });
+    if (!id) return found;
+    const keep = (list: { url: string; html: string }[]) => {
+      for (const p of list) if (p.html && pages.includes(p.url)) found.set(p.url, p.html);
+    };
+    // Un torneo de ~140 pruebas tarda varios minutos: esperar hasta 10 y conservar lo ya descargado.
+    for (let tries = 0; tries < 200; tries++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      const st = await batchStatus({ data: { id } });
+      setLinkProgressText(`Descargando pruebas protegidas: ${st.completed}/${st.total || pages.length}...`);
+      keep(st.pages);
+      if (st.status === "failed") break;
+      if (st.status !== "completed") continue;
+      let nextCursor = st.next;
+      while (nextCursor) {
+        const page = await batchStatus({ data: { id, next: nextCursor } });
+        keep(page.pages);
+        nextCursor = page.next;
+      }
+      break;
+    }
+    return found;
+  };
+
+  const handleFetchLink = async (targetUrl?: string, forceBrowser = false) => {
+    const useBrowser = allowBrowser || forceBrowser;
+    if (forceBrowser) setAllowBrowser(true);
     const raw = (targetUrl || linkUrl).trim();
     if (!raw) {
       toast.error("Ingresa una URL válida de resultados (ej. adael.com.ve o natacionvenezuela.com).");
@@ -443,7 +473,7 @@ export function UnifiedResultsImportHub({
 
     const safeFetchLink = (u: string) =>
       fetchLinkResilient(u, fetchLink, {
-        allowBrowser,
+        allowBrowser: useBrowser,
         onProgress: (msg) => setLinkProgressText(msg),
       });
 
@@ -492,12 +522,51 @@ export function UnifiedResultsImportHub({
       } else {
         // Intento prioritario con el motor especializado de crawling de eventos HY-TEK (reutilizando HTML raíz)
         try {
+          // Sitio protegido (p. ej. FEVEDA): localizar el índice y bajar todas las pruebas en un solo lote.
+          let crawlRootHtml = res.html || "";
+          let crawlRootUrl = res.url;
+          let pageCache: Map<string, string> | null = null;
+          let indexInfo: ReturnType<typeof meetIndexInfo> | null = null;
+          if (res.via === "browser") {
+            if (!meetEventPages(crawlRootHtml, crawlRootUrl).length) {
+              const frame =
+                indexFrameUrl(crawlRootHtml, crawlRootUrl) ??
+                (isFramesetHtml(crawlRootHtml) ? new URL("evtindex.htm", crawlRootUrl).toString() : null);
+              if (frame) {
+                setLinkProgressText("Abriendo el índice de pruebas del torneo...");
+                const idx = await safeFetchLink(frame);
+                if (idx.kind === "html" && idx.html) {
+                  crawlRootHtml = idx.html;
+                  crawlRootUrl = frame;
+                }
+              }
+            }
+            const protectedPages = meetEventPages(crawlRootHtml, crawlRootUrl);
+            if (protectedPages.length) {
+              indexInfo = meetIndexInfo(res.html || "", crawlRootHtml);
+              setLinkProgressText(`Descargando ${protectedPages.length} pruebas protegidas...`);
+              pageCache = await downloadProtectedBatch(protectedPages);
+            }
+          }
+          const cache = pageCache;
+
           setLinkProgressText("Analizando pruebas y resultados HY-TEK...");
           const crawl = await crawlHyTekResults(cleanLink, {
-            allowBrowser,
-            prefetchedRootHtml: res.html || "",
-            prefetchedRootUrl: res.url,
+            allowBrowser: useBrowser,
+            prefetchedRootHtml: crawlRootHtml,
+            prefetchedRootUrl: crawlRootUrl,
             onProgress: (p) => setLinkProgressText(p.message),
+            ...(cache && cache.size
+              ? {
+                  fetchFn: async (u: string) => {
+                    const cached = cache.get(u);
+                    if (cached) return cached;
+                    const r = await safeFetchLink(u);
+                    if (r.kind === "html" && r.html) return r.html;
+                    throw new Error("Prueba sin contenido");
+                  },
+                }
+              : {}),
           });
 
           if (crawl.events.length > 0 && (crawl.stats.individualSwims > 0 || crawl.stats.relaySwims > 0)) {
@@ -505,6 +574,12 @@ export function UnifiedResultsImportHub({
             if (urlInfo.meetName) parsed.meet.name = urlInfo.meetName;
             if (urlInfo.year) parsed.meet.startDate = `${urlInfo.year}-01-01`;
             if (urlInfo.course) parsed.meet.course = urlInfo.course;
+            // El índice oficial trae el nombre y las fechas reales del torneo
+            if (indexInfo?.title) parsed.meet.name = indexInfo.title;
+            if (indexInfo?.startDate) {
+              parsed.meet.startDate = indexInfo.startDate;
+              parsed.meet.endDate = indexInfo.endDate ?? indexInfo.startDate;
+            }
 
             setupStagedData(parsed, cleanLink, true);
             toast.success(
@@ -525,7 +600,7 @@ export function UnifiedResultsImportHub({
         for (let depth = 0; depth < 5 && !meetEventPages(indexHtml, indexUrl).length; depth++) {
           const frame =
             indexFrameUrl(indexHtml, indexUrl) ??
-            (/<frameset/i.test(indexHtml) ? new URL("evtindex.htm", indexUrl).toString() : null);
+            (isFramesetHtml(indexHtml) ? new URL("evtindex.htm", indexUrl).toString() : null);
           if (!frame || visited.has(frame)) break;
           visited.add(frame);
           setLinkProgressText("Siguiendo estructura de pruebas del torneo...");
@@ -546,30 +621,11 @@ export function UnifiedResultsImportHub({
 
           if (protectedSite) {
             try {
-              const { id } = await startBatch({ data: { urls: pages } });
-              if (!id) throw new Error("Batch no disponible, usando descarga directa");
-              for (let tries = 0; tries < 120; tries++) {
-                await new Promise((r) => setTimeout(r, 2000));
-                const st = await batchStatus({ data: { id } });
-                setLinkProgressText(`Descargando pruebas protegidas: ${st.completed}/${st.total || pages.length}...`);
-                if (st.status === "failed") break;
-                if (st.status !== "completed") continue;
-                let page = st,
-                  nextCursor = st.next;
-                for (const p of page.pages) {
-                  const idx = pages.indexOf(p.url);
-                  if (idx >= 0 && p.html) htmls[idx] = p.html;
-                }
-                while (nextCursor) {
-                  page = await batchStatus({ data: { id, next: nextCursor } });
-                  for (const p of page.pages) {
-                    const idx = pages.indexOf(p.url);
-                    if (idx >= 0 && p.html) htmls[idx] = p.html;
-                  }
-                  nextCursor = page.next;
-                }
-                break;
-              }
+              const got = await downloadProtectedBatch(pages);
+              pages.forEach((u, i) => {
+                const h = got.get(u);
+                if (h) htmls[i] = h;
+              });
             } catch {
               // fallback a descarga concurrente
             }
@@ -1732,6 +1788,24 @@ export function UnifiedResultsImportHub({
                       <p className="text-xs text-muted-foreground leading-relaxed">
                         <strong>{blockedHostError.hostname}</strong> tiene activa la verificación antibot de Cloudflare, por lo que requiere abrirse en tu navegador personal. Una vez que cargue el torneo, puedes importar <strong>todas las pruebas de golpe</strong> o pegar una prueba individual:
                       </p>
+                      {!allowBrowser && (
+                        <div className="rounded-lg border bg-background p-3 space-y-2">
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            <strong className="text-foreground">Opción automática:</strong> el lector de páginas protegidas abre el torneo completo por ti y
+                            guarda solo a tus atletas registrados. Usa una pequeña cantidad de créditos de tu espacio de trabajo.
+                          </p>
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isFetchingLink}
+                            onClick={() => handleFetchLink(blockedHostError.targetUrl, true)}
+                            className="gap-1.5 font-semibold text-xs"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Leer el torneo automáticamente
+                          </Button>
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <Button
                           type="button"

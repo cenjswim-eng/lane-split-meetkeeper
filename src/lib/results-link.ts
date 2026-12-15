@@ -76,19 +76,33 @@ export function htmlToLines(html: string): string[] {
 /** Spanish Meet Manager pages print times with decimal commas (1:29,14). */
 export const commaTimes = (l: string) => l.replace(/(\d),(\d{2})(?!\d)/g, "$1.$2");
 
+/** True for a Meet Manager frameset page, also when a browser-rendered copy replaced the frame tags. */
+export const isFramesetHtml = (html: string) => /<frameset|data-original-tag=["']?frameset/i.test(html);
+
+/** Web and PDF results print only an age, so their January 1 birth date is an estimate (±1 year), never a hard identity. */
+function estimatedBirthAgrees(a: { key: string; birthDate: string | null }, rosterBirth: string | null) {
+  if (!/^(pdf|web|m2w):/.test(a.key) || !a.birthDate?.endsWith("-01-01") || !rosterBirth) return false;
+  return Math.abs(Number(rosterBirth.slice(0, 4)) - Number(a.birthDate.slice(0, 4))) <= 1;
+}
+
+/** Protected pages sometimes lose accented letters (Pe\uFFFDalver): accept the registered spelling when the rest matches. */
+export function healDamagedName(value: string, registered: string) {
+  const v = value.trim();
+  if (!v.includes("\uFFFD")) return value;
+  const re = new RegExp(`^${v.split("\uFFFD").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".")}`, "i");
+  const ref = registered.trim();
+  return re.test(ref) ? ref.slice(0, [...v].length) : value;
+}
+
 /** Keeps only swims of athletes registered in the roster, adopting the roster identity so imports land on the existing profile. */
 export function filterToRoster(parsed: ParsedFile, roster: RosterAthlete[]) {
   const matched = new Map<string, RosterAthlete>();
   const athletes = parsed.athletes.flatMap((a) => {
     let best: { r: RosterAthlete; score: number } | null = null, ambiguous = false;
     for (const r of roster) {
-      // PDF results only provide an age; their January 1 birth date is an estimate,
-      // not a hard identity conflict when it agrees with the registered birth year.
-      const birthDate = a.key.startsWith("pdf:") && a.birthDate?.endsWith("-01-01") && r.birth_date?.startsWith(a.birthDate.slice(0, 4))
-        ? null
-        : a.birthDate;
-      const candidate = { ...a, birthDate };
-      const { score, conflict } = matchScore(r, { id: a.key, first_name: a.firstName, last_name: a.lastName, birth_date: birthDate, gender: a.gender, federation_id: a.federationId });
+      const birthDate = estimatedBirthAgrees(a, r.birth_date) ? null : a.birthDate;
+      const candidate = { ...a, birthDate, firstName: healDamagedName(a.firstName, r.first_name), lastName: healDamagedName(a.lastName, r.last_name) };
+      const { score, conflict } = matchScore(r, { id: a.key, first_name: candidate.firstName, last_name: candidate.lastName, birth_date: birthDate, gender: a.gender, federation_id: a.federationId });
       if (conflict) continue;
       const final = Math.max(score, truncatedScore(r, candidate));
       if (final >= HIGH_MATCH && (!best || final > best.score)) { best = { r, score: final }; ambiguous = false; }

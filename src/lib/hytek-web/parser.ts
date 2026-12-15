@@ -361,6 +361,25 @@ export function parseHyTekEventHeader(line: string): {
   };
 }
 
+/**
+ * Some Meet Manager pages print only lap times (1:09.37 1:14.88 …) instead of running totals.
+ * When the values add up to the final time (or go down), they are laps: rebuild the cumulative times.
+ */
+export function cumulativeSplits(splits: HyTekWebSplit[], finalMs: number | null): HyTekWebSplit[] {
+  if (splits.length < 2) return splits;
+  const values = splits.map((s) => s.cumulativeMs);
+  const sum = values.reduce((a, b) => a + b, 0);
+  const last = values[values.length - 1] ?? 0;
+  const decreasing = values.some((v, i) => i > 0 && v < (values[i - 1] ?? 0));
+  const laps = finalMs ? Math.abs(sum - finalMs) <= 100 && Math.abs(last - finalMs) > 100 : decreasing;
+  if (!laps) return splits;
+  let total = 0;
+  return splits.map((s) => {
+    total += s.cumulativeMs;
+    return { ...s, lapMs: s.cumulativeMs, cumulativeMs: total };
+  });
+}
+
 /** Parsea una línea de splits y extrae parciales acumulados y por tramo */
 export function parseSplitLine(
   line: string,
@@ -660,7 +679,7 @@ export function parseHyTekEventPage(
       if (r.splits.length > 0) {
         const n = r.splits.length;
         const splitDist = event.distance / n;
-        r.splits = r.splits.map((s, idx) => ({
+        r.splits = cumulativeSplits(r.splits, r.finalMs).map((s, idx) => ({
           ...s,
           distance: Math.round(splitDist * (idx + 1)),
           splitIndex: idx + 1,
@@ -787,7 +806,7 @@ export function parseHyTekEventPage(
       if (rel.splits.length > 0) {
         const n = rel.splits.length;
         const splitDist = event.distance / n;
-        rel.splits = rel.splits.map((s, idx) => ({
+        rel.splits = cumulativeSplits(rel.splits, rel.finalMs).map((s, idx) => ({
           ...s,
           distance: Math.round(splitDist * (idx + 1)),
           splitIndex: idx + 1,
