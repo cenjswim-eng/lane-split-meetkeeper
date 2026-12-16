@@ -22,6 +22,7 @@ import { ShareReport } from '@/components/share-report';
 import { SharedReportManager } from '@/components/shared-report-manager';
 import { RepresentationFilterBar } from '@/components/results/RepresentationFilterBar';
 import { ClubResultsSummaryPanel } from '@/components/results/ClubResultsSummaryPanel';
+import { ClubAiAnalysis } from '@/components/club-ai-analysis';
 import { buildClubGeneralSummaryFromResults } from '@/lib/hytek/clubSummary';
 import {
   buildRepresentationExportRows,
@@ -225,6 +226,13 @@ function Reports() {
           <ClubResultsSummaryPanel
             summary={clubGeneralSummary}
             title="Resumen Completo del Club"
+          />
+          <ClubAiAnalysis
+            key={`${summaryClubId}-${summaryMeetId}`}
+            summary={clubGeneralSummary}
+            athletes={summaryClubId === "all" ? data.athletes : data.athletes.filter((a) => a.club_id === summaryClubId)}
+            results={summaryMeetId === "all" ? data.results : data.results.filter((r) => r.meets?.id === summaryMeetId)}
+            standards={data.standards}
           />
         </TabsContent>
 
