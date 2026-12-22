@@ -12,7 +12,7 @@ import preview from "@/assets/swim-lane-coach-preview.asset.json";
 import { ContactForm } from "@/components/contact-form";
 import { FloatingWhatsApp } from "@/components/public-shell";
 import { trackEvent } from "@/lib/marketing-analytics";
-import { testimonials } from "@/lib/marketing";
+import { testimonials } from "@/data/testimonials";
 import swimmingTraining from "@/assets/swimming-training.webp";
 import demoPanel from "@/assets/demo-panel.webp";
 import summaryVideo from "@/assets/videos/swim-lane-coach-resumen.mp4.asset.json";
@@ -36,7 +36,7 @@ export const Route = createFileRoute("/")({
 
 function WhatsAppButton({ label, className = "", href = plansWhatsAppUrl }: { label: string; className?: string; href?: string }) {
   return (
-    <Button asChild size="lg" className={`min-h-12 h-auto max-w-full whitespace-normal px-6 py-3 text-base shadow-none ${className}`}>
+    <Button asChild variant="outline" size="lg" className={`min-h-12 h-auto max-w-full whitespace-normal px-6 py-3 text-base shadow-none ${className}`}>
       <a href={href} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent('cta_click', {placement: 'home_whatsapp'})}><MessageCircle aria-hidden="true" />{label}<ArrowRight aria-hidden="true" /></a>
     </Button>
   );
@@ -109,10 +109,11 @@ function Index() {
           <nav aria-label="Navegación de inicio" className="flex items-center gap-1 sm:gap-2">
             <Button asChild variant="ghost" className="hidden lg:inline-flex"><a href="#ecosistema">Ecosistema</a></Button>
             <Button asChild variant="ghost" className="hidden lg:inline-flex"><a href="#como-funciona">Cómo funciona</a></Button>
-            <Button asChild variant="ghost" className="hidden sm:inline-flex"><a href="#planes">Planes</a></Button>
-            <Button asChild variant="ghost" className="hidden sm:inline-flex"><a href="#preguntas">Preguntas</a></Button>
-            <Button asChild variant="outline" size="sm" className="min-h-10"><Link to="/dashboard" aria-label="Iniciar sesión"><LogIn aria-hidden="true" /><span className="hidden sm:inline">Iniciar sesión</span></Link></Button>
-            <Button asChild size="sm" className="min-h-10 shadow-none"><a href={plansWhatsAppUrl} target="_blank" rel="noopener noreferrer"><span className="hidden sm:inline">Solicitar acceso</span><span className="sm:hidden">Acceso</span></a></Button>
+            <Button asChild variant="ghost" className="hidden lg:inline-flex"><a href="#planes">Planes</a></Button>
+            <Button asChild variant="ghost" className="hidden lg:inline-flex"><a href="#preguntas">Preguntas</a></Button>
+            <Button asChild variant="ghost" size="sm" className="min-h-10"><Link to="/dashboard" aria-label="Iniciar sesión"><LogIn aria-hidden="true" /><span className="hidden xl:inline">Iniciar sesión</span></Link></Button>
+            <Button asChild variant="ghost" size="sm" className="hidden min-h-10 sm:inline-flex"><a href={plansWhatsAppUrl} target="_blank" rel="noopener noreferrer" aria-label="Consultar por WhatsApp"><MessageCircle aria-hidden="true" /><span className="hidden xl:inline">WhatsApp</span></a></Button>
+            <Button asChild size="sm" className="min-h-10 shadow-none"><Link to="/demo" onClick={() => trackEvent("cta_click", { placement: "home_demo_nav" })}><LayoutDashboard aria-hidden="true" /><span className="hidden xl:inline">Probar Demo Gratis</span><span className="xl:hidden">Demo</span></Link></Button>
           </nav>
         </div>
       </header>
@@ -128,16 +129,13 @@ function Index() {
             <p className="mt-5 max-w-md text-base leading-relaxed text-foreground/90">Importa tus archivos de Meet Manager y Team Manager y mira la progresión de cada nadador en un solo lugar.</p>
             <div className="mt-7 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
               <Button asChild size="lg" className="min-h-12 h-auto max-w-full whitespace-normal px-6 py-3 text-base shadow-none">
-                <Link to="/demo" onClick={() => trackEvent("cta_click", {placement:"home_demo"})}><LayoutDashboard aria-hidden="true" />Probar gratis<ArrowRight aria-hidden="true" /></Link>
+                <Link to="/demo" onClick={() => trackEvent("cta_click", {placement:"home_demo"})}><LayoutDashboard aria-hidden="true" />Probar Demo Gratis (Sin Registro)<ArrowRight aria-hidden="true" /></Link>
               </Button>
-              <Button asChild variant="outline" size="lg" className="min-h-12 h-auto max-w-full whitespace-normal border-border bg-background px-6 py-3 text-base shadow-none hover:bg-muted hover:text-foreground">
-                <a href={plansWhatsAppUrl} target="_blank" rel="noopener noreferrer"><MessageCircle aria-hidden="true" />Solicitar acceso por WhatsApp</a>
+              <Button asChild variant="ghost" size="lg" className="min-h-12 h-auto max-w-full whitespace-normal px-4 py-3 text-sm text-foreground/90 shadow-none">
+                <a href={plansWhatsAppUrl} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent("cta_click", { placement: "home_whatsapp_hero" })}><MessageCircle aria-hidden="true" />Solicitar acceso por WhatsApp</a>
               </Button>
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-2 text-xs text-foreground/80">
-              <span className="mr-1">Compatible con</span>
-              {["HY3", "CL2", "SD3", "ZIP", "MDB"].map((format) => <span key={format} className="rounded border border-border px-2 py-1 font-medium">{format}</span>)}
-            </div>
+            <p className="mt-5 max-w-xl text-xs leading-relaxed text-foreground/80">Compatible con .HY3, .CL2, .SD3, .ZIP y .MDB • Cálculo automático de Puntos AQUA</p>
           </div>
           <figure className="min-w-0 overflow-hidden rounded-lg border border-border bg-card shadow-2xl">
             <div className="flex items-center gap-2 border-b border-border px-4 py-2.5" aria-hidden="true">
@@ -198,7 +196,7 @@ function Index() {
               ))}
             </div>
             <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
-              <Button asChild size="lg" className="min-h-12 h-auto px-6 py-3 text-base shadow-none">
+              <Button asChild variant="ghost" size="lg" className="min-h-12 h-auto px-6 py-3 text-base text-primary shadow-none">
                 <Link to="/demo"><LayoutDashboard aria-hidden="true" />Explorar la demo interactiva en vivo<ArrowRight aria-hidden="true" /></Link>
               </Button>
             </div>
@@ -206,7 +204,7 @@ function Index() {
         </section>
       </LandingReveal>
 
-      {testimonials.length > 0 && <section className="mx-auto max-w-6xl px-6 py-12"><h2 className="text-2xl font-semibold">Clubes que comparten su experiencia</h2><div className="mt-8 grid gap-6 sm:grid-cols-2">{testimonials.map(t=><figure key={t.name} className="border-t pt-5">{t.logo&&<img src={t.logo} alt={`Logo de ${t.club}`} loading="lazy" className="h-16 object-contain"/>}<blockquote className="mt-4">{t.quote}</blockquote><figcaption className="mt-3 text-sm text-muted-foreground">{t.name} · {t.club}</figcaption></figure>)}</div></section>}
+      {testimonials.length > 0 && <section className="mx-auto max-w-6xl px-6 py-12 sm:px-10"><h2 className="text-2xl font-semibold">Clubes que comparten su experiencia</h2><div className="mt-8 grid gap-6 md:grid-cols-3">{testimonials.map(t=><figure key={t.name} className="rounded-lg border border-border bg-card p-6">{t.logo&&<img src={t.logo} alt={`Logo de ${t.club}`} loading="lazy" className="h-16 object-contain"/>}<blockquote className="mt-4 leading-relaxed">{t.quote}</blockquote><figcaption className="mt-3 text-sm text-muted-foreground">{t.name} · {t.club}</figcaption></figure>)}</div></section>}
 
       <LandingReveal>
         <section id="planes" className="border-t border-border bg-card/40">
@@ -214,14 +212,14 @@ function Index() {
             <p className="text-sm font-medium text-primary">Planes y Activación</p>
             <h2 className="mt-3 text-2xl font-semibold sm:text-3xl">Elige el plan que se ajusta a tu club</h2>
             <p className="mt-3 max-w-2xl leading-relaxed text-muted-foreground">Precios y activación coordinados directamente por WhatsApp según el tamaño de tu club y país.</p>
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
+            <div className="mx-auto mt-10 grid max-w-4xl gap-6 md:grid-cols-2">
               {[
-                { name: "Entrenador", text: "Para un entrenador con su grupo de atletas.", benefits: ["Atletas y resultados ilimitados", "Progresión y puntos AQUA", "Marcas mínimas por categoría", "Reportes en PDF y Excel"] },
-                { name: "Club", text: "Para clubes con varios entrenadores y categorías.", benefits: ["Todo lo del plan Entrenador", "Registro completo del club", "Inscripciones y exportación SD3", "Ranking interno del club"] },
-                { name: "Liga o federación", text: "Para organizaciones con varios clubes.", benefits: ["Todo lo del plan Club", "Varios clubes y cuentas", "Soporte prioritario por WhatsApp"] },
-              ].map(({ name, text, benefits }) => (
-                <article key={name} className="landing-feature flex min-w-0 flex-col rounded-lg border border-border bg-card p-6">
-                  <h3 className="text-xl font-semibold">{name}</h3>
+                { name: "Entrenador", text: "Para un entrenador con su grupo de atletas.", benefits: ["Gestión ilimitada de atletas y tiempos", "Seguimiento y puntos AQUA", "Mínimas por categoría y piscina", "Reportes en PDF y Excel"] },
+                { name: "Club", featured: true, text: "Para clubes con varios entrenadores y categorías.", benefits: ["Todo lo del Plan Entrenador", "Registro, asistencia y documentos del club", "Inscripciones y exportación Hy-Tek", "Rankings y reportes por club, asociación y estado"] },
+              ].map(({ name, text, benefits, featured }) => (
+                <article key={name} className={`landing-feature relative flex min-w-0 flex-col rounded-lg border bg-card p-6 ${featured ? "landing-plan-featured border-primary" : "border-border"}`}>
+                  {featured && <span className="mb-4 w-fit rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground">Más Popular</span>}
+                  <h3 className="text-xl font-semibold">Plan {name}</h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{text}</p>
                   <p className="time mt-4 text-lg font-semibold text-primary">Consulta tu plan</p>
                   <ul className="mt-4 flex-1 space-y-2 text-sm text-muted-foreground">
@@ -231,6 +229,7 @@ function Index() {
                 </article>
               ))}
             </div>
+            <p className="mx-auto mt-8 max-w-4xl text-sm leading-relaxed text-muted-foreground">¿Representas una liga o federación? <a href={planWhatsAppUrl("Liga o federación")} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">Consulta por WhatsApp una solución para varios clubes.</a></p>
 
             <div className="mt-12 rounded-xl border border-border bg-background p-6 sm:p-8">
               <h3 className="text-lg font-semibold sm:text-xl">Activación sencilla en 3 pasos</h3>

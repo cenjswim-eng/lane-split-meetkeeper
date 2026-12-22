@@ -258,9 +258,15 @@
 .landing-reveal-visible .landing-feature:nth-child(4) { animation-delay: 270ms; }
 .landing-reveal-visible .landing-feature:nth-child(n+5) { animation-delay: 360ms; }
 @keyframes landing-shine { 0%, 60% { transform: translateX(-120%); } 100% { transform: translateX(120%); } }
+.landing .landing-plan-featured { border-color: var(--primary); box-shadow: var(--landing-glow); }
+@media (min-width: 768px) {
+  .landing .landing-plan-featured { transform: scale(1.02); }
+  .landing .landing-plan-featured:hover { transform: translateY(-5px) scale(1.02); }
+}
 @media (prefers-reduced-motion: reduce) {
   .landing-feature, .landing figure, .landing a { transition: none; }
   .landing-feature::before, .landing a::after { display: none; }
   .landing-feature:hover, .landing figure:hover { transform: none; }
   .landing-reveal-visible .landing-feature { animation: none; }
+  .landing .landing-plan-featured, .landing .landing-plan-featured:hover { transform: none; }
 }

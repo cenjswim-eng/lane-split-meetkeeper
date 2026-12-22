@@ -15,4 +15,3 @@ export const faq = [
  ['¿Puedo usarlo en el teléfono?','Sí. Puedes explorar fichas, generar y previsualizar PDF, descargar archivos o usar el menú de compartir del teléfono cuando esté disponible.'],
  ['¿Quién puede ver los registros y reportes?','Cada cuenta accede a sus propios registros. Un reporte se comparte únicamente con confirmación del entrenador, mediante una copia seleccionada y un enlace con vigencia y revocación; quien lo reciba podrá leer esa copia.']
 ] as const;
-export const testimonials: {name:string;club:string;quote:string;logo?:string}[]=[];

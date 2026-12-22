@@ -18,6 +18,8 @@ import { Route as ComoFuncionaRouteImport } from './routes/como-funciona'
 import { Route as ContactoRouteImport } from './routes/contacto'
 import { Route as DemoRouteImport } from './routes/demo'
 import { Route as FuncionesRouteImport } from './routes/funciones'
+import { Route as GestionClubesNatacionRouteImport } from './routes/gestion-clubes-natacion'
+import { Route as ImportarArchivosHytekRouteImport } from './routes/importar-archivos-hytek'
 import { Route as ParaClubesRouteImport } from './routes/para-clubes'
 import { Route as ParaEntrenadoresRouteImport } from './routes/para-entrenadores'
 import { Route as PreguntasFrecuentesRouteImport } from './routes/preguntas-frecuentes'
@@ -96,6 +98,16 @@ const DemoRoute = DemoRouteImport.update({
 const FuncionesRoute = FuncionesRouteImport.update({
   id: '/funciones',
   path: '/funciones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GestionClubesNatacionRoute = GestionClubesNatacionRouteImport.update({
+  id: '/gestion-clubes-natacion',
+  path: '/gestion-clubes-natacion',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImportarArchivosHytekRoute = ImportarArchivosHytekRouteImport.update({
+  id: '/importar-archivos-hytek',
+  path: '/importar-archivos-hytek',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ParaClubesRoute = ParaClubesRouteImport.update({
@@ -287,6 +299,8 @@ export interface FileRoutesByFullPath {
   '/contacto': typeof ContactoRoute
   '/demo': typeof DemoRoute
   '/funciones': typeof FuncionesRoute
+  '/gestion-clubes-natacion': typeof GestionClubesNatacionRoute
+  '/importar-archivos-hytek': typeof ImportarArchivosHytekRoute
   '/para-clubes': typeof ParaClubesRoute
   '/para-entrenadores': typeof ParaEntrenadoresRoute
   '/preguntas-frecuentes': typeof PreguntasFrecuentesRoute
@@ -331,6 +345,8 @@ export interface FileRoutesByTo {
   '/contacto': typeof ContactoRoute
   '/demo': typeof DemoRoute
   '/funciones': typeof FuncionesRoute
+  '/gestion-clubes-natacion': typeof GestionClubesNatacionRoute
+  '/importar-archivos-hytek': typeof ImportarArchivosHytekRoute
   '/para-clubes': typeof ParaClubesRoute
   '/para-entrenadores': typeof ParaEntrenadoresRoute
   '/preguntas-frecuentes': typeof PreguntasFrecuentesRoute
@@ -378,6 +394,8 @@ export interface FileRoutesById {
   '/contacto': typeof ContactoRoute
   '/demo': typeof DemoRoute
   '/funciones': typeof FuncionesRoute
+  '/gestion-clubes-natacion': typeof GestionClubesNatacionRoute
+  '/importar-archivos-hytek': typeof ImportarArchivosHytekRoute
   '/para-clubes': typeof ParaClubesRoute
   '/para-entrenadores': typeof ParaEntrenadoresRoute
   '/preguntas-frecuentes': typeof PreguntasFrecuentesRoute
@@ -425,6 +443,8 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/demo'
     | '/funciones'
+    | '/gestion-clubes-natacion'
+    | '/importar-archivos-hytek'
     | '/para-clubes'
     | '/para-entrenadores'
     | '/preguntas-frecuentes'
@@ -469,6 +489,8 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/demo'
     | '/funciones'
+    | '/gestion-clubes-natacion'
+    | '/importar-archivos-hytek'
     | '/para-clubes'
     | '/para-entrenadores'
     | '/preguntas-frecuentes'
@@ -515,6 +537,8 @@ export interface FileRouteTypes {
     | '/contacto'
     | '/demo'
     | '/funciones'
+    | '/gestion-clubes-natacion'
+    | '/importar-archivos-hytek'
     | '/para-clubes'
     | '/para-entrenadores'
     | '/preguntas-frecuentes'
@@ -562,6 +586,8 @@ export interface RootRouteChildren {
   ContactoRoute: typeof ContactoRoute
   DemoRoute: typeof DemoRoute
   FuncionesRoute: typeof FuncionesRoute
+  GestionClubesNatacionRoute: typeof GestionClubesNatacionRoute
+  ImportarArchivosHytekRoute: typeof ImportarArchivosHytekRoute
   ParaClubesRoute: typeof ParaClubesRoute
   ParaEntrenadoresRoute: typeof ParaEntrenadoresRoute
   PreguntasFrecuentesRoute: typeof PreguntasFrecuentesRoute
@@ -638,6 +664,20 @@ declare module '@tanstack/react-router' {
       path: '/funciones'
       fullPath: '/funciones'
       preLoaderRoute: typeof FuncionesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gestion-clubes-natacion': {
+      id: '/gestion-clubes-natacion'
+      path: '/gestion-clubes-natacion'
+      fullPath: '/gestion-clubes-natacion'
+      preLoaderRoute: typeof GestionClubesNatacionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/importar-archivos-hytek': {
+      id: '/importar-archivos-hytek'
+      path: '/importar-archivos-hytek'
+      fullPath: '/importar-archivos-hytek'
+      preLoaderRoute: typeof ImportarArchivosHytekRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/para-clubes': {
@@ -963,6 +1003,8 @@ const rootRouteChildren: RootRouteChildren = {
   ContactoRoute: ContactoRoute,
   DemoRoute: DemoRoute,
   FuncionesRoute: FuncionesRoute,
+  GestionClubesNatacionRoute: GestionClubesNatacionRoute,
+  ImportarArchivosHytekRoute: ImportarArchivosHytekRoute,
   ParaClubesRoute: ParaClubesRoute,
   ParaEntrenadoresRoute: ParaEntrenadoresRoute,
   PreguntasFrecuentesRoute: PreguntasFrecuentesRoute,
