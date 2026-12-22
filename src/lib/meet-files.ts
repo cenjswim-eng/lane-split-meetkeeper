@@ -12,6 +12,7 @@ import {
   type RepresentationFilterOptions,
 } from "@/lib/hytek/representationFilter";
 import type { ReportBrand } from './report-brand';
+import { assertHyTekExport, markHyTekVerified } from "@/lib/hytek/export-preflight";
 
 export async function exportMeet(meet: { id: string; name: string; location: string | null; start_date: string | null; end_date: string | null; course: string }) {
   const data = [];
@@ -30,7 +31,8 @@ export async function exportMeet(meet: { id: string; name: string; location: str
       return [{ ...r, athlete: { ...r.athletes, team_code: t?.code ?? null }, event: r.events }];
     });
   const text = buildSd3(meet, rows, [...teams].map(([code, name]) => ({ code, name })), "results");
-  return new File([encodeWindows1252(text)], exportFilename(meet.name, "_resultados.sd3"), { type: "application/octet-stream" });
+  const checked = assertHyTekExport(text, exportFilename(meet.name, "_resultados.sd3"), "sd3");
+  return markHyTekVerified(new File([encodeWindows1252(text)], exportFilename(meet.name, "_resultados.sd3"), { type: "application/octet-stream" }), checked.lines);
 }
 
 export async function reportRows(

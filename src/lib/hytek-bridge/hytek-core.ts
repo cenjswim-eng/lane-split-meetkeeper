@@ -1,3 +1,4 @@
+import { calculateHyTekChecksum } from "@/lib/hytek/export-preflight";
 /**
  * Núcleo puro de parsers y exportadores Hy-Tek (EV3, HYV, HY3, CL2/SD3, STD).
  * Sin dependencias externas ni alias `@/`, compatible tanto con Vite/React como con Node directo.
@@ -169,18 +170,7 @@ export function sanitizeHyTekAscii(
  * Algoritmo estándar Hy-Tek (HY3) de checksum de 2 dígitos sobre los primeros 128 caracteres.
  */
 export function computeHy3Checksum(line128: string): string {
-  const padded = line128.padEnd(128, " ").slice(0, 128);
-  let evenSum = 0;
-  let oddSum = 0;
-  for (let i = 0; i < 128; i++) {
-    const code = padded.charCodeAt(i);
-    if (i % 2 === 0) evenSum += code;
-    else oddSum += 2 * code;
-  }
-  const value = Math.floor((evenSum + oddSum) / 21) + 205;
-  const tens = Math.floor((value % 100) / 10);
-  const ones = value % 10;
-  return `${ones}${tens}`;
+  return calculateHyTekChecksum(line128);
 }
 
 export function decodeWindows1252(bytes: Uint8Array | ArrayBuffer): string {

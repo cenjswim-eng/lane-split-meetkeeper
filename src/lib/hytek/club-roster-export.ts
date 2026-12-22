@@ -2,6 +2,7 @@ import { calculateHy3Checksum, encodeWindows1252 } from "@/lib/swim-io/exporters
 import { ageAtDec31 } from "@/lib/swim";
 import { exportFilename, createZipFile, zipExport } from "@/lib/file-delivery";
 import JSZip from "jszip";
+import { assertHyTekExport, markHyTekVerified } from "./export-preflight";
 
 export type ClubExportInfo = {
   code: string;
@@ -301,16 +302,18 @@ export async function exportClubRosterFile(
 
   if (format === "cl2" || format === "sd3") {
     const text = buildClubRosterSdif(club, athletes, options);
+    const checked = assertHyTekExport(text, `${baseName}.${format}`, format);
     const blob = new Blob([encodeWindows1252(text)], { type: "application/octet-stream" });
     const file = new File([blob], `${baseName}.${format}`, { type: "application/octet-stream" });
-    return file;
+    return markHyTekVerified(file, checked.lines);
   }
 
   if (format === "hy3") {
     const text = buildClubRosterHy3(club, athletes, options);
+    const checked = assertHyTekExport(text, `${baseName}.hy3`, "hy3");
     const blob = new Blob([encodeWindows1252(text)], { type: "application/octet-stream" });
     const file = new File([blob], `${baseName}.hy3`, { type: "application/octet-stream" });
-    return file;
+    return markHyTekVerified(file, checked.lines);
   }
 
   // ZIP packaging: produces complete package with CL2 + HY3 + SD3 + LEEME inside a single zip

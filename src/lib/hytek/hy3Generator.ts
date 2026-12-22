@@ -1,4 +1,5 @@
 // src/lib/hytek/hy3Generator.ts
+import { buildHy3Line, sanitizeHyTekText } from './export-preflight';
 
 export interface Athlete {
   id: string;
@@ -89,14 +90,26 @@ export interface Hytek0050RelaySwimmerRow {
 }
 
 function hy3Ascii(raw: string | null | undefined, stripCommas = false): string {
-  if (!raw) return '';
-  let s = raw
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[\r\n\t]+/g, ' ')
-    .replace(/[^\x20-\x7e]/g, '');
-  if (stripCommas) s = s.replace(/,/g, ' ');
-  return s.replace(/\s+/g, ' ').trim();
+  return sanitizeHyTekText(raw, { stripCommas });
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isIsoDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+/** Entero dentro de rango o el valor por defecto: nunca "undefined" ni "NaN" en el archivo. */
+function hy3Int(value: unknown, fallback: number, max: number): number {
+  const n = typeof value === 'number' ? Math.trunc(value) : Number.NaN;
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : fallback;
+}
+
+function hy3TeamCode(raw: string | null | undefined): string {
+  const code = hy3Ascii(raw).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+  if (!code) throw new Error('El club necesita un código de hasta cinco letras o números para exportar a Hy-Tek.');
+  return code;
 }
 
 /**
@@ -125,8 +138,8 @@ function formatHy3Date(isoDate: string): string {
  * Formatea milisegundos a segundos con 2 decimales en 8 caracteres (ej. 62450 -> "   62.45")
  * Hy-Tek usa el campo E1 cols 43..50 (ancho 8) seguido del curso en col 51.
  */
-function formatHy3Time(ms: number | null): string {
-  if (ms === null || ms <= 0) return '    0.00';
+function formatHy3Time(ms: number | null | undefined): string {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return '    0.00';
   const seconds = (ms / 1000).toFixed(2);
   return seconds.padStart(8, ' ');
 }
@@ -135,24 +148,7 @@ function formatHy3Time(ms: number | null): string {
  * Algoritmo oficial de Checksum HY3 (2 dígitos invertidos al final de 128 chars)
  */
 export function appendHy3Checksum(line128: string): string {
-  const padded = line128.padEnd(128, ' ').slice(0, 128);
-  let sumEven = 0;
-  let sumOdd = 0;
-
-  for (let i = 0; i < 128; i++) {
-    const code = padded.charCodeAt(i);
-    if (i % 2 === 0) {
-      sumEven += code;
-    } else {
-      sumOdd += code;
-    }
-  }
-
-  const total = Math.floor((sumEven + 2 * sumOdd) / 21) + 205;
-  const lastTwo = String(total).slice(-2).padStart(2, '0');
-  const reversedChecksum = lastTwo[1] + lastTwo[0];
-
-  return padded + reversedChecksum;
+  return buildHy3Line(line128);
 }
 
 /**
@@ -160,7 +156,16 @@ export function appendHy3Checksum(line128: string): string {
  */
 export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): string {
   const lines: string[] = [];
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toISOString().slice(0, 10);
+
+  // Datos obligatorios: se detiene aquí con un mensaje claro en vez de escribir "undefined" en el archivo.
+  if (!hy3Ascii(meet.name)) throw new Error('La competencia necesita un nombre para exportar a Hy-Tek.');
+  if (!isIsoDate(meet.startDate)) throw new Error('La competencia necesita una fecha de inicio válida para exportar a Hy-Tek.');
+  if (!['L', 'S', 'Y'].includes(meet.course)) throw new Error('La competencia necesita una piscina válida (L, S o Y) para exportar a Hy-Tek.');
+  const endDate = isIsoDate(meet.endDate) ? meet.endDate : meet.startDate;
+  const ageUpDate = isIsoDate(meet.ageUpDate) ? meet.ageUpDate : `${meet.startDate.slice(0, 4)}-12-31`;
+  const teamCode = hy3TeamCode(meet.teamCode);
+  const teamName = hy3Ascii(meet.teamName).slice(0, 30) || teamCode;
 
   // A1: Cabecera de archivo (02 = Meet Entries)
   const a1 =
@@ -180,8 +185,8 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
     hy3Ascii(meet.name).slice(0, 45).padEnd(45, ' ') +
     hy3Ascii(meet.location).slice(0, 45).padEnd(45, ' ') +
     formatHy3Date(meet.startDate) +
-    formatHy3Date(meet.endDate) +
-    formatHy3Date(meet.ageUpDate);
+    formatHy3Date(endDate) +
+    formatHy3Date(ageUpDate);
   lines.push(appendHy3Checksum(b1));
 
   // B2: Configuración de Piscina
@@ -191,8 +196,8 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
   // C1: Datos del Club
   const c1 =
     'C1' +
-    hy3Ascii(meet.teamCode).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5).padEnd(5, ' ') +
-    hy3Ascii(meet.teamName).slice(0, 30).padEnd(30, ' ');
+    teamCode.padEnd(5, ' ') +
+    teamName.padEnd(30, ' ');
   lines.push(appendHy3Checksum(c1));
 
   // Agrupar inscripciones por atleta
@@ -205,8 +210,13 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
 
   let athleteCounter = 1;
   for (const [, athleteEntries] of byAthlete) {
-    const ath = athleteEntries[0].athlete;
-    const age = calculateAgeUp(ath.birthDate, meet.ageUpDate);
+    const ath = athleteEntries[0]?.athlete;
+    if (!ath) continue;
+    const label = `${hy3Ascii(ath.lastName)}, ${hy3Ascii(ath.firstName)}`;
+    if (!hy3Ascii(ath.lastName) || !hy3Ascii(ath.firstName)) throw new Error('Hay un atleta sin nombre o apellido; complétalo antes de exportar a Hy-Tek.');
+    if (ath.gender !== 'M' && ath.gender !== 'F') throw new Error(`${label}: completa el sexo antes de exportar a Hy-Tek.`);
+    if (!isIsoDate(ath.birthDate)) throw new Error(`${label}: completa la fecha de nacimiento antes de exportar a Hy-Tek.`);
+    const age = hy3Int(calculateAgeUp(ath.birthDate, ageUpDate), 0, 99);
     const athNum = String(athleteCounter++).padStart(5, ' ');
     const cleanLast = hy3Ascii(ath.lastName, true).slice(0, 20);
     const cleanFirst = hy3Ascii(ath.firstName, true).slice(0, 20);
@@ -228,21 +238,26 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
 
     // E1: Inscripciones individuales del atleta (cols estándar: distance 16..21, stroke 22, ages 23..28, ev 39..42, time 43..50, course 51)
     for (const ev of athleteEntries) {
+      if (!Number.isInteger(ev.distance) || ev.distance <= 0 || ev.distance > 99999) throw new Error(`${label}: una prueba no tiene distancia válida.`);
+      if (!['A', 'B', 'C', 'D', 'E'].includes(ev.stroke)) throw new Error(`${label}: una prueba no tiene estilo válido.`);
+      if (!Number.isInteger(ev.eventNumber) || ev.eventNumber <= 0 || ev.eventNumber > 9999) throw new Error(`${label}: una prueba no tiene número de evento de Meet Manager.`);
+      const evGender = ['M', 'F', 'X'].includes(ev.gender) ? ev.gender : ath.gender;
+      const seedCourse = ['L', 'S', 'Y'].includes(ev.seedCourse) ? ev.seedCourse : meet.course;
       const e1 =
         'E1' +
         ath.gender +
         athNum +
         cleanLast.slice(0, 5).padEnd(5, ' ') +
-        ev.gender +
-        ev.gender +
+        evGender +
+        evGender +
         String(ev.distance).padStart(6, ' ') +
         ev.stroke +
-        String(ev.minAge).padStart(3, ' ') +
-        String(ev.maxAge).padStart(3, ' ') +
+        String(hy3Int(ev.minAge, 0, 109)).padStart(3, ' ') +
+        String(hy3Int(ev.maxAge, 109, 109)).padStart(3, ' ') +
         ' '.repeat(10) +
         String(ev.eventNumber).padStart(4, ' ') +
         formatHy3Time(ev.seedTimeMs) +
-        ev.seedCourse;
+        seedCourse;
       lines.push(appendHy3Checksum(e1));
     }
   }
@@ -277,7 +292,7 @@ export function generateHy3FromSchema0050(params: {
     endDate: meet.end_date,
     ageUpDate: meet.age_up_date,
     course: meet.course,
-    teamCode: teamCode.toUpperCase().slice(0, 5),
+    teamCode: hy3TeamCode(teamCode),
     teamName,
   };
 
@@ -309,17 +324,20 @@ export function generateHy3FromSchema0050(params: {
     const ev = eventMap.get(rel.event_id);
     if (!ev) continue;
     const seedCourse = rel.seed_course ?? meet.course;
+    if (!Number.isInteger(ev.distance) || ev.distance <= 0) throw new Error('Un relevo no tiene distancia válida.');
+    if (!Number.isInteger(ev.event_number) || ev.event_number <= 0) throw new Error('Un relevo no tiene número de evento de Meet Manager.');
+    const relGender = ['M', 'F', 'X'].includes(ev.gender) ? ev.gender : 'X';
     const f1 =
       'F1' +
       club5 +
-      (rel.team_letter || 'A').slice(0, 1).toUpperCase() +
+      (hy3Ascii(rel.team_letter).toUpperCase().replace(/[^A-Z]/g, '').slice(0, 1) || 'A') +
       ' '.repeat(4) +
-      ev.gender +
-      ev.gender +
+      relGender +
+      relGender +
       String(ev.distance).padStart(6, ' ') +
       (ev.stroke === 'E' ? 'E' : 'A') +
-      String(ev.min_age ?? 0).padStart(3, ' ') +
-      String(ev.max_age ?? 99).padStart(3, ' ') +
+      String(hy3Int(ev.min_age, 0, 109)).padStart(3, ' ') +
+      String(hy3Int(ev.max_age, 109, 109)).padStart(3, ' ') +
       ' '.repeat(10) +
       String(ev.event_number).padStart(4, ' ') +
       formatHy3Time(rel.seed_time_ms ?? null) +
@@ -335,9 +353,10 @@ export function generateHy3FromSchema0050(params: {
       let f3 = 'F3';
       for (const leg of batch) {
         const sw = getAthlete(leg.athlete_id);
-        const g = sw?.gender ?? 'M';
+        if (!sw) throw new Error('Un relevo incluye un nadador que ya no está en la plantilla; revísalo antes de exportar.');
+        const g = sw.gender === 'F' ? 'F' : 'M';
         const code = String(leg.leg_order).padStart(5, ' ');
-        const nm = sw ? `${sw.lastName},${sw.firstName}`.slice(0, 20).padEnd(20, ' ') : ''.padEnd(20, ' ');
+        const nm = `${hy3Ascii(sw.lastName, true)},${hy3Ascii(sw.firstName, true)}`.slice(0, 20).padEnd(20, ' ');
         f3 += `${g}${code}${nm}`;
       }
       extraLines.push(appendHy3Checksum(f3));

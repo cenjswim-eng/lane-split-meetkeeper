@@ -3,7 +3,8 @@
  * `{TEAM_CODE}-Entries-{MEET_NAME}-{DATE}.zip`
  */
 
-import JSZip from "jszip";
+import { assertHyTekExport } from "./export-preflight";
+import { packageHyTekZip } from "./export-zip";
 import {
   generateHy3File,
   generateHy3FromSchema0050,
@@ -65,17 +66,14 @@ export async function packageHy3AsOfficialZip(params: {
   const hy3Filename = `${team}-Entries.hy3`;
   const zipFilename = buildOfficialHyTekZipFilename(team, params.meetName, params.meetDate);
 
-  const zip = new JSZip();
-  zip.file(hy3Filename, encodeWindows1252(params.hy3Content), { date: new Date() });
-
-  const blob = await zip.generateAsync({
-    type: "blob",
-    compression: "DEFLATE",
-    compressionOptions: { level: 6 },
-  });
+  // Validación previa: si una sola línea falla, no se crea el .zip.
+  assertHyTekExport(params.hy3Content, hy3Filename, "hy3");
+  const zipFile = await packageHyTekZip(zipFilename, [
+    { name: hy3Filename, data: encodeWindows1252(params.hy3Content) },
+  ]);
 
   return {
-    zipFile: new File([blob], zipFilename, { type: "application/zip" }),
+    zipFile,
     hy3Filename,
     zipFilename,
   };

@@ -1,6 +1,7 @@
 import { buildMeetManagerEntries } from '@/lib/hytek/meet-manager-entries';
 import type { ExportRow } from '@/lib/hytek/sdif';
 import { formatMsToSwimTime } from './encodingAndTime';
+import { assertHyTekExport } from '@/lib/hytek/export-preflight';
 type Meet = { name: string; location: string | null; start_date: string | null; end_date: string | null; course: string };
 type Club = { code: string; name: string };
 /** HY-Tek checksum: weighted ASCII/CP1252 sum, divide by 21, add 205; reversed last two digits. */
@@ -23,7 +24,9 @@ export function encodeWindows1252(text: string): Uint8Array<ArrayBuffer> {
  }));
 }
 export function exportToSd3(meet: Meet, club: Club, entries: ExportRow[]) {
- return new Blob([encodeWindows1252(buildMeetManagerEntries(meet,entries,[club]))],{type:'application/octet-stream'});
+ const bytes=encodeWindows1252(buildMeetManagerEntries(meet,entries,[club]));
+ assertHyTekExport(bytes,'inscripciones.sd3','sd3');
+ return new Blob([bytes],{type:'application/octet-stream'});
 }
 const date = (iso: string | null) => iso ? `${iso.slice(5,7)}${iso.slice(8,10)}${iso.slice(0,4)}` : '';
 export function exportToHy3(meet: Meet, club: Club, entries: ExportRow[], teams: Club[] = [club]) {
@@ -73,5 +76,7 @@ export function exportToHy3(meet: Meet, club: Club, entries: ExportRow[], teams:
   for(const e of group) lines.push(record('E1',[[4,5,String(id).padStart(5)],[14,1,e.event.gender??a.gender??''],[16,6,String(e.event.distance).padStart(6)],[22,1,'ABCDE'[e.event.stroke-1]??''],[23,3,String(e.event.min_age??0).padStart(3)],[26,3,String(e.event.max_age??0).padStart(3)],[39,4,e.event.event_number??''],[43,8,formatMsToSwimTime(e.seed_time_ms).padStart(8)],[51,1,course]]));
  }
  }
- return new Blob([encodeWindows1252(lines.join('\r\n')+'\r\n')],{type:'application/octet-stream'});
+ const bytes=encodeWindows1252(lines.join('\r\n')+'\r\n');
+ assertHyTekExport(bytes,'inscripciones.hy3','hy3');
+ return new Blob([bytes],{type:'application/octet-stream'});
 }

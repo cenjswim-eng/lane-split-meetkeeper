@@ -79,3 +79,4 @@
 - [x] Comprobar archivos, cancelación y exportación autenticada; selección real de WhatsApp pendiente de prueba en teléfono.
 - [x] Unificar el nombre «Natacion pro» en pantallas, metadatos, correos y exportaciones, manteniendo el dominio y el subtítulo; inicio, acceso y exportación PDF con sesión real verificados; 16 pruebas pasan.
 - [x] Buscar y traspasar historial (copias con club anterior, revisión, deshacer).
+- [x] Auditar la exportación Hy-Tek (.zip/.hy3/.sd3/.cl2): validador previo con línea y motivo, saneado ASCII, checksum único, ZIP en raíz con nombres seguros y descarga detenida si hay errores; corregidos datos vacíos en inscripciones HY3, tildes en relevos y resultados HY3, y columnas de puesto, puntos y parciales en resultados SD3. 23 pruebas nuevas. Sin comprobar: importación real en Meet Manager / Team Manager; la plantilla de club SDIF y siete pruebas antiguas de lectura siguen fallando desde antes.

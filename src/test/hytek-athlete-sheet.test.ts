@@ -175,7 +175,8 @@ describe("Hy-Tek Athlete Sheet Compatibility & Exporters", () => {
     const extracted = await extractAllSwimFilesFromZip(zipBytes);
     expect(extracted.map((f) => f.name)).toEqual(["Entries_JSWIM_2026.hy3"]);
 
-    const exportedFile = new File(["A1\r\n"], "folder/Entries JSWIM 2026.hy3", { type: "application/octet-stream" });
+    const rosterLine = (data: string) => { const d = data.padEnd(128); return d + calculateHy3Checksum(d); };
+    const exportedFile = new File([`${rosterLine("A101Swim Lane Coach")}\r\n${rosterLine("C1JSWIMClub de prueba")}\r\n`], "folder/Entries JSWIM 2026.hy3", { type: "application/octet-stream" });
     const zipped = await zipExport(exportedFile);
     expect(zipped.name).toBe("Entries_JSWIM_2026.zip");
     const parsedZip = await JSZip.loadAsync(await zipped.arrayBuffer());

@@ -1,4 +1,4 @@
-import JSZip from "jszip";
+import { packageHyTekZip } from "@/lib/hytek/export-zip";
 import {
   buildCompleteHy3Text,
   buildEv3SetupText,
@@ -41,21 +41,12 @@ export {
   calculateAgeUp,
 };
 
+/** Archivos en la raíz del .zip, DEFLATE y validación Hy-Tek antes de crear el paquete. */
 async function createZipArchiveFile(
   zipFilename: string,
   entries: { name: string; data: Uint8Array }[]
 ): Promise<File> {
-  const zip = new JSZip();
-  for (const entry of entries) {
-    const bareName = entry.name.split(/[\\/]/).pop() || entry.name;
-    zip.file(bareName, entry.data, { date: new Date() });
-  }
-  const blob = await zip.generateAsync({
-    type: "blob",
-    compression: "DEFLATE",
-    compressionOptions: { level: 6 },
-  });
-  return new File([blob], zipFilename, { type: "application/zip" });
+  return packageHyTekZip(zipFilename, entries);
 }
 
 /**

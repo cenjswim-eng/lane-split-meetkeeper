@@ -9,10 +9,12 @@ import {
   createZipFile,
   fileToArrayBuffer,
 } from "@/lib/file-delivery";
+import { markHyTekVerified } from "@/lib/hytek/export-preflight";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-function prepared() { return new File(["A0 swimming"], "competencia.sd3", { type: "application/octet-stream" }); }
+// Archivo ya validado al prepararse: se entrega de inmediato, sin volver a leerlo.
+function prepared() { return markHyTekVerified(new File([`${"A01".padEnd(160)}\r\n${"Z01".padEnd(160)}\r\n`], "competencia.sd3", { type: "application/octet-stream" }), 2); }
 
 describe("mobile file delivery", () => {
   it("passes the prepared file to native sharing immediately without exposing a public link", async () => {
@@ -54,7 +56,7 @@ describe("mobile file delivery", () => {
     expect(revoke).toHaveBeenCalledWith("blob:export");
   });
   it("wraps SD3 unchanged in a shareable ZIP", async () => {
-    const content = "A0 swimming\r\nZ0";
+    const content = `${"A01".padEnd(160)}\r\n${"Z01".padEnd(160)}\r\n`;
     const file = new File([content], "competencia.sd3");
     Object.defineProperty(file, "arrayBuffer", { value: async () => new TextEncoder().encode(content).buffer });
     const archive = await zipExport(file);

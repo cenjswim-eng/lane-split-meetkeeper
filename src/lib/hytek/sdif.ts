@@ -281,9 +281,10 @@ export function buildSd3(
           [106, 1, prelimTime ? rowCourse : " "],
           [116, 8, finalsTime, true],
           [124, 1, finalsTime ? rowCourse : " "],
-          [129, 3, prelimPlace, true],
-          [132, 3, finalsPlace, true],
-          [135, 4, points, true],
+          // SDIF v3: puesto de eliminatoria 133-135, puesto de final 136-138, puntos 139-142.
+          [133, 3, prelimPlace, true],
+          [136, 3, finalsPlace, true],
+          [139, 4, points, true],
         ])
       );
       totalDRecords++;
@@ -298,14 +299,16 @@ export function buildSd3(
           const splitNumber = Math.floor(i / 10) + 1;
           lines.push(
             sdifLine("G0", [
-              [14, 28, `${a.last_name}, ${a.first_name}`],
-              [42, 12, (a.federation_id ?? "").replace(/[^A-Za-z0-9]/g, "")],
-              [54, 1, String(splitNumber)],
-              [55, 2, String(totalSplits), true],
-              [57, 4, String(interval), true],
-              [61, 1, "C"],
-              [62, chunk.length, chunk],
-              [142, 1, isPrelim ? "P" : "F"],
+              // SDIF v3 G0: nombre 16-43, ID 44-55, secuencia 56, total 57-58,
+              // distancia 59-62, código 63, tiempos desde 64 (8 c/u), ronda 144.
+              [16, 28, `${a.last_name}, ${a.first_name}`],
+              [44, 12, (a.federation_id ?? "").replace(/[^A-Za-z0-9]/g, "")],
+              [56, 1, String(splitNumber)],
+              [57, 2, String(totalSplits), true],
+              [59, 4, String(interval), true],
+              [63, 1, "C"],
+              [64, chunk.length, chunk],
+              [144, 1, isPrelim ? "P" : "F"],
             ])
           );
           totalGRecords++;

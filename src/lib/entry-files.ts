@@ -6,6 +6,7 @@ import { entriesPdf, type ReportRow } from "@/lib/reports";
 import { eventLabel, ageAtDec31 } from "@/lib/swim";
 import { exportToHy3, encodeWindows1252 } from '@/lib/swim-io/exporters';
 import type { ReportBrand } from './report-brand';
+import { assertHyTekExport, markHyTekVerified } from '@/lib/hytek/export-preflight';
 
 type CoachData = Awaited<ReturnType<typeof coachQuery.queryFn & {}>>;
 export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "hy3" | "pdf", clubId?: string,brand?:ReportBrand) {
@@ -32,7 +33,8 @@ export function prepareEntries(data: CoachData, meetId: string, kind: "sd3" | "h
 
   if (kind === "sd3") {
     const text = buildMeetManagerEntries(meet, rows, [...teams].map(([code, name]) => ({ code, name })));
-    return new File([encodeWindows1252(text)], `Entries_${firstClubCode}_${meetYear}.sd3`, { type: "application/octet-stream" });
+    const checked = assertHyTekExport(text, `Entries_${firstClubCode}_${meetYear}.sd3`, 'sd3');
+    return markHyTekVerified(new File([encodeWindows1252(text)], `Entries_${firstClubCode}_${meetYear}.sd3`, { type: "application/octet-stream" }), checked.lines);
   }
   if (kind === 'hy3') {
     // Each team has its own C1 block; never relabel athletes from another club.
