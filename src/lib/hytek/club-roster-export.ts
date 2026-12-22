@@ -2,7 +2,7 @@ import { calculateHy3Checksum, encodeWindows1252 } from "@/lib/swim-io/exporters
 import { ageAtDec31 } from "@/lib/swim";
 import { exportFilename, createZipFile, zipExport } from "@/lib/file-delivery";
 import JSZip from "jszip";
-import { assertHyTekExport, markHyTekVerified } from "./export-preflight";
+import { assertHyTekExport, markHyTekVerified, sanitizeHyTek, sanitizeHyTekText } from "./export-preflight";
 
 export type ClubExportInfo = {
   code: string;
@@ -29,14 +29,18 @@ export type RosterAthleteExport = {
   is_active?: boolean;
 };
 
-const ascii = (value: string | null | undefined): string =>
-  (value ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^\x20-\x7e]/g, " ");
+// Los campos ya vienen alineados (códigos con relleno), así que se conservan sus espacios.
+const ascii = (value: string | null | undefined): string => sanitizeHyTekText(value, { keepSpacing: true });
 
+const isRealDate = (value: string | null | undefined): value is string => {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+};
+
+/** Fecha Hy-Tek: MMDDYYYY, ocho dígitos sin separadores. */
 const dateToMdy = (value: string | null | undefined): string => {
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+  if (!isRealDate(value)) return "";
   return `${value.slice(5, 7)}${value.slice(8, 10)}${value.slice(0, 4)}`;
 };
 
@@ -79,7 +83,7 @@ export function validateRosterForExport(club: ClubExportInfo, athletes: RosterAt
     if (!a.first_name?.trim() || !a.last_name?.trim()) {
       errors.push(`Atleta #${i + 1}: Completa nombre y apellido.`);
     }
-    if (!a.birth_date || !/^\d{4}-\d{2}-\d{2}$/.test(a.birth_date)) {
+    if (!isRealDate(a.birth_date)) {
       errors.push(`${name}: Requiere fecha de nacimiento válida (AAAA-MM-DD).`);
     }
     const g = (a.gender || "").toUpperCase();
@@ -88,6 +92,9 @@ export function validateRosterForExport(club: ClubExportInfo, athletes: RosterAt
     }
     if (!a.federation_id?.trim()) {
       warnings.push(`${name}: No tiene ID federativo ni cédula registrada.`);
+    }
+    if (sanitizeHyTekText(a.last_name).length > 20 || sanitizeHyTekText(a.first_name).length > 20) {
+      warnings.push(`${name}: Hy-Tek admite 20 caracteres por nombre y por apellido; se recortará en el archivo.`);
     }
   });
 
@@ -239,7 +246,7 @@ export function buildClubRosterHy3(
       [3, 5, teamCode.slice(0, 5)],
       [8, 30, club.name.slice(0, 30)],
       [38, 16, (club.short_name || club.name).slice(0, 16)],
-      [54, 2, (club.region_lsc || "").slice(0, 2)],
+      [54, 2, sanitizeHyTek(club.region_lsc, 2, { uppercase: true })],
       [56, 1, "C"],
     ])
   );
@@ -261,10 +268,10 @@ export function buildClubRosterHy3(
   athletes.forEach((a, i) => {
     const gender = (a.gender || "M").toUpperCase();
     const idStr = String(i + 1).padStart(5);
-    const lastName = a.last_name.trim().toUpperCase().slice(0, 20);
-    const firstName = a.first_name.trim().toUpperCase().slice(0, 20);
-    const initial = (a.middle_initial || "").trim().toUpperCase().slice(0, 1);
-    const nickname = (a.preferred_name || "").trim().slice(0, 20);
+    const lastName = sanitizeHyTek(a.last_name, 20, { uppercase: true });
+    const firstName = sanitizeHyTek(a.first_name, 20, { uppercase: true });
+    const initial = sanitizeHyTek(a.middle_initial, 1, { uppercase: true });
+    const nickname = sanitizeHyTek(a.preferred_name, 20);
     const fedId = (a.federation_id || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14);
     const birthMdy = dateToMdy(a.birth_date);
     const age = a.birth_date ? (ageAtDec31(a.birth_date, year) ?? 0) : 0;

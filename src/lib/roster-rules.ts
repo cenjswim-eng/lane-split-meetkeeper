@@ -6,18 +6,18 @@ export const formatTeamCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/
 export const clubSchema = z.object({
   team_code: z.string().regex(/^[A-Z0-9]{2,5}$/, "Código: 2–5 letras o números."),
   full_name: z.string().trim().min(1, "Indica el nombre.").max(30, "Máximo 30 caracteres."),
-  short_name: z.string().max(16, "Máximo 16 caracteres."),
+  short_name: z.string().trim().min(1, "Indica el nombre corto.").max(16, "Máximo 16 caracteres."),
   region_lsc: z.string().max(40), country_code: z.string().regex(/^[A-Z]{3}$/, "Usa tres letras."),
   head_coach: z.string().max(100), contact_email: z.union([z.literal(""), z.email("Correo inválido.")]),
   contact_phone: z.string().max(40), team_color: z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color hexadecimal inválido."),
   is_unattached: z.boolean(),
-  team_type: z.enum(['AGE_GROUP','MASTERS','HIGH_SCHOOL','COLLEGE','OPEN']), division: z.string().max(10), region: z.string().max(10),
+  team_type: z.enum(['AGE_GROUP','MASTERS','HIGH_SCHOOL','COLLEGE','OPEN']), division: z.string().max(10).regex(/^[A-Z0-9 ]*$/, "Usa mayúsculas."), region: z.string().max(10).regex(/^[A-Z0-9 ]*$/, "Usa mayúsculas."),
 });
 export const athleteSchema = z.object({
-  last_name: z.string().trim().min(1, "Indica el apellido.").max(100), first_name: z.string().trim().min(1, "Indica el nombre.").max(100),
-  middle_initial: z.string().max(1), preferred_name: z.string().max(40), gender: z.enum(["M", "F"]),
+  last_name: z.string().trim().min(1, "Indica el apellido.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."), first_name: z.string().trim().min(1, "Indica el nombre.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."),
+  middle_initial: z.string().max(1), preferred_name: z.string().max(40), gender: z.enum(["M", "F"], "Indica el sexo: M o F."),
   birth_date: z.string().refine(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s && s <= new Date().toISOString().slice(0,10), "Fecha de nacimiento inválida."),
-  federation_id: z.string().max(12, "Máximo 12 caracteres para SDIF."), para_classification: z.string().max(40), is_active: z.boolean(), club_id: z.string(),
+  federation_id: z.string().max(14, "Máximo 14 caracteres.").regex(/^[A-Za-z0-9]*$/, "Solo letras y números, sin espacios."), para_classification: z.string().max(40), is_active: z.boolean(), club_id: z.string(),
 });
 export type ClubFormValues = z.infer<typeof clubSchema>;
 export type AthleteFormValues = z.infer<typeof athleteSchema>;
@@ -32,4 +32,57 @@ export function rosterCategory(birth: string | null, year: number, categories: r
   if (age == null || age < 0) return "—";
   const category = categories.find(c => (c.age_min == null || age >= c.age_min) && (c.age_max == null || age <= c.age_max));
   return category?.name ?? (age <= 9 ? "Pre-Infantil" : "Sin categoría");
+}
+
+/** Límites de ancho fijo de Hy-Tek (registros C1 y D1). */
+export const HYTEK_LIMITS = { teamCode: 5, teamName: 30, teamShortName: 16, athleteName: 20, middleInitial: 1, federationId: 14 } as const;
+
+/** ID de federación tal como cabe en D1: mayúsculas, sin espacios ni símbolos, 14 caracteres. */
+export const cleanFederationId = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, HYTEK_LIMITS.federationId);
+
+/** Nombre comparable: sin tildes, sin mayúsculas y sin espacios o signos sobrantes. */
+export const rosterNameKey = (s: string | null | undefined) =>
+  (s ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join(" ");
+
+export type RosterIdentity = { id?: string | null; first_name: string; last_name: string; birth_date: string | null; federation_id?: string | null };
+export type RosterDuplicate<T> = { athlete: T; reason: "federation_id" | "identity" };
+
+/** Busca otra ficha con el mismo ID de federación o con el mismo apellido + nombre + nacimiento. */
+export function findRosterDuplicate<T extends RosterIdentity>(candidate: RosterIdentity, roster: readonly T[]): RosterDuplicate<T> | null {
+  const others = roster.filter(a => !candidate.id || a.id !== candidate.id);
+  const fed = cleanFederationId(candidate.federation_id);
+  if (fed) {
+    const match = others.find(a => cleanFederationId(a.federation_id) === fed);
+    if (match) return { athlete: match, reason: "federation_id" };
+  }
+  const last = rosterNameKey(candidate.last_name), first = rosterNameKey(candidate.first_name);
+  if (last && first && candidate.birth_date) {
+    const match = others.find(a => a.birth_date === candidate.birth_date && rosterNameKey(a.last_name) === last && rosterNameKey(a.first_name) === first);
+    if (match) return { athlete: match, reason: "identity" };
+  }
+  return null;
+}
+
+export function describeRosterDuplicate(d: RosterDuplicate<RosterIdentity>) {
+  const who = `${d.athlete.last_name}, ${d.athlete.first_name}`;
+  return d.reason === "federation_id"
+    ? `Ese ID de federación ya pertenece a ${who}.`
+    : `Ya existe una ficha de ${who} con la misma fecha de nacimiento.`;
+}
+
+/** Primer problema de identidad (nombres, sexo, nacimiento, ID) o null si la ficha cumple con Hy-Tek. */
+export function athleteIdentityError(v: { first_name: string; last_name: string; gender: string | null; birth_date: string | null; federation_id?: string | null }) {
+  const r = athleteSchema.pick({ last_name: true, first_name: true, gender: true, birth_date: true, federation_id: true })
+    .safeParse({ last_name: v.last_name, first_name: v.first_name, gender: v.gender ?? "", birth_date: v.birth_date ?? "", federation_id: v.federation_id ?? "" });
+  return r.success ? null : (r.error.issues[0]?.message ?? "Revisa los datos del atleta.");
+}
+
+/** Datos que se copian a la ficha existente; los opcionales vacíos no borran lo que ya tenía. */
+export function duplicateUpdatePayload(v: { first_name: string; last_name: string; gender: "M" | "F"; birth_date: string; middle_initial?: string | null; preferred_name?: string | null; federation_id?: string | null }) {
+  const fed = cleanFederationId(v.federation_id), initial = (v.middle_initial ?? "").trim().toUpperCase().slice(0, 1), preferred = (v.preferred_name ?? "").trim();
+  return {
+    first_name: v.first_name.trim(), last_name: v.last_name.trim(), gender: v.gender, birth_date: v.birth_date,
+    ...(initial ? { middle_initial: initial } : {}), ...(preferred ? { preferred_name: preferred } : {}), ...(fed ? { federation_id: fed } : {}),
+  };
 }

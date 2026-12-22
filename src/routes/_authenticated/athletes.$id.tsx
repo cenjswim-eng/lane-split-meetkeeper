@@ -1,3 +1,5 @@
+import { athleteIdentityError, cleanFederationId, describeRosterDuplicate } from "@/lib/roster-rules";
+import { lookupRosterDuplicate } from "@/lib/roster-duplicates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -109,12 +111,19 @@ function Profile() {
     const middle_initial = String(form.get("middle_initial") ?? "").trim().toUpperCase().slice(0, 1) || null;
     const preferred_name = String(form.get("preferred_name") ?? "").trim() || null;
     const birth_date = String(form.get("birth_date") ?? "").trim() || null;
-    const federation_id = String(form.get("federation_id") ?? "").trim().replace(/[^A-Za-z0-9]/g, "").slice(0, 14) || null;
+    const federation_id = cleanFederationId(String(form.get("federation_id") ?? "")) || null;
+    const problem = athleteIdentityError({ first_name, last_name, gender: editGender === "none" ? null : editGender, birth_date, federation_id });
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
     const lsc_code = String(form.get("lsc_code") ?? "LA").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2) || "LA";
     const country_code = String(form.get("country_code") ?? "VEN").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "VEN";
 
     setSavingSheet(true);
     try {
+      const match = await lookupRosterDuplicate({ id, first_name, last_name, birth_date, federation_id });
+      if (match) throw new Error(`${describeRosterDuplicate(match)} Revisa esa ficha antes de guardar.`);
       const basePayload = {
         first_name,
         last_name,
@@ -226,11 +235,11 @@ function Profile() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-first">Nombre *</Label>
-                  <Input id="hytek-first" name="first_name" defaultValue={athlete.first_name} required maxLength={100} />
+                  <Input id="hytek-first" name="first_name" defaultValue={athlete.first_name} required maxLength={20} />
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-last">Apellido *</Label>
-                  <Input id="hytek-last" name="last_name" defaultValue={athlete.last_name} required maxLength={100} />
+                  <Input id="hytek-last" name="last_name" defaultValue={athlete.last_name} required maxLength={20} />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -250,7 +259,7 @@ function Profile() {
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-fed">ID Federado / Cédula</Label>
-                  <Input id="hytek-fed" name="federation_id" defaultValue={athlete.federation_id ?? ""} maxLength={20} />
+                  <Input id="hytek-fed" name="federation_id" defaultValue={athlete.federation_id ?? ""} maxLength={14} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">

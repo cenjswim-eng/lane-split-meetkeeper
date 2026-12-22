@@ -53,6 +53,19 @@ export function sanitizeHyTekText(
 }
 
 /**
+ * Campo de ancho fijo listo para escribir: ASCII puro, recortado a `maxLength`
+ * y rellenado con espacios a la derecha (pasa `pad: false` para campos libres).
+ */
+export function sanitizeHyTek(
+  text: string | number | null | undefined,
+  maxLength: number,
+  opts: { pad?: boolean; uppercase?: boolean } = {},
+): string {
+  const clean = sanitizeHyTekText(text, { maxLength, ...(opts.uppercase ? { uppercase: true } : {}) });
+  return opts.pad === false ? clean : clean.padEnd(maxLength, " ");
+}
+
+/**
  * Nombre de archivo portable: solo letras, números, guiones y guiones bajos,
  * más la extensión. Quita carpetas, tildes, espacios y símbolos.
  */

@@ -9,3 +9,26 @@ it("nine-year-olds are Pre-Infantil, ten-year-olds Infantil A",()=>{expect(roste
 it("competitive categories use Dec 31 even before the birthday",()=>{expect(rosterCategory("2012-12-31",2026)).toBe("Juvenil A");});
 it("custom account categories remain authoritative",()=>{expect(rosterCategory("2017-12-31",2026,[{name:"Escuela",label:"Escuela",age_min:8,age_max:10}])).toBe("Escuela");});
 it("birth date and gender are mandatory for quick entry",()=>{expect(athleteSchema.shape.birth_date.safeParse("").success).toBe(false);expect(athleteSchema.shape.gender.safeParse("").success).toBe(false);});
+import { athleteIdentityError, cleanFederationId, duplicateUpdatePayload, findRosterDuplicate } from "@/lib/roster-rules";
+import { sanitizeHyTek } from "@/lib/hytek/export-preflight";
+import { buildClubRosterHy3, validateRosterForExport } from "@/lib/hytek/club-roster-export";
+const person={last_name:"Peña",first_name:"José",gender:"M",birth_date:"2012-04-05",federation_id:""};
+it("the short club name is mandatory",()=>{expect(clubSchema.shape.short_name.safeParse("").success).toBe(false);expect(clubSchema.shape.short_name.safeParse("x".repeat(16)).success).toBe(true);});
+it("last and first names hold at most twenty characters each",()=>{expect(athleteIdentityError({...person,last_name:"x".repeat(21)})).not.toBeNull();expect(athleteIdentityError({...person,first_name:"x".repeat(21)})).not.toBeNull();expect(athleteIdentityError({...person,last_name:"x".repeat(20),first_name:"y".repeat(20)})).toBeNull();});
+it("gender must be M or F and the birth date a real date",()=>{expect(athleteIdentityError({...person,gender:null})).not.toBeNull();expect(athleteIdentityError({...person,gender:"X"})).not.toBeNull();expect(athleteIdentityError({...person,birth_date:"2012-02-31"})).not.toBeNull();expect(athleteIdentityError({...person,birth_date:null})).not.toBeNull();});
+it("federation IDs hold at most fourteen characters without spaces",()=>{expect(athleteIdentityError({...person,federation_id:"A".repeat(15)})).not.toBeNull();expect(athleteIdentityError({...person,federation_id:"V 123"})).not.toBeNull();expect(athleteIdentityError({...person,federation_id:"A".repeat(14)})).toBeNull();expect(cleanFederationId(" v-12.345 678 ")).toBe("V12345678");});
+const roster=[{id:"1",last_name:"PENA",first_name:"Jose",birth_date:"2012-04-05",federation_id:"V123"},{id:"2",last_name:"Peña",first_name:"José",birth_date:"2011-04-05",federation_id:null}];
+it("the same federation ID is a duplicate whatever its case or spacing",()=>{expect(findRosterDuplicate({first_name:"Otro",last_name:"Nombre",birth_date:"2010-01-01",federation_id:"v-123"},roster)).toMatchObject({reason:"federation_id",athlete:{id:"1"}});});
+it("the same normalized last name, first name and birth date is a duplicate",()=>{expect(findRosterDuplicate({first_name:" josé ",last_name:"Peña",birth_date:"2012-04-05"},roster)).toMatchObject({reason:"identity",athlete:{id:"1"}});});
+it("a namesake born on another date, or the athlete being edited, is not a duplicate",()=>{expect(findRosterDuplicate({first_name:"José",last_name:"Peña",birth_date:"2013-04-05"},roster)).toBeNull();expect(findRosterDuplicate({id:"1",first_name:"José",last_name:"Peña",birth_date:"2012-04-05",federation_id:"V123"},roster)).toBeNull();});
+it("updating an existing sheet never blanks its ID or optional fields",()=>{expect(duplicateUpdatePayload({first_name:" José ",last_name:"Peña",gender:"M",birth_date:"2012-04-05",federation_id:"",middle_initial:""})).toEqual({first_name:"José",last_name:"Peña",gender:"M",birth_date:"2012-04-05"});});
+it("sanitizeHyTek writes plain ASCII cut and padded to the field width",()=>{expect(sanitizeHyTek("Núñez Ágüero 😀“x”\t",8)).toBe("Nunez Ag");expect(sanitizeHyTek("Peña",8)).toBe("Pena    ");expect(sanitizeHyTek("Peña",8,{pad:false})).toBe("Pena");});
+it("the roster D1 record keeps separate names, M/F and an MMDDYYYY birth date",()=>{
+ const hy3=buildClubRosterHy3({code:"JSWIM",name:"Club Natación José",short_name:"JSwim",region_lsc:"Lara (ADAEL)"},[{last_name:"Peña Núñez",first_name:"María José",middle_initial:"a",gender:"F",birth_date:"2012-04-05",federation_id:"v-12345678"}],{year:2026});
+ const lines=hy3.split("\r\n").filter(Boolean),d1=lines.find(l=>l.startsWith("D1"))??"",c1=lines.find(l=>l.startsWith("C1"))??"";
+ expect(lines.every(l=>l.length===130&&/^[\x20-\x7e]+$/.test(l))).toBe(true);
+ expect(c1.slice(2,7)).toBe("JSWIM");expect(c1.slice(7,37)).toBe("Club Natacion Jose".padEnd(30));expect(c1.slice(53,55)).toBe("LA");
+ expect(d1.slice(2,3)).toBe("F");expect(d1.slice(8,28)).toBe("PENA NUNEZ".padEnd(20));expect(d1.slice(28,48)).toBe("MARIA JOSE".padEnd(20));expect(d1.slice(48,49)).toBe("A");
+ expect(d1.slice(69,83)).toBe("V12345678".padEnd(14));expect(d1.slice(88,96)).toBe("04052012");expect(d1.slice(96,98)).toBe("14");
+});
+it("the roster export rejects impossible birth dates and missing gender",()=>{const club={code:"JSWIM",name:"Club"};expect(validateRosterForExport(club,[{last_name:"A",first_name:"B",gender:"F",birth_date:"2012-02-31"}]).valid).toBe(false);expect(validateRosterForExport(club,[{last_name:"A",first_name:"B",gender:null,birth_date:"2012-02-03"}]).valid).toBe(false);});
