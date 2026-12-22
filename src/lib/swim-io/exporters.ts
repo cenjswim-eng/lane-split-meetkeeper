@@ -2,7 +2,7 @@ import { buildMeetManagerEntries } from '@/lib/hytek/meet-manager-entries';
 import type { ExportRow } from '@/lib/hytek/sdif';
 import { formatMsToSwimTime } from './encodingAndTime';
 import { assertHyTekExport } from '@/lib/hytek/export-preflight';
-type Meet = { name: string; location: string | null; start_date: string | null; end_date: string | null; course: string };
+type Meet = { name: string; location: string | null; start_date: string | null; end_date: string | null; course: string; age_up_date?: string | null };
 type Club = { code: string; name: string };
 /** HY-Tek checksum: weighted ASCII/CP1252 sum, divide by 21, add 205; reversed last two digits. */
 export function calculateHy3Checksum(line128: string) {
@@ -44,7 +44,7 @@ export function exportToHy3(meet: Meet, club: Club, entries: ExportRow[], teams:
   const data=line.join('');return data+calculateHy3Checksum(data);
  };
  const course=meet.course==='SCM'?'S':meet.course==='SCY'?'Y':'L';
- const lines=[record('A1',[[3,2,'01'],[5,30,'Swim Lane Coach']]),record('B1',[[3,45,meet.name.slice(0,45)],[48,45,(meet.location??'').slice(0,45)],[93,8,date(meet.start_date)],[101,8,date(meet.end_date??meet.start_date)]]),record('B2',[[99,1,course]])];
+ const lines=[record('A1',[[3,2,'02'],[5,25,'Meet Entries'],[30,15,'Swim Lane Coach'],[45,14,'1.0'],[59,8,date(new Date().toISOString().slice(0,10))]]),record('B1',[[3,45,meet.name.slice(0,45)],[48,45,(meet.location??'').slice(0,45)],[93,8,date(meet.start_date)],[101,8,date(meet.end_date??meet.start_date)],[109,8,date(meet.age_up_date??(meet.start_date?`${meet.start_date.slice(0,4)}-12-31`:null))]]),record('B2',[[99,1,course]])];
  for (const code of new Set(entries.map(e => e.athlete.team_code ?? club.code))) {
  if(!/^[A-Z0-9]{1,5}$/.test(code)) throw new Error('El código de club HY3 requiere hasta cinco letras o números.');
  lines.push(record('C1',[[3,5,code],[8,30,(teams.find(t=>t.code===code)?.name ?? code).slice(0,30)]]));

@@ -112,7 +112,9 @@ describe("Club Roster Exporter for Meet Manager and Team Manager", () => {
 
     const a1 = lines.find((l) => l.startsWith("A1"));
     expect(a1?.slice(0, 2)).toBe("A1");
-    expect(a1?.slice(4, 34).trim()).toBe("Swim Lane Coach");
+    expect(a1?.slice(2, 4)).toBe("03");
+    expect(a1?.slice(4, 29).trim()).toBe("Team Roster");
+    expect(a1?.slice(29, 44).trim()).toBe("Swim Lane Coach");
 
     const c1 = lines.find((l) => l.startsWith("C1"));
     expect(c1?.slice(2, 7).trim()).toBe("HSP");

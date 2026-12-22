@@ -233,10 +233,11 @@ export function buildClubRosterHy3(
   // A1: Software header
   lines.push(
     hy3Record("A1", [
-      [3, 2, "01"],
-      [5, 30, "Swim Lane Coach"],
-      [35, 10, "1.0"],
-      [45, 8, dateToMdy(nowIsoDate)],
+      [3, 2, "03"], // 03 = Team Roster (02 = Meet Entries, 07 = Meet Results)
+      [5, 25, "Team Roster"],
+      [30, 15, "Swim Lane Coach"],
+      [45, 14, "1.0"],
+      [59, 8, dateToMdy(nowIsoDate)],
     ])
   );
 

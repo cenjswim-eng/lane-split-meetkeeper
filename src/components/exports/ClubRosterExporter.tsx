@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
+  buildClubRosterHy3,
   exportClubRosterFile,
   validateRosterForExport,
   type ClubExportInfo,
@@ -16,6 +17,8 @@ import {
 } from "@/lib/hytek/club-roster-export";
 import { downloadFile, canShareFile, shareFile } from "@/lib/file-delivery";
 import { ageAtDec31 } from "@/lib/swim";
+import { federationPreflight, packageFederationZip } from "@/lib/hytek/federation-package";
+import { FederationPreflightDialog, type FederationReview } from "@/components/exports/FederationPreflightDialog";
 
 export function ClubRosterExporter({
   club,
@@ -41,6 +44,7 @@ export function ClubRosterExporter({
   const [selectedSex, setSelectedSex] = useState<string>("ALL");
   const [file, setFile] = useState<File | null>(null);
   const [lastFormat, setLastFormat] = useState<string>("");
+  const [review, setReview] = useState<FederationReview | null>(null);
 
   // In-modal quick fixes for gender and birth date
   const [genderMap, setGenderMap] = useState<Record<string, string>>({});
@@ -140,6 +144,33 @@ export function ClubRosterExporter({
       toast.success(`Archivo .${format.toUpperCase()} generado correctamente.`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Error al exportar archivo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Paquete para la federación: revisión previa y, solo si pasa, un .zip con el .hy3 en la raíz.
+  async function handleFederation() {
+    setBusy(true);
+    try {
+      const realCode = (code || club?.team_code || "").trim().toUpperCase();
+      let text: string | null = null;
+      let generationError: string | null = null;
+      try {
+        text = buildClubRosterHy3(clubInfo, eligibleAthletes);
+      } catch (err) {
+        generationError = err instanceof Error ? err.message : "No se pudo generar el archivo .hy3.";
+      }
+      let summary = federationPreflight({ kind: "Roster", teamCode: realCode, teamName: name, athletes: eligibleAthletes, hy3: text, generationError });
+      let zip: File | null = null;
+      if (summary.ready && text) {
+        try {
+          zip = await packageFederationZip("Roster", realCode, null, text);
+        } catch (err) {
+          summary = { ...summary, ready: false, problems: [err instanceof Error ? err.message : "No se pudo crear el .zip."] };
+        }
+      }
+      setReview({ summary, file: zip });
     } finally {
       setBusy(false);
     }
@@ -425,16 +456,16 @@ export function ClubRosterExporter({
 
                 <Button
                   variant="outline"
-                  disabled={busy || !eligibleAthletes.length || !validation.valid}
-                  onClick={() => handleExport("zip")}
+                  disabled={busy}
+                  onClick={handleFederation}
                   className="flex flex-col items-start gap-1 h-auto p-3 text-left hover:bg-secondary/20"
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     <Download className="size-4" />
-                    <span>Paquete .ZIP</span>
+                    <span>ZIP para federación</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Paquete completo con SD3, CL2, HY3 y guía de instrucciones
+                    Un solo .HY3 dentro del .zip, con revisión previa antes de descargar
                   </span>
                 </Button>
               </div>
@@ -489,6 +520,7 @@ export function ClubRosterExporter({
           </div>
         </DialogContent>
       </Dialog>
+      <FederationPreflightDialog review={review} onClose={() => setReview(null)} />
     </>
   );
 }
