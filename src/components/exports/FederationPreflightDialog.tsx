@@ -1,16 +1,23 @@
-import { AlertCircle, CheckCircle2, Download, Share2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Download, FileText, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { canShareFile, downloadFile, shareFile } from "@/lib/file-delivery";
 import type { FederationPreflight } from "@/lib/hytek/federation-package";
 
-export type FederationReview = { summary: FederationPreflight; file: File | null };
+/** `pdf` es la copia legible del mismo contenido; se entrega junto al .zip, nunca dentro. */
+export type FederationReview = { summary: FederationPreflight; file: File | null; pdf?: File | null };
+
+function canShareAll(files: File[]): boolean {
+  return typeof navigator !== "undefined" && typeof navigator.share === "function" &&
+    typeof navigator.canShare === "function" && navigator.canShare({ files });
+}
 
 /** Resumen previo al envío: totales y estado (listo / por corregir) antes de descargar el .zip. */
 export function FederationPreflightDialog({ review, onClose }: { review: FederationReview | null; onClose: () => void }) {
   const summary = review?.summary;
   const file = review?.file ?? null;
+  const pdf = review?.pdf ?? null;
   const ready = !!summary?.ready && !!file;
   const stats: [string, number][] = summary
     ? [["Atletas", summary.athletes], ["Pruebas individuales", summary.individualEntries], ["Relevos", summary.relays]]
@@ -40,6 +47,7 @@ export function FederationPreflightDialog({ review, onClose }: { review: Federat
                 <div className="min-w-0">
                   <p className="font-semibold">Listo para enviar a la federación</p>
                   <p className="break-all text-xs text-muted-foreground">{file?.name} · {summary.lines} líneas revisadas sin errores</p>
+                  {pdf && <p className="break-all text-xs text-muted-foreground">Copia en PDF: {pdf.name}</p>}
                 </div>
               </div>
             ) : (
@@ -51,9 +59,24 @@ export function FederationPreflightDialog({ review, onClose }: { review: Federat
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              <Button disabled={!ready} onClick={() => { if (file) downloadFile(file); }}><Download />Descargar .zip</Button>
+              <Button disabled={!ready} onClick={() => {
+                if (!file) return;
+                downloadFile(file);
+                // La copia PDF sale un instante después para que el navegador acepte las dos descargas.
+                if (pdf) setTimeout(() => downloadFile(pdf), 600);
+              }}><Download />{pdf ? "Descargar .zip y PDF" : "Descargar .zip"}</Button>
+              {ready && pdf && <Button variant="outline" onClick={() => downloadFile(pdf)}><FileText />Solo el PDF</Button>}
               {ready && file && canShareFile(file) && (
-                <Button variant="outline" onClick={async () => { try { await shareFile(file); } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo compartir."); } }}>
+                <Button variant="outline" onClick={async () => {
+                  try {
+                    // El .zip ya fue revisado al prepararse; si el teléfono admite los dos, van juntos.
+                    if (pdf && canShareAll([file, pdf])) await navigator.share({ files: [file, pdf], title: file.name });
+                    else await shareFile(file);
+                  } catch (e) {
+                    if (e instanceof Error && e.name === "AbortError") return;
+                    toast.error(e instanceof Error ? e.message : "No se pudo compartir.");
+                  }
+                }}>
                   <Share2 />Compartir
                 </Button>
               )}

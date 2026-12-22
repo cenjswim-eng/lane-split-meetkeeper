@@ -18,6 +18,8 @@ import {
 import { downloadFile, canShareFile, shareFile } from "@/lib/file-delivery";
 import { ageAtDec31 } from "@/lib/swim";
 import { federationPreflight, packageFederationZip } from "@/lib/hytek/federation-package";
+import { federationPdfCopy } from "@/lib/hytek/federation-pdf";
+import { loadReportBrand } from "@/lib/report-brand-data";
 import { FederationPreflightDialog, type FederationReview } from "@/components/exports/FederationPreflightDialog";
 
 export function ClubRosterExporter({
@@ -170,7 +172,18 @@ export function ClubRosterExporter({
           summary = { ...summary, ready: false, problems: [err instanceof Error ? err.message : "No se pudo crear el .zip."] };
         }
       }
-      setReview({ summary, file: zip });
+      // Copia legible del mismo contenido, con el nombre del .zip; va aparte porque el .zip lleva un solo .hy3.
+      let pdf: File | null = null;
+      if (zip) {
+        try {
+          const clubId = club?.id && /^[0-9a-f-]{36}$/i.test(club.id) ? club.id : undefined;
+          const brand = clubId ? await loadReportBrand(clubId).catch(() => undefined) : undefined;
+          pdf = federationPdfCopy({ kind: "Roster", base: zip.name.replace(/\.zip$/i, ""), clubName: clubInfo.name, clubCode: realCode, athletes: eligibleAthletes, year: new Date().getFullYear() }, brand);
+        } catch {
+          toast.warning("El .zip está listo, pero no se pudo crear la copia en PDF.");
+        }
+      }
+      setReview({ summary, file: zip, pdf });
     } finally {
       setBusy(false);
     }

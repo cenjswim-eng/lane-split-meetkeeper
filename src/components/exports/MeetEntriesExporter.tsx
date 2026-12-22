@@ -16,6 +16,8 @@ import type { ExportRow } from '@/lib/hytek/sdif';
 import { downloadFile, exportFilename, canShareFile, shareFile, fileToArrayBuffer } from '@/lib/file-delivery';
 import { entryMinimum } from '@/lib/entry-rules';
 import { federationPreflight, packageFederationZip } from '@/lib/hytek/federation-package';
+import { federationPdfCopy } from '@/lib/hytek/federation-pdf';
+import { loadReportBrand } from '@/lib/report-brand-data';
 import { FederationPreflightDialog, type FederationReview } from '@/components/exports/FederationPreflightDialog';
 
 type Cell = { athleteId:string;eventId:string;time:string;sourceCourse:string|null };
@@ -48,7 +50,14 @@ export function MeetEntriesExporter({meetId:initialMeet}: {meetId?:string}) {
   let summary=federationPreflight({kind:'Entries',teamCode:code,teamName:clubName,athletes:included,hy3:bytes,generationError:fail,fallbackEntries:rows.length});
   let zip:File|null=null;
   if(summary.ready&&bytes){try{zip=await packageFederationZip('Entries',code,date,bytes);}catch(e){summary={...summary,ready:false,problems:[e instanceof Error?e.message:'No se pudo crear el .zip.']};}}
-  setReview({summary,file:zip});}
+  // Copia legible del mismo contenido; va aparte porque el .zip lleva un solo .hy3.
+  let pdf:File|null=null;
+  if(zip){try{
+   const brand=clubId?await loadReportBrand(clubId).catch(()=>undefined):undefined;
+   const entries=rows.flatMap(c=>{const a=athletes.find(a=>a.id===c.athleteId),e=events.find(e=>e.id===c.eventId);return a&&e?[{first_name:a.first_name,last_name:a.last_name,gender:a.gender,birth_date:a.birth_date,eventNumber:e.event_number,eventName:eventLabel(e.distance,e.stroke),seed:c.time}]:[];});
+   pdf=federationPdfCopy({kind:'Entries',base:zip.name.replace(/\.zip$/i,''),clubName,clubCode:code,athletes:included,entries,relays:summary.relays,meetName:name,meetDate:date,course,year:Number(date.slice(0,4))||new Date().getFullYear()},brand);
+  }catch{toast.warning('El .zip está listo, pero no se pudo crear la copia en PDF.');}}
+  setReview({summary,file:zip,pdf});}
  return <><Dialog open={open} onOpenChange={v=>{if(mutation.isPending)return;setOpen(v);setFile(null);if(v)loadMeet(initialMeet??meetId);}}><Button variant="outline" onClick={()=>setOpen(true)}><ClipboardList/>Preparar inscripciones</Button><DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-6xl"><DialogHeader><DialogTitle>Inscripciones del club</DialogTitle><DialogDescription>Meet Manager / Team Manager</DialogDescription></DialogHeader>
  <div className="grid gap-3 sm:grid-cols-2"><Select value={clubId} onValueChange={loadClub}><SelectTrigger aria-label="Club para inscripciones"><SelectValue placeholder="Seleccionar club"/></SelectTrigger><SelectContent>{management.clubs.map(c=><SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select><Select value={meetId} onValueChange={id=>loadMeet(id)}><SelectTrigger aria-label="Torneo para inscripciones"><SelectValue placeholder="Seleccionar competencia"/></SelectTrigger><SelectContent>{data.meets.map(m=><SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select></div>
  <div className="grid gap-3 sm:grid-cols-3"><label className="text-sm">Competencia<Input aria-label="Nombre del torneo" value={name} onChange={e=>{setName(e.target.value);setFile(null);}}/></label><label className="text-sm">Fecha<Input aria-label="Fecha del torneo" type="date" value={date} onChange={e=>{setDate(e.target.value);setFile(null);}}/></label><div className="text-sm">Piscina<Select value={course} onValueChange={v=>{setCourse(v);setFile(null);}}><SelectTrigger aria-label="Piscina del torneo"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="LCM">50m L</SelectItem><SelectItem value="SCM">25m S</SelectItem><SelectItem value="SCY">25yd Y</SelectItem></SelectContent></Select></div><label className="text-sm">Código del club<Input aria-label="Código del club" maxLength={5} value={code} onChange={e=>{setCode(e.target.value.toUpperCase());setFile(null);}}/></label><label className="text-sm">Nombre del club<Input aria-label="Nombre del club" value={clubName} onChange={e=>{setClubName(e.target.value);setFile(null);}}/></label><label className="text-sm">Máximo de pruebas por atleta<Input aria-label="Máximo de pruebas" type="number" min={1} max={99} value={limit} onChange={e=>{setLimit(Math.max(1,Math.min(99,Number(e.target.value)||1)));setFile(null);}}/></label></div>
