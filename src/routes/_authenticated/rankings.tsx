@@ -11,11 +11,15 @@ import { useSwimCategories } from '@/lib/categories';
 import { normalizeTeamCode } from '@/data/fevedaClubs';
 import { Trophy, Users, Medal, Building2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { ClubBestAthletes } from '@/components/club-best-athletes';
 
 export const Route = createFileRoute('/_authenticated/rankings')({
   staticData: { sitemap: false },
-  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { tab?: string; bestClub?: string; bestYear?: number; importantMeets?: string } => ({
     tab: typeof search.tab === 'string' ? search.tab : undefined,
+    importantMeets: typeof search.importantMeets === 'string' ? search.importantMeets : undefined,
+    bestClub: typeof search.bestClub === 'string' ? search.bestClub : undefined,
+    bestYear: Number.isInteger(Number(search.bestYear)) && Number(search.bestYear) >= 1900 && Number(search.bestYear) <= new Date().getUTCFullYear() ? Number(search.bestYear) : undefined,
   }),
   head: () => ({
     meta: [
@@ -41,10 +45,11 @@ function Rankings() {
   const { data } = useSuspenseQuery(coachQuery);
   const { data: profileData } = useQuery(profileQuery);
   const search = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [activeTab, setActiveTab] = useState(search.tab || 'club');
 
   useEffect(() => {
-    if (search.tab && (search.tab === 'club' || search.tab === 'aqua' || search.tab === 'teams')) {
+    if (search.tab && (search.tab === 'club' || search.tab === 'aqua' || search.tab === 'teams' || search.tab === 'best')) {
       setActiveTab(search.tab);
     }
   }, [search.tab]);
@@ -107,8 +112,9 @@ function Rankings() {
       </div>
 
       {/* Tabs de Seguimiento del Club */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3 max-w-lg bg-muted/80 p-1">
+      <Tabs value={activeTab} onValueChange={tab => { setActiveTab(tab); void navigate({ to: '.', search: prev => ({ ...prev, tab }) }); }} className="space-y-6">
+        <TabsList className="grid h-auto w-full grid-cols-2 sm:grid-cols-4 max-w-2xl bg-muted/80 p-1">
+          <TabsTrigger value="best" className="gap-2 text-xs sm:text-sm"><Trophy className="size-4 text-primary" />Mejores atletas</TabsTrigger>
           <TabsTrigger
             value="club"
             className="flex items-center justify-center gap-2 font-bold text-xs sm:text-sm data-[state=active]:bg-background data-[state=active]:shadow-sm"
@@ -131,6 +137,15 @@ function Rankings() {
             Temporadas
           </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="best" className="pt-1">
+          <ClubBestAthletes athletes={data.athletes} results={data.results} clubs={data.clubs}
+            clubId={search.bestClub ?? profileData?.club?.id ?? ''} year={search.bestYear ?? new Date().getUTCFullYear()}
+            importantMeetIds={search.importantMeets?.split(',').filter(Boolean) ?? []}
+            onImportantMeets={ids => { void navigate({ to: '.', search: prev => ({ ...prev, tab: 'best', importantMeets: ids.join(',') || undefined }) }); }}
+            onClub={bestClub => { void navigate({ to: '.', search: prev => ({ ...prev, tab: 'best', bestClub }) }); }}
+            onYear={bestYear => { void navigate({ to: '.', search: prev => ({ ...prev, tab: 'best', bestYear }) }); }} />
+        </TabsContent>
 
         {/* 1. RANKING Y CONSULTA POR CLUB / ASOCIACIÓN / ESTADO */}
         <TabsContent value="club" className="space-y-6 pt-1">

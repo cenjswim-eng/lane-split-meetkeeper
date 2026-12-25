@@ -52,3 +52,4 @@
 - Attendance uses owner-scoped athlete/date/session rows with parent guards and atomic invoker upserts; only explicit statuses count, with optional date-range inclusion in individual PDFs.
 
 - Athlete and attendance PDFs share native editorial report-layout helpers and a metadata marker; branded-pdf preserves these finished pages instead of scaling or framing them twice.
+- Club distinctions use pure `club-best-athletes.ts` for explicit current-club membership, December-31 groups and weighted group-relative AQUA/official-points/final-medal evidence; important meet selection lives in URL state so importance is never inferred from names and no AI calls are needed.
