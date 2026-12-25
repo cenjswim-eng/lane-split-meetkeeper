@@ -4,8 +4,8 @@ import { jsPDF } from "jspdf";
 import { brandedTable as autoTable,setReportTableBrand,setProfessionalReportTheme } from './report-table-theme';
 import type { ReportBrand,ReportPrivacy } from './report-brand';
 import { formatTime, eventLabel, ageAtDec31, ageGroup } from "./swim";
-import { MEMBER_ROLES, type MemberRole } from "./club";
 import { exportFilename } from "./file-delivery";
+import { buildTeamManagerRosterPdfData } from "./hytek/teamManagerRosterFormat";
 import { rankedAthleteRecords } from "./athlete-records";
 import { appendAthleteProgressCharts } from "./athlete-progress-pdf";
 import { athleteMinimum } from "./athlete-minimum";
@@ -663,10 +663,105 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
   return new File([doc.output("blob")], exportFilename(name, "_seguimiento.pdf"), { type: "application/pdf" });
 }
 
-export function clubRosterPdf(name: string, members: { first_name: string; last_name: string; member_role: string; active: boolean; email: string | null; phone: string | null }[],brand?:ReportBrand) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc,brand);
-  header(doc, `Registro del club — ${name}`, new Date().toLocaleDateString("es-VE"));
-  autoTable(doc, { startY: 28, head: [["Integrante", "Tipo", "Estado", "Correo", "Teléfono"]], body: members.map((m) => [`${m.first_name} ${m.last_name}`, MEMBER_ROLES[m.member_role as MemberRole] ?? m.member_role, m.active ? "Activo" : "Inactivo", m.email ?? "—", m.phone ?? "—"]), styles: { fontSize: 9 } });
-  return new File([brandedOutput(doc)], exportFilename(name, "_integrantes.pdf"), { type: "application/pdf" });
+export function clubRosterPdf(
+  name: string,
+  members: { first_name: string; last_name: string; member_role?: string; active?: boolean; is_active?: boolean; gender?: string | null; birth_date?: string | null; federation_id?: string | null; email?: string | null; phone?: string | null; team_code?: string | null; group?: string | null }[],
+  _brand?: ReportBrand,
+  clubMeta?: { code?: string | null; licensedTo?: string | null }
+) {
+  const teamCode = (clubMeta?.code || name.replace(/[^A-Za-z0-9]/g, "").slice(0, 5) || "CLUB").toUpperCase();
+  const data = buildTeamManagerRosterPdfData(
+    {
+      code: teamCode,
+      name,
+      licensed_to: clubMeta?.licensedTo || name,
+    },
+    members
+      .filter((m) => (m.active ?? m.is_active ?? true))
+      .map((m) => ({
+        first_name: m.first_name,
+        last_name: m.last_name,
+        gender: m.gender || "M",
+        birth_date: m.birth_date ?? null,
+        federation_id: m.federation_id ?? null,
+        team_code: m.team_code || teamCode,
+        group: m.group || "DA",
+      }))
+  );
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "letter" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const marginX = 6.5;
+  const rightX = pageWidth - marginX;
+
+  const drawHeader = (pageNumber: number, isFirstPage: boolean) => {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont("times", "normal");
+    doc.setFontSize(8.5);
+    doc.text(`Licensed To: ${data.licensedTo}`, marginX, 13.5);
+    doc.text(`${data.softwareLabel}   ${data.dateLabel}   Page ${pageNumber}`, rightX, 13.5, { align: "right" });
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, 16.5, rightX, 16.5);
+
+    let y = 24;
+    if (isFirstPage) {
+      doc.setFont("times", "bold");
+      doc.setFontSize(11.5);
+      doc.text(data.title, pageWidth / 2, y, { align: "center" });
+      y += 8.5;
+      doc.setFont("times", "normal");
+      doc.setFontSize(9);
+      doc.text(data.clubHeader, marginX, y);
+      y += 6.5;
+    } else {
+      y = 22;
+    }
+
+    doc.setFont("times", "bold");
+    doc.setFontSize(8.5);
+    doc.text("Name", 11.5, y);
+    doc.text("Gender", 59, y, { align: "center" });
+    doc.text("Age", 68.5, y, { align: "center" });
+    doc.text("Birthdate", 81.5, y, { align: "center" });
+    doc.text("ID#", 104, y, { align: "center" });
+    doc.text("Group", 139, y, { align: "center" });
+    doc.text("School", 160, y - 3.6, { align: "center" });
+    doc.text("Yr.", 160, y, { align: "center" });
+    doc.text("Team 1", 174, y, { align: "center" });
+    doc.text("Team 2", 188, y, { align: "center" });
+    doc.text("Team 3", 202, y, { align: "center" });
+    doc.setLineWidth(0.5);
+    doc.line(marginX, y + 1.5, rightX, y + 1.5);
+    return y + 6;
+  };
+
+  let pageNum = 1;
+  let cursorY = drawHeader(pageNum, true);
+  doc.setFont("times", "normal");
+  doc.setFontSize(8.5);
+  for (const row of data.rows) {
+    if (cursorY > pageHeight - 18) {
+      doc.addPage();
+      pageNum++;
+      cursorY = drawHeader(pageNum, false);
+      doc.setFont("times", "normal");
+      doc.setFontSize(8.5);
+    }
+    doc.text(row.name.slice(0, 32), 11.5, cursorY);
+    doc.text(row.gender, 59, cursorY, { align: "center" });
+    doc.text(row.age, 70, cursorY, { align: "right" });
+    doc.text(row.birthdate, 75, cursorY);
+    doc.text(row.idNumber.slice(0, 18), 96, cursorY);
+    doc.text(row.group, 139, cursorY, { align: "center" });
+    doc.text(row.team1, 174, cursorY, { align: "center" });
+    cursorY += 4.65;
+  }
+
+  cursorY += 4.5;
+  doc.setFont("times", "bold");
+  doc.setFontSize(9);
+  doc.text(`Total Number of Athletes:        ${data.totalAthletes}`, marginX, cursorY);
+  return new File([doc.output("blob")], `${data.teamCode}-AthleteRoster.pdf`, { type: "application/pdf" });
 }

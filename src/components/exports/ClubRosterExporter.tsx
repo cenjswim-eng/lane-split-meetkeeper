@@ -42,6 +42,8 @@ export function ClubRosterExporter({
   const [lsc, setLsc] = useState(club?.region_lsc || "");
   const [headCoach, setHeadCoach] = useState(club?.head_coach || "");
   const [city, setCity] = useState(club?.region || "");
+  const [defaultGroup, setDefaultGroup] = useState("DA");
+  const [licensedTo, setLicensedTo] = useState(club?.full_name || club?.name || "");
   const [onlyActive, setOnlyActive] = useState(true);
   const [selectedSex, setSelectedSex] = useState<string>("ALL");
   const [file, setFile] = useState<File | null>(null);
@@ -58,6 +60,7 @@ export function ClubRosterExporter({
     setLsc(club?.region_lsc || "");
     setHeadCoach(club?.head_coach || "");
     setCity(club?.region || "");
+    setLicensedTo(club?.full_name || club?.name || "");
     setFile(null);
     setGenderMap({});
     setBirthMap({});
@@ -127,20 +130,21 @@ export function ClubRosterExporter({
     region_lsc: lsc || club?.region_lsc || null,
     head_coach: headCoach || club?.head_coach || null,
     city: city || club?.region || null,
+    licensed_to: (licensedTo || name || club?.name || "Club").trim(),
     contact_phone: club?.contact_phone || null,
     contact_email: club?.contact_email || null,
   };
 
   const validation = validateRosterForExport(clubInfo, eligibleAthletes);
 
-  async function handleExport(format: "cl2" | "sd3" | "hy3" | "zip") {
+  async function handleExport(format: "cl2" | "sd3" | "hy3" | "zip" | "pdf") {
     if (!validation.valid) {
       toast.error(validation.errors[0] || "Por favor completa los campos requeridos antes de exportar.");
       return;
     }
     setBusy(true);
     try {
-      const generatedFile = await exportClubRosterFile(clubInfo, eligibleAthletes, format);
+      const generatedFile = await exportClubRosterFile(clubInfo, eligibleAthletes, format, { defaultGroup });
       setFile(generatedFile);
       setLastFormat(format.toUpperCase());
       toast.success(`Archivo .${format.toUpperCase()} generado correctamente.`);
@@ -274,6 +278,31 @@ export function ClubRosterExporter({
                     value={city}
                     onChange={(e) => {
                       setCity(e.target.value);
+                      setFile(null);
+                    }}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="roster-group">Group (TM 8.0)</Label>
+                  <Input
+                    id="roster-group"
+                    maxLength={4}
+                    placeholder="Ej: DA"
+                    value={defaultGroup}
+                    onChange={(e) => {
+                      setDefaultGroup(e.target.value.toUpperCase());
+                      setFile(null);
+                    }}
+                  />
+                </div>
+                <div className="space-y-1 sm:col-span-2">
+                  <Label htmlFor="roster-licensed">Licensed To (Encabezado TM 8.0)</Label>
+                  <Input
+                    id="roster-licensed"
+                    placeholder="Nombre que aparece en Licensed To:"
+                    value={licensedTo}
+                    onChange={(e) => {
+                      setLicensedTo(e.target.value);
                       setFile(null);
                     }}
                   />
@@ -421,19 +450,34 @@ export function ClubRosterExporter({
             {/* Export buttons */}
             <div className="space-y-3">
               <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">Selecciona el formato a exportar</h4>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 <Button
                   variant="outline"
                   disabled={busy || !eligibleAthletes.length || !validation.valid}
-                  onClick={() => handleExport("sd3")}
+                  onClick={() => handleExport("zip")}
                   className="flex flex-col items-start gap-1 h-auto p-3 text-left border-primary hover:bg-primary/5 shadow-sm"
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm text-primary">
                     <Download className="size-4" />
-                    <span>Formato .SD3 (Prioritario)</span>
+                    <span>ZIP Team Manager 8.0</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Estándar abierto SDIF v3 · Compatible nativo Meet Manager y Team Manager
+                    {clubInfo.code}-Roster001.zip (CFILE01.CL2 + HFILE001.HY3 exactos)
+                  </span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  disabled={busy || !eligibleAthletes.length || !validation.valid}
+                  onClick={() => handleExport("pdf")}
+                  className="flex flex-col items-start gap-1 h-auto p-3 text-left border-primary/60 hover:bg-primary/5 shadow-sm"
+                >
+                  <div className="flex items-center gap-1.5 font-bold text-sm text-primary">
+                    <Download className="size-4" />
+                    <span>PDF Athlete Roster</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground leading-tight">
+                    {clubInfo.code}-AthleteRoster.pdf idéntico a HY-TEK Team Manager 8.0
                   </span>
                 </Button>
 
@@ -445,10 +489,10 @@ export function ClubRosterExporter({
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm text-primary">
                     <Download className="size-4" />
-                    <span>Formato .CL2</span>
+                    <span>CFILE01.CL2</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Plantilla oficial SDIF de atletas para Team Manager y Meet Manager
+                    Plantilla SDIF v3 (D0+D3) para Team Manager 8.0
                   </span>
                 </Button>
 
@@ -460,10 +504,25 @@ export function ClubRosterExporter({
                 >
                   <div className="flex items-center gap-1.5 font-bold text-sm">
                     <Download className="size-4" />
-                    <span>Formato .HY3</span>
+                    <span>HFILE001.HY3</span>
                   </div>
                   <span className="text-[11px] text-muted-foreground leading-tight">
-                    Archivo binario Hy-Tek con suma de verificación (checksum)
+                    Archivo Hy-Tek Rosters Only (Win-TM 8.0Dh) con checksum
+                  </span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  disabled={busy || !eligibleAthletes.length || !validation.valid}
+                  onClick={() => handleExport("sd3")}
+                  className="flex flex-col items-start gap-1 h-auto p-3 text-left hover:bg-secondary/20"
+                >
+                  <div className="flex items-center gap-1.5 font-bold text-sm">
+                    <Download className="size-4" />
+                    <span>Formato .SD3</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground leading-tight">
+                    Estándar abierto SDIF v3 para Meet Manager
                   </span>
                 </Button>
 

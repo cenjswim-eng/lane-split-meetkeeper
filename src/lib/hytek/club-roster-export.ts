@@ -1,33 +1,20 @@
 import { calculateHy3Checksum, encodeWindows1252 } from "@/lib/swim-io/exporters";
 import { ageAtDec31 } from "@/lib/swim";
-import { exportFilename, createZipFile, zipExport } from "@/lib/file-delivery";
+import { exportFilename, createZipFile } from "@/lib/file-delivery";
+import { jsPDF } from "jspdf";
 import JSZip from "jszip";
 import { assertHyTekExport, markHyTekVerified, sanitizeHyTek, sanitizeHyTekText } from "./export-preflight";
+import {
+  buildTeamManager8RosterCl2,
+  buildTeamManager8RosterHy3,
+  buildTeamManagerRosterPdfData,
+  type TeamManagerAthlete,
+  type TeamManagerClubInfo,
+} from "./teamManagerRosterFormat";
 
-export type ClubExportInfo = {
-  code: string;
-  name: string;
-  short_name?: string | null;
-  region_lsc?: string | null;
-  head_coach?: string | null;
-  contact_email?: string | null;
-  contact_phone?: string | null;
-  city?: string | null;
-  country_code?: string | null;
-};
+export type ClubExportInfo = TeamManagerClubInfo;
 
-export type RosterAthleteExport = {
-  id?: string;
-  first_name: string;
-  last_name: string;
-  middle_initial?: string | null;
-  preferred_name?: string | null;
-  gender: string | null;
-  birth_date: string | null;
-  federation_id?: string | null;
-  team_code?: string | null;
-  is_active?: boolean;
-};
+export type RosterAthleteExport = TeamManagerAthlete;
 
 // Los campos ya vienen alineados (códigos con relleno), así que se conservan sus espacios.
 const ascii = (value: string | null | undefined): string => sanitizeHyTekText(value, { keepSpacing: true });
@@ -298,71 +285,174 @@ export function buildClubRosterHy3(
 }
 
 /**
- * Prepares files for download or sharing in the desired format
+ * Genera el documento PDF "Athlete Roster" idéntico al reporte oficial de HY-TEK's TEAM MANAGER 8.0.
+ */
+export function buildTeamManagerRosterPdfFile(
+  club: ClubExportInfo,
+  athletes: readonly RosterAthleteExport[],
+  options: { fileDate?: Date; year?: number; defaultGroup?: string } = {}
+): File {
+  const data = buildTeamManagerRosterPdfData(
+    club,
+    athletes.map((a) => ({
+      ...a,
+      group: a.group ?? options.defaultGroup ?? "DA",
+    })),
+    options
+  );
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "letter" });
+  const pageWidth = doc.internal.pageSize.getWidth(); // 215.9mm
+  const pageHeight = doc.internal.pageSize.getHeight(); // 279.4mm
+  const marginX = 6.5;
+  const rightX = pageWidth - marginX;
+
+  const drawPageHeader = (pageNumber: number, isFirstPage: boolean) => {
+    doc.setTextColor(0, 0, 0);
+    doc.setFont("times", "normal");
+    doc.setFontSize(8.5);
+    doc.text(`Licensed To: ${data.licensedTo}`, marginX, 13.5);
+    doc.text(`${data.softwareLabel}   ${data.dateLabel}   Page ${pageNumber}`, rightX, 13.5, { align: "right" });
+
+    doc.setDrawColor(0, 0, 0);
+    doc.setLineWidth(0.75);
+    doc.line(marginX, 16.5, rightX, 16.5);
+
+    let y = 24;
+    if (isFirstPage) {
+      doc.setFont("times", "bold");
+      doc.setFontSize(11.5);
+      doc.text(data.title, pageWidth / 2, y, { align: "center" });
+      y += 8.5;
+
+      doc.setFont("times", "normal");
+      doc.setFontSize(9);
+      doc.text(data.clubHeader, marginX, y);
+      y += 6.5;
+    } else {
+      y = 22;
+    }
+
+    // Column headers
+    doc.setFont("times", "bold");
+    doc.setFontSize(8.5);
+    doc.text("Name", 11.5, y);
+    doc.text("Gender", 59, y, { align: "center" });
+    doc.text("Age", 68.5, y, { align: "center" });
+    doc.text("Birthdate", 81.5, y, { align: "center" });
+    doc.text("ID#", 104, y, { align: "center" });
+    doc.text("Group", 139, y, { align: "center" });
+    doc.text("School", 160, y - 3.6, { align: "center" });
+    doc.text("Yr.", 160, y, { align: "center" });
+    doc.text("Team 1", 174, y, { align: "center" });
+    doc.text("Team 2", 188, y, { align: "center" });
+    doc.text("Team 3", 202, y, { align: "center" });
+
+    doc.setLineWidth(0.5);
+    doc.line(marginX, y + 1.5, rightX, y + 1.5);
+    return y + 6;
+  };
+
+  let pageNum = 1;
+  let cursorY = drawPageHeader(pageNum, true);
+  const rowHeight = 4.65;
+
+  doc.setFont("times", "normal");
+  doc.setFontSize(8.5);
+
+  for (const row of data.rows) {
+    if (cursorY > pageHeight - 18) {
+      doc.addPage();
+      pageNum++;
+      cursorY = drawPageHeader(pageNum, false);
+      doc.setFont("times", "normal");
+      doc.setFontSize(8.5);
+    }
+
+    doc.text(row.name.slice(0, 32), 11.5, cursorY);
+    doc.text(row.gender, 59, cursorY, { align: "center" });
+    doc.text(row.age, 70, cursorY, { align: "right" });
+    doc.text(row.birthdate, 75, cursorY);
+    doc.text(row.idNumber.slice(0, 18), 96, cursorY);
+    doc.text(row.group, 139, cursorY, { align: "center" });
+    if (row.schoolYr) doc.text(row.schoolYr, 160, cursorY, { align: "center" });
+    doc.text(row.team1, 174, cursorY, { align: "center" });
+    if (row.team2) doc.text(row.team2, 188, cursorY, { align: "center" });
+    if (row.team3) doc.text(row.team3, 202, cursorY, { align: "center" });
+
+    cursorY += rowHeight;
+  }
+
+  if (cursorY + 10 > pageHeight - 10) {
+    doc.addPage();
+    pageNum++;
+    cursorY = drawPageHeader(pageNum, false);
+  }
+
+  cursorY += 4.5;
+  doc.setFont("times", "bold");
+  doc.setFontSize(9);
+  doc.text(`Total Number of Athletes:        ${data.totalAthletes}`, marginX, cursorY);
+
+  return new File([doc.output("blob")], `${data.teamCode}-AthleteRoster.pdf`, { type: "application/pdf" });
+}
+
+/**
+ * Prepares files for download or sharing in the desired format.
+ * Para ZIP y PDF usa exactamente el formato oficial de HY-TEK Team Manager 8.0
+ * ({TEAM_CODE}-Roster001.zip con CFILE01.CL2 + HFILE001.HY3, y {TEAM_CODE}-AthleteRoster.pdf).
  */
 export async function exportClubRosterFile(
   club: ClubExportInfo,
   athletes: RosterAthleteExport[],
-  format: "cl2" | "sd3" | "hy3" | "zip",
-  options?: { fileDate?: Date; year?: number }
+  format: "cl2" | "sd3" | "hy3" | "zip" | "pdf",
+  options?: { fileDate?: Date; year?: number; defaultGroup?: string }
 ): Promise<File> {
-  const baseName = exportFilename(club.code || club.name, "_plantilla");
+  const validation = validateRosterForExport(club, athletes);
+  if (!validation.valid) {
+    throw new Error(validation.errors[0] || "Datos de plantilla inválidos para exportar.");
+  }
 
-  if (format === "cl2" || format === "sd3") {
-    const text = buildClubRosterSdif(club, athletes, options);
-    const checked = assertHyTekExport(text, `${baseName}.${format}`, format);
+  const teamCode = (club.code || "CLUB").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5) || "CLUB";
+  const baseName = exportFilename(club.code || club.name, "_plantilla");
+  const preparedAthletes = athletes.map((a) => ({
+    ...a,
+    group: a.group ?? options?.defaultGroup ?? "DA",
+  }));
+
+  if (format === "pdf") {
+    return buildTeamManagerRosterPdfFile(club, preparedAthletes, options);
+  }
+
+  if (format === "cl2") {
+    const text = buildTeamManager8RosterCl2(club, preparedAthletes, options);
     const blob = new Blob([encodeWindows1252(text)], { type: "application/octet-stream" });
-    const file = new File([blob], `${baseName}.${format}`, { type: "application/octet-stream" });
+    return new File([blob], "CFILE01.CL2", { type: "application/octet-stream" });
+  }
+
+  if (format === "sd3") {
+    const text = buildClubRosterSdif(club, preparedAthletes, options);
+    const checked = assertHyTekExport(text, `${baseName}.sd3`, "sd3");
+    const blob = new Blob([encodeWindows1252(text)], { type: "application/octet-stream" });
+    const file = new File([blob], `${baseName}.sd3`, { type: "application/octet-stream" });
     return markHyTekVerified(file, checked.lines);
   }
 
   if (format === "hy3") {
-    const text = buildClubRosterHy3(club, athletes, options);
-    const checked = assertHyTekExport(text, `${baseName}.hy3`, "hy3");
+    const text = buildTeamManager8RosterHy3(club, preparedAthletes, options);
     const blob = new Blob([encodeWindows1252(text)], { type: "application/octet-stream" });
-    const file = new File([blob], `${baseName}.hy3`, { type: "application/octet-stream" });
-    return markHyTekVerified(file, checked.lines);
+    return new File([blob], "HFILE001.HY3", { type: "application/octet-stream" });
   }
 
-  // ZIP packaging: produces complete package with CL2 + HY3 + SD3 + LEEME inside a single zip
+  // Paquete ZIP oficial HY-TEK Team Manager 8.0: {TEAM_CODE}-Roster001.zip -> CFILE01.CL2 + HFILE001.HY3
   const zip = new JSZip();
-  const now = new Date();
+  const now = options?.fileDate ?? new Date();
 
-  // 1. Archivo SDIF .CL2 (Team Manager / Meet Manager)
-  const sdifText = buildClubRosterSdif(club, athletes, options);
-  const cl2Bytes = encodeWindows1252(sdifText);
-  zip.file(`${baseName}.cl2`, cl2Bytes, { date: now });
+  const cl2Bytes = encodeWindows1252(buildTeamManager8RosterCl2(club, preparedAthletes, options));
+  const hy3Bytes = encodeWindows1252(buildTeamManager8RosterHy3(club, preparedAthletes, options));
 
-  // 2. Archivo HY-TEK .HY3 (Meet Manager / Team Manager)
-  const hy3Text = buildClubRosterHy3(club, athletes, options);
-  const hy3Bytes = encodeWindows1252(hy3Text);
-  zip.file(`${baseName}.hy3`, hy3Bytes, { date: now });
+  zip.file("CFILE01.CL2", cl2Bytes, { date: now });
+  zip.file("HFILE001.HY3", hy3Bytes, { date: now });
 
-  // 3. Archivo SDIF .SD3 (Estándar FINA / USA Swimming v3)
-  zip.file(`${baseName}.sd3`, cl2Bytes, { date: now });
-
-  // 4. Guía rápida de importación
-  const readme = [
-    `================================================================================`,
-    `PLANTILLA OFICIAL DE ATLETAS - ${club.name.toUpperCase()} (${club.code.toUpperCase()})`,
-    `Generado por SwimLaneCoach (swimlanecoach.app)`,
-    `Fecha: ${now.toLocaleDateString("es-VE")} ${now.toLocaleTimeString("es-VE")}`,
-    `Total de atletas en plantilla: ${athletes.length}`,
-    `================================================================================`,
-    ``,
-    `ARCHIVOS INCLUIDOS EN ESTE PAQUETE:`,
-    `1. ${baseName}.cl2  -> Plantilla SDIF v3 estándar para Hy-Tek Team Manager y Meet Manager.`,
-    `2. ${baseName}.hy3  -> Plantilla nativa oficial Hy-Tek con suma de verificación (checksum).`,
-    `3. ${baseName}.sd3  -> Plantilla formato SDIF v3 FINA / USA Swimming.`,
-    ``,
-    `CÓMO IMPORTAR EN HY-TEK MEET MANAGER:`,
-    `1. Abre tu competencia en Hy-Tek Meet Manager.`,
-    `2. En el menú superior, pulsa: File -> Import -> Athletes / Teams.`,
-    `3. Selecciona el archivo .HY3 o .CL2 extraído de esta carpeta comprimida.`,
-    `4. Confirma el código del equipo (${club.code.toUpperCase()}) y haz clic en OK.`,
-    `================================================================================`,
-  ].join("\r\n");
-  zip.file("LEEME_INSTRUCCIONES.txt", readme, { date: now });
-
-  return await createZipFile(zip, `${baseName}.zip`);
+  return await createZipFile(zip, `${teamCode}-Roster001.zip`);
 }

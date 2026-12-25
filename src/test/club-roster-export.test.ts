@@ -149,7 +149,11 @@ describe("Club Roster Exporter for Meet Manager and Team Manager", () => {
     expect(hy3File.name.endsWith(".hy3")).toBe(true);
 
     const zipFile = await exportClubRosterFile(sampleClub, sampleAthletes, "zip");
-    expect(zipFile.name.endsWith(".zip")).toBe(true);
+    expect(zipFile.name).toBe("HSP-Roster001.zip");
     expect(zipFile.size).toBeGreaterThan(0);
+
+    const pdfFile = await exportClubRosterFile(sampleClub, sampleAthletes, "pdf");
+    expect(pdfFile.name).toBe("HSP-AthleteRoster.pdf");
+    expect(pdfFile.size).toBeGreaterThan(0);
   });
 });

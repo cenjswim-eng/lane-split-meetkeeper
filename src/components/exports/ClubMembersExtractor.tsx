@@ -313,7 +313,7 @@ export function ClubMembersExtractor({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Genera la nómina formal en PDF horizontal con membrete del club, datos de contacto, categorías al 31/12 y firma.
+              Genera el reporte vertical <strong>Athlete Roster</strong> estilo HY-TEK Team Manager 8.0 (Name, Gender, Age, Birthdate, ID#, Group, School Yr., Team 1-3).
             </p>
           </div>
           <Button
@@ -348,7 +348,7 @@ export function ClubMembersExtractor({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Empaqueta en un archivo comprimido el <strong>PDF oficial</strong>, <strong>Excel CSV</strong>, resumen TXT y <strong>plantillas Meet Manager</strong> (.CL2 y .HY3).
+              Genera <strong>{clubCode}-Roster001.zip</strong> con <strong>CFILE01.CL2</strong> y <strong>HFILE001.HY3</strong> exactos para importar en HY-TEK Team Manager / Meet Manager.
             </p>
           </div>
           <Button
