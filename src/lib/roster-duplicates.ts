@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { cleanFederationId, duplicateUpdatePayload, findRosterDuplicate, type RosterDuplicate, type RosterIdentity } from "./roster-rules";
+import { cleanFederationId, duplicateUpdatePayload, findRosterDuplicate, formatRosterCedula, type RosterDuplicate, type RosterIdentity } from "./roster-rules";
 
 export type ExistingAthlete = {
   id: string; first_name: string; last_name: string; birth_date: string | null;
@@ -15,8 +15,10 @@ const COLUMNS = "id, first_name, last_name, birth_date, federation_id, gender, c
 export async function lookupRosterDuplicate(candidate: RosterIdentity): Promise<RosterDuplicate<ExistingAthlete> | null> {
   const rows = new Map<string, ExistingAthlete>();
   const fed = cleanFederationId(candidate.federation_id);
-  if (fed) {
-    const byId = await supabase.from("athletes").select(COLUMNS).ilike("federation_id", fed).limit(20);
+  const dottedFed = formatRosterCedula(candidate.federation_id);
+  const idVariants = [...new Set([fed, dottedFed].filter(Boolean))];
+  if (idVariants.length > 0) {
+    const byId = await supabase.from("athletes").select(COLUMNS).in("federation_id", idVariants).limit(20);
     if (byId.error) throw new Error(byId.error.message);
     for (const row of byId.data) rows.set(row.id, row);
   }

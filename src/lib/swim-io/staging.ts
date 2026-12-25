@@ -9,6 +9,7 @@ import {
   type EntityMappingRule,
   type RepresentationType,
 } from '@/lib/hytek/representationFilter';
+import { normalizeRosterPersonData } from '@/lib/hytek/teamManagerRosterFormat';
 
 export async function parseSwimFile(file: File): Promise<ParseFileResult> {
  const source = await readSwimFile(file);
@@ -51,10 +52,19 @@ export function prepareImportPayload(
     const rawCode = (a.teamCode || (teamCode !== 'all' ? teamCode : '')).trim();
     const rawName = rawCode ? teamNameByCode.get(rawCode.toUpperCase()) ?? null : null;
     const resolved = resolveResultRepresentation(rawCode, rawName, representationType, mappings);
+    const normPerson = normalizeRosterPersonData({
+      first_name: a.firstName || 'Atleta',
+      last_name: a.lastName || 'Desconocido',
+      middle_initial: a.middleInitial,
+      federation_id: a.federationId,
+      gender: a.gender,
+    });
     return {
       ...a,
-      firstName: (a.firstName || 'Atleta').trim(),
-      lastName: (a.lastName || 'Desconocido').trim(),
+      firstName: normPerson.first_name || 'Atleta',
+      lastName: normPerson.last_name || 'Desconocido',
+      middleInitial: normPerson.middle_initial ?? a.middleInitial,
+      federationId: normPerson.federation_id ?? a.federationId,
       linkedAthleteId: links[a.key] ?? null,
       clubName: resolved.resolved_club_name,
       asociacionName: resolved.resolved_asociacion_name,

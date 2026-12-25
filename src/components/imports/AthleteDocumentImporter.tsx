@@ -53,6 +53,7 @@ import {
 import { profileQuery } from "@/lib/profile";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { ageAtDec31, ageGroup } from "@/lib/swim";
+import { cleanFederationId, formatRosterCedula, normalizeRosterPersonData } from "@/lib/roster-rules";
 
 interface AthleteDocumentImporterProps {
   mode?: "inline" | "dialog";
@@ -132,11 +133,19 @@ export function AthleteDocumentImporter({
       }>;
 
       const annotated = result.athletes.map((a) => {
-        const normFirst = a.firstName.trim().toLowerCase();
-        const normLast = a.lastName.trim().toLowerCase();
+        const norm = normalizeRosterPersonData({
+          first_name: a.firstName,
+          last_name: a.lastName,
+          middle_initial: a.middleInitial,
+          federation_id: a.federationId,
+          gender: a.gender,
+        });
+        const normFirst = norm.first_name.toLowerCase();
+        const normLast = norm.last_name.toLowerCase();
+        const normFedClean = cleanFederationId(norm.federation_id);
 
         const match = existingList.find((e) => {
-          if (a.federationId && e.federation_id && a.federationId === e.federation_id) return true;
+          if (normFedClean && e.federation_id && cleanFederationId(e.federation_id) === normFedClean) return true;
           const eFirst = e.first_name.trim().toLowerCase();
           const eLast = e.last_name.trim().toLowerCase();
           return eFirst === normFirst && eLast === normLast && (!e.birth_date || !a.birthDate || e.birth_date === a.birthDate);
@@ -144,6 +153,10 @@ export function AthleteDocumentImporter({
 
         return {
           ...a,
+          firstName: norm.first_name || a.firstName,
+          lastName: norm.last_name || a.lastName,
+          middleInitial: norm.middle_initial ?? a.middleInitial ?? null,
+          federationId: norm.federation_id ?? a.federationId ?? null,
           existingAthleteId: match ? match.id : null,
           status: match ? ("match" as const) : ("new" as const),
         };
@@ -221,15 +234,25 @@ export function AthleteDocumentImporter({
       for (const a of toImport) {
         const gender = genderOverrides[a.id] || a.gender || "M";
         const birthDate = birthOverrides[a.id] || a.birthDate || null;
-        const fedId = idOverrides[a.id] || a.federationId || null;
+        const norm = normalizeRosterPersonData({
+          first_name: a.firstName,
+          last_name: a.lastName,
+          middle_initial: a.middleInitial,
+          federation_id: idOverrides[a.id] ?? a.federationId,
+          gender,
+        });
+        const fedId = norm.federation_id;
 
-        // Si ya existe, actualizar ficha con club_id y datos complementarios
+        // Si ya existe, actualizar ficha con club_id, nombre normalizado y cédula formateada
         if (a.existingAthleteId) {
           const updatePayload: Record<string, any> = {
+            first_name: norm.first_name || a.firstName.trim(),
+            last_name: norm.last_name || a.lastName.trim(),
             club_id: myClubId,
             team_id: targetTeamId,
             is_active: true,
           };
+          if (norm.middle_initial) updatePayload.middle_initial = norm.middle_initial;
           if (gender) updatePayload.gender = gender;
           if (birthDate) updatePayload.birth_date = birthDate;
           if (fedId) updatePayload.federation_id = fedId;
@@ -241,11 +264,11 @@ export function AthleteDocumentImporter({
 
           if (!updErr) updated++;
         } else {
-          // Si es nuevo, insertar
+          // Si es nuevo, insertar con formato estándar TM 8.0
           const insertPayload = {
-            first_name: a.firstName.trim(),
-            last_name: a.lastName.trim(),
-            middle_initial: a.middleInitial || null,
+            first_name: norm.first_name || a.firstName.trim(),
+            last_name: norm.last_name || a.lastName.trim(),
+            middle_initial: norm.middle_initial,
             gender: gender,
             birth_date: birthDate,
             federation_id: fedId,
@@ -266,8 +289,8 @@ export function AthleteDocumentImporter({
             await supabase.from("club_members").upsert(
               {
                 club_id: myClubId,
-                first_name: a.firstName.trim(),
-                last_name: a.lastName.trim(),
+                first_name: norm.first_name || a.firstName.trim(),
+                last_name: norm.last_name || a.lastName.trim(),
                 member_role: "nadador",
                 birth_date: birthDate,
                 active: true,
@@ -497,7 +520,7 @@ export function AthleteDocumentImporter({
                   const isChecked = selectedIds.has(a.id);
                   const gender = genderOverrides[a.id] || a.gender || "";
                   const birth = birthOverrides[a.id] || a.birthDate || "";
-                  const fedId = idOverrides[a.id] || a.federationId || "";
+                  const fedId = idOverrides[a.id] ?? formatRosterCedula(a.federationId) ?? "";
                   const age = birth ? ageAtDec31(birth, new Date().getFullYear()) : null;
 
                   return (

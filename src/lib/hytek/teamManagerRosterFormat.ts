@@ -53,6 +53,229 @@ export interface TeamManagerRosterPdfData {
   totalAthletes: number;
 }
 
+export interface RosterNormalizationInput {
+  id?: string;
+  first_name?: string | null;
+  last_name?: string | null;
+  middle_initial?: string | null;
+  preferred_name?: string | null;
+  federation_id?: string | null;
+  gender?: string | null;
+}
+
+export interface NormalizedRosterPerson {
+  first_name: string;
+  last_name: string;
+  middle_initial: string | null;
+  preferred_name: string | null;
+  federation_id: string | null;
+  gender: "M" | "F" | null;
+  displayName: string;
+  rosterName: string;
+}
+
+const SPANISH_LOWER_PARTICLES = new Set([
+  "de",
+  "del",
+  "la",
+  "las",
+  "los",
+  "y",
+  "da",
+  "do",
+  "dos",
+  "das",
+  "van",
+  "von",
+]);
+
+function capitalizeSegment(seg: string): string {
+  if (!seg) return "";
+  return seg[0]!.toLocaleUpperCase("es") + seg.slice(1).toLocaleLowerCase("es");
+}
+
+/**
+ * Formatea nombres/apellidos en Title Case limpio estilo HY-TEK Team Manager 8.0
+ * (ej. "ALVIZU" -> "Alvizu", "CABRÉ" -> "Cabré", "MARIA DE LOS ANGELES" -> "Maria de los Angeles").
+ */
+export function formatRosterTitleCase(raw: string | null | undefined, maxLength?: number): string {
+  const cleaned = String(raw ?? "")
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+
+  const words = cleaned.split(" ").filter(Boolean);
+  const formatted = words
+    .map((word, idx) => {
+      const lower = word.toLocaleLowerCase("es");
+      if (idx > 0 && SPANISH_LOWER_PARTICLES.has(lower)) {
+        return lower;
+      }
+      // Preserva guiones y apóstrofos compuestos (ej. Jean-Paul, O'Connor)
+      return lower
+        .split("-")
+        .map((hyphenPart) =>
+          hyphenPart
+            .split("'")
+            .map((apoPart) => capitalizeSegment(apoPart))
+            .join("'")
+        )
+        .join("-");
+    })
+    .join(" ");
+
+  if (typeof maxLength === "number" && maxLength > 0 && formatted.length > maxLength) {
+    return formatted.slice(0, maxLength).trimEnd();
+  }
+  return formatted;
+}
+
+/**
+ * Formatea cédulas / ID# al estándar visual de Team Manager 8.0:
+ * Cédulas venezolanas (V-33440206, V33440206, 33440206, 33 440 206, 33.440.206) -> "33.440.206".
+ * Preserva IDs alfanuméricos internacionales/FEVEDA sin espacios en mayúsculas (máx. 14 chars).
+ */
+export function formatRosterCedula(raw: string | null | undefined): string {
+  const rawStr = String(raw ?? "").trim();
+  if (!rawStr || rawStr === "—" || rawStr === "-") return "";
+
+  const compact = rawStr.replace(/\s+/g, "").toUpperCase();
+  const alnum = compact.replace(/[.\-:]/g, "");
+  const digitsMatch = alnum.match(/^(?:[VE])?(\d{6,9})$/);
+
+  if (digitsMatch) {
+    const numOnly = digitsMatch[1]!.replace(/^0+(?=\d{6,})/, "") || digitsMatch[1]!;
+    return numOnly.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  // Fallback para IDs alfanuméricos (ej. APE200412F o códigos federados con letras)
+  return compact
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Z0-9.]/g, "")
+    .slice(0, 14);
+}
+
+/**
+ * Estandariza todos los datos de identidad de un atleta del roster según el formato
+ * HY-TEK Team Manager 8.0:
+ * - Si viene "Apellido, Nombre I" en un campo, separa apellido, nombre e inicial.
+ * - Si `first_name` termina en inicial suelta ("Eduardo A") y no hay `middle_initial`, extrae "A".
+ * - Title Case en `first_name` / `last_name` (máx. 20 chars), preservando acentos latinos (`Cabré`).
+ * - Cédula punteada sin prefijo `V-` (`33.440.206`).
+ */
+export function normalizeRosterPersonData(input: RosterNormalizationInput): NormalizedRosterPerson {
+  let rawFirst = String(input.first_name ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+  let rawLast = String(input.last_name ?? "").replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim();
+  let rawMiddle = String(input.middle_initial ?? "")
+    .replace(/[^A-Za-zÁÉÍÓÚÑáéíóúñ]/g, "")
+    .toUpperCase()
+    .slice(0, 1);
+
+  if (rawLast.includes(",") && (!rawFirst || rawLast.toLowerCase().includes(rawFirst.toLowerCase()))) {
+    const parts = rawLast.split(",");
+    rawLast = (parts[0] ?? "").trim();
+    const rest = parts.slice(1).join(" ").trim();
+    if (!rawFirst && rest) rawFirst = rest;
+  } else if (rawFirst.includes(",") && !rawLast) {
+    const parts = rawFirst.split(",");
+    rawLast = (parts[0] ?? "").trim();
+    rawFirst = parts.slice(1).join(" ").trim();
+  }
+
+  rawLast = rawLast.replace(/,/g, " ").replace(/\s+/g, " ").trim();
+  rawFirst = rawFirst.replace(/,/g, " ").replace(/\s+/g, " ").trim();
+
+  // Extraer inicial del segundo nombre si viene al final de `first_name` (ej. "Eduardo A" o "Eduardo A.")
+  const trailingInitMatch = rawFirst.match(/^(.+?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ])\.?$/);
+  if (trailingInitMatch && trailingInitMatch[1]!.trim().length >= 2) {
+    rawFirst = trailingInitMatch[1]!.trim();
+    if (!rawMiddle) {
+      rawMiddle = trailingInitMatch[2]!
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toUpperCase()
+        .slice(0, 1);
+    }
+  }
+
+  const first_name = formatRosterTitleCase(rawFirst, 20);
+  const last_name = formatRosterTitleCase(rawLast, 20);
+  const middle_initial = rawMiddle ? rawMiddle : null;
+  const preferredRaw = String(input.preferred_name ?? "").replace(/,/g, " ").trim();
+  const preferred_name = preferredRaw ? formatRosterTitleCase(preferredRaw, 40) : null;
+  const formattedCedula = formatRosterCedula(input.federation_id);
+  const federation_id = formattedCedula ? formattedCedula : null;
+  const gRaw = String(input.gender ?? "").trim().toUpperCase();
+  const gender: "M" | "F" | null = gRaw === "M" ? "M" : gRaw === "F" ? "F" : null;
+
+  return {
+    first_name,
+    last_name,
+    middle_initial,
+    preferred_name,
+    federation_id,
+    gender,
+    displayName: `${first_name} ${last_name}`.trim(),
+    rosterName: last_name && first_name ? `${last_name}, ${first_name}` : last_name || first_name,
+  };
+}
+
+export interface RosterNormalizationDiff<T extends RosterNormalizationInput = RosterNormalizationInput> {
+  athlete: T;
+  id: string;
+  patch: {
+    first_name: string;
+    last_name: string;
+    middle_initial: string | null;
+    federation_id?: string | null;
+  };
+  changedFields: Array<"first_name" | "last_name" | "middle_initial" | "federation_id">;
+}
+
+/**
+ * Detecta atletas ya inscritos en el roster cuyos nombres o cédulas no cumplen
+ * todavía con el formato estándar de HY-TEK Team Manager 8.0.
+ */
+export function findAthletesNeedingRosterNormalization<T extends RosterNormalizationInput & { id: string }>(
+  athletes: readonly T[]
+): RosterNormalizationDiff<T>[] {
+  const diffs: RosterNormalizationDiff<T>[] = [];
+  for (const ath of athletes) {
+    const norm = normalizeRosterPersonData(ath);
+    const changedFields: RosterNormalizationDiff<T>["changedFields"] = [];
+
+    if ((ath.first_name ?? "") !== norm.first_name && norm.first_name) {
+      changedFields.push("first_name");
+    }
+    if ((ath.last_name ?? "") !== norm.last_name && norm.last_name) {
+      changedFields.push("last_name");
+    }
+    const prevMid = (ath.middle_initial ?? null) || null;
+    if (prevMid !== norm.middle_initial && (norm.middle_initial !== null || prevMid !== null)) {
+      changedFields.push("middle_initial");
+    }
+    const prevFed = (ath.federation_id ?? null) || null;
+    if (norm.federation_id && prevFed !== norm.federation_id) {
+      changedFields.push("federation_id");
+    }
+
+    if (changedFields.length > 0) {
+      const patch: RosterNormalizationDiff<T>["patch"] = {
+        first_name: norm.first_name || ath.first_name || "",
+        last_name: norm.last_name || ath.last_name || "",
+        middle_initial: norm.middle_initial,
+      };
+      if (changedFields.includes("federation_id")) {
+        patch.federation_id = norm.federation_id;
+      }
+      diffs.push({ athlete: ath, id: ath.id, patch, changedFields });
+    }
+  }
+  return diffs;
+}
+
 const CP1252_DEC = new TextDecoder("windows-1252");
 const CP1252_MAP = (() => {
   const m = new Map<string, number>();
@@ -234,15 +457,16 @@ export function buildTeamManager8RosterCl2(
 
   // D0 + D3 pareados por atleta
   for (const ath of sorted) {
-    const last = cleanWin1252Text(ath.last_name, true);
-    const first = cleanWin1252Text(ath.first_name, true);
-    const init = cleanWin1252Text(ath.middle_initial).toUpperCase().slice(0, 1);
+    const norm = normalizeRosterPersonData(ath);
+    const last = cleanWin1252Text(norm.last_name, true);
+    const first = cleanWin1252Text(norm.first_name, true);
+    const init = cleanWin1252Text(norm.middle_initial).toUpperCase().slice(0, 1);
     const fullName = `${last}, ${first}${init ? ` ${init}` : ""}`;
-    const fedId = cleanWin1252Text(ath.federation_id || "", true).slice(0, 16);
+    const fedId = cleanWin1252Text(norm.federation_id || "", true).slice(0, 16);
     const birthMdy = dateToMmDdYyyy(ath.birth_date);
     const age = computeRosterAge(ath.birth_date, refDate);
     const ageStr = age > 0 ? String(age).padStart(2, "0") : "  ";
-    const gender = (ath.gender || "M").toUpperCase() === "F" ? "F" : "M";
+    const gender = (norm.gender || "M") === "F" ? "F" : "M";
 
     lines.push(
       cl2Line([
@@ -361,12 +585,13 @@ export function buildTeamManager8RosterHy3(
 
   // D1 Swimmers
   sorted.forEach((ath, idx) => {
-    const gender = (ath.gender || "M").toUpperCase() === "F" ? "F" : "M";
+    const norm = normalizeRosterPersonData(ath);
+    const gender = (norm.gender || "M") === "F" ? "F" : "M";
     const seq = String(idx + 1).padStart(5, " ");
-    const last = cleanWin1252Text(ath.last_name, true);
-    const first = cleanWin1252Text(ath.first_name, true);
-    const init = cleanWin1252Text(ath.middle_initial).toUpperCase().slice(0, 1);
-    const fedId = cleanWin1252Text(ath.federation_id || "", true).slice(0, 14);
+    const last = cleanWin1252Text(norm.last_name, true);
+    const first = cleanWin1252Text(norm.first_name, true);
+    const init = cleanWin1252Text(norm.middle_initial).toUpperCase().slice(0, 1);
+    const fedId = cleanWin1252Text(norm.federation_id || "", true).slice(0, 14);
     const birthMdy = dateToMmDdYyyy(ath.birth_date);
     const age = computeRosterAge(ath.birth_date, refDate);
     const ageStr = age > 0 ? String(age).padStart(3, " ") : "   ";
@@ -414,14 +639,15 @@ export function buildTeamManagerRosterPdfData(
     clubHeader: `${clubUpper} [${teamCode}]`,
     teamCode,
     rows: sorted.map((ath) => {
+      const norm = normalizeRosterPersonData(ath);
       const age = computeRosterAge(ath.birth_date, refDate);
       const rawGroup = (ath.group || "DA").trim().replace(/^\/+/, "").toUpperCase();
       return {
-        name: `${(ath.first_name || "").trim()} ${(ath.last_name || "").trim()}`.trim(),
-        gender: (ath.gender || "M").toUpperCase() === "F" ? "F" : "M",
+        name: norm.displayName,
+        gender: (norm.gender || "M") === "F" ? "F" : "M",
         age: age > 0 ? String(age) : "—",
         birthdate: formatBirthdateDmY(ath.birth_date),
-        idNumber: (ath.federation_id || "").trim(),
+        idNumber: norm.federation_id || "",
         group: rawGroup ? `/${rawGroup}` : "/DA",
         schoolYr: (ath.school_year || "").trim(),
         team1: (ath.team_code || teamCode).trim().toUpperCase().slice(0, 5),

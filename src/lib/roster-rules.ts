@@ -1,6 +1,19 @@
 import { z } from "zod";
 import { ageAtDec31 } from "./swim";
 import { SWIM_CATEGORIES, type SwimCategory } from "./standard-rules";
+import {
+  formatRosterCedula,
+  formatRosterTitleCase,
+  normalizeRosterPersonData,
+  findAthletesNeedingRosterNormalization,
+} from "./hytek/teamManagerRosterFormat";
+
+export {
+  formatRosterCedula,
+  formatRosterTitleCase,
+  normalizeRosterPersonData,
+  findAthletesNeedingRosterNormalization,
+};
 
 export const formatTeamCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
 export const clubSchema = z.object({
@@ -17,7 +30,7 @@ export const athleteSchema = z.object({
   last_name: z.string().trim().min(1, "Indica el apellido.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."), first_name: z.string().trim().min(1, "Indica el nombre.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."),
   middle_initial: z.string().max(1), preferred_name: z.string().max(40), gender: z.enum(["M", "F"], "Indica el sexo: M o F."),
   birth_date: z.string().refine(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s && s <= new Date().toISOString().slice(0,10), "Fecha de nacimiento inválida."),
-  federation_id: z.string().max(14, "Máximo 14 caracteres.").regex(/^[A-Za-z0-9]*$/, "Solo letras y números, sin espacios."), para_classification: z.string().max(40), is_active: z.boolean(), club_id: z.string(),
+  federation_id: z.string().max(14, "Máximo 14 caracteres.").regex(/^[A-Za-z0-9.]*$/, "Solo letras, números o puntos, sin espacios."), para_classification: z.string().max(40), is_active: z.boolean(), club_id: z.string(),
 });
 export type ClubFormValues = z.infer<typeof clubSchema>;
 export type AthleteFormValues = z.infer<typeof athleteSchema>;
@@ -80,9 +93,21 @@ export function athleteIdentityError(v: { first_name: string; last_name: string;
 
 /** Datos que se copian a la ficha existente; los opcionales vacíos no borran lo que ya tenía. */
 export function duplicateUpdatePayload(v: { first_name: string; last_name: string; gender: "M" | "F"; birth_date: string; middle_initial?: string | null; preferred_name?: string | null; federation_id?: string | null }) {
-  const fed = cleanFederationId(v.federation_id), initial = (v.middle_initial ?? "").trim().toUpperCase().slice(0, 1), preferred = (v.preferred_name ?? "").trim();
+  const norm = normalizeRosterPersonData({
+    first_name: v.first_name,
+    last_name: v.last_name,
+    middle_initial: v.middle_initial,
+    preferred_name: v.preferred_name,
+    federation_id: v.federation_id,
+    gender: v.gender,
+  });
   return {
-    first_name: v.first_name.trim(), last_name: v.last_name.trim(), gender: v.gender, birth_date: v.birth_date,
-    ...(initial ? { middle_initial: initial } : {}), ...(preferred ? { preferred_name: preferred } : {}), ...(fed ? { federation_id: fed } : {}),
+    first_name: norm.first_name,
+    last_name: norm.last_name,
+    gender: v.gender,
+    birth_date: v.birth_date,
+    ...(norm.middle_initial ? { middle_initial: norm.middle_initial } : {}),
+    ...(norm.preferred_name ? { preferred_name: norm.preferred_name } : {}),
+    ...(norm.federation_id ? { federation_id: norm.federation_id } : {}),
   };
 }

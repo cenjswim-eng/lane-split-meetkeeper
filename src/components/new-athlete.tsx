@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AffiliationFields, type AffiliationValue } from "@/components/affiliation-fields";
-import { athleteIdentityError, cleanFederationId, type RosterDuplicate } from "@/lib/roster-rules";
+import { athleteIdentityError, normalizeRosterPersonData, type RosterDuplicate } from "@/lib/roster-rules";
 import { lookupRosterDuplicate, updateExistingAthlete, type ExistingAthlete } from "@/lib/roster-duplicates";
 import { DuplicateAthleteAlert } from "@/components/duplicate-athlete-alert";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -30,11 +30,19 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const first = String(form.get("first") ?? "").trim();
-    const last = String(form.get("last") ?? "").trim();
-    const middleInitial = String(form.get("middleInitial") ?? "").trim().toUpperCase().slice(0, 1) || null;
-    const preferredName = String(form.get("preferredName") ?? "").trim() || null;
-    const federationId = cleanFederationId(String(form.get("federationId") ?? "")) || null;
+    const norm = normalizeRosterPersonData({
+      first_name: String(form.get("first") ?? ""),
+      last_name: String(form.get("last") ?? ""),
+      middle_initial: String(form.get("middleInitial") ?? ""),
+      preferred_name: String(form.get("preferredName") ?? ""),
+      federation_id: String(form.get("federationId") ?? ""),
+      gender: gender === "none" ? null : gender,
+    });
+    const first = norm.first_name;
+    const last = norm.last_name;
+    const middleInitial = norm.middle_initial;
+    const preferredName = norm.preferred_name;
+    const federationId = norm.federation_id;
     const birth = String(form.get("birth") ?? "") || null;
     const lscCode = (String(form.get("lscCode") ?? "LA").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2)) || "LA";
     const countryCode = (String(form.get("countryCode") ?? "VEN").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3)) || "VEN";

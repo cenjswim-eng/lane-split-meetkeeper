@@ -1,4 +1,4 @@
-import { athleteIdentityError, cleanFederationId, describeRosterDuplicate } from "@/lib/roster-rules";
+import { athleteIdentityError, describeRosterDuplicate, formatRosterCedula, normalizeRosterPersonData } from "@/lib/roster-rules";
 import { lookupRosterDuplicate } from "@/lib/roster-duplicates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
@@ -102,16 +102,24 @@ function Profile() {
   async function saveHyTekSheet(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    const first_name = String(form.get("first_name") ?? "").trim();
-    const last_name = String(form.get("last_name") ?? "").trim();
+    const norm = normalizeRosterPersonData({
+      first_name: String(form.get("first_name") ?? ""),
+      last_name: String(form.get("last_name") ?? ""),
+      middle_initial: String(form.get("middle_initial") ?? ""),
+      preferred_name: String(form.get("preferred_name") ?? ""),
+      federation_id: String(form.get("federation_id") ?? ""),
+      gender: editGender === "none" ? null : editGender,
+    });
+    const first_name = norm.first_name;
+    const last_name = norm.last_name;
     if (!first_name || !last_name) {
       toast.error("Nombre y apellido son obligatorios.");
       return;
     }
-    const middle_initial = String(form.get("middle_initial") ?? "").trim().toUpperCase().slice(0, 1) || null;
-    const preferred_name = String(form.get("preferred_name") ?? "").trim() || null;
+    const middle_initial = norm.middle_initial;
+    const preferred_name = norm.preferred_name;
     const birth_date = String(form.get("birth_date") ?? "").trim() || null;
-    const federation_id = cleanFederationId(String(form.get("federation_id") ?? "")) || null;
+    const federation_id = norm.federation_id;
     const problem = athleteIdentityError({ first_name, last_name, gender: editGender === "none" ? null : editGender, birth_date, federation_id });
     if (problem) {
       toast.error(problem);
@@ -259,7 +267,7 @@ function Profile() {
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-fed">ID Federado / Cédula</Label>
-                  <Input id="hytek-fed" name="federation_id" defaultValue={athlete.federation_id ?? ""} maxLength={14} />
+                  <Input id="hytek-fed" name="federation_id" defaultValue={formatRosterCedula(athlete.federation_id) || athlete.federation_id || ""} maxLength={14} placeholder="33.440.206" />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">

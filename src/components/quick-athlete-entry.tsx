@@ -6,7 +6,7 @@ import { WandSparkles, UserPlus, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { athleteSchema, cleanFederationId, describeRosterDuplicate, generateFederationId, rosterCategory, type AthleteFormValues, type RosterDuplicate } from "@/lib/roster-rules";
+import { athleteSchema, describeRosterDuplicate, formatRosterCedula, generateFederationId, normalizeRosterPersonData, rosterCategory, type AthleteFormValues, type RosterDuplicate } from "@/lib/roster-rules";
 import { lookupRosterDuplicate, updateExistingAthlete, type ExistingAthlete } from "@/lib/roster-duplicates";
 import { DuplicateAthleteAlert } from "./duplicate-athlete-alert";
 import { ageAt, ageAtDec31 } from "@/lib/swim";
@@ -27,16 +27,18 @@ export function QuickAthleteEntry({clubId,clubs,athlete}:{clubId?:string;clubs:T
  function generate(){if(values.federation_id.trim()){toast.info('Conservamos el ID existente.');return;}try{form.setValue("federation_id",generateFederationId(values.first_name,values.last_name,values.birth_date,values.gender),{shouldDirty:true});}catch(e){toast.error(e instanceof Error?e.message:"Completa los datos.");}}
  async function save(v:AthleteFormValues,next:boolean){
   try {
-   const typed=cleanFederationId(v.federation_id);
-   const match=await lookupRosterDuplicate({id:athlete?.id??null,first_name:v.first_name,last_name:v.last_name,birth_date:v.birth_date,federation_id:typed});
-   if(match){if(athlete)throw new Error(`${describeRosterDuplicate(match)} Revisa esa ficha antes de guardar.`);setDup({match,values:v});return;}
-   const id=typed||generateFederationId(v.first_name,v.last_name,v.birth_date,v.gender);
+   const norm=normalizeRosterPersonData(v);
+   const normalizedValues:AthleteFormValues={...v,first_name:norm.first_name||v.first_name.trim(),last_name:norm.last_name||v.last_name.trim(),middle_initial:norm.middle_initial??"",preferred_name:norm.preferred_name??"",federation_id:norm.federation_id??""};
+   const typed=norm.federation_id??"";
+   const match=await lookupRosterDuplicate({id:athlete?.id??null,first_name:normalizedValues.first_name,last_name:normalizedValues.last_name,birth_date:normalizedValues.birth_date,federation_id:typed});
+   if(match){if(athlete)throw new Error(`${describeRosterDuplicate(match)} Revisa esa ficha antes de guardar.`);setDup({match,values:normalizedValues});return;}
+   const id=typed||generateFederationId(normalizedValues.first_name,normalizedValues.last_name,normalizedValues.birth_date,normalizedValues.gender);
    const existing=await supabase.from("athletes").select("id").eq("federation_id",id); if(existing.error)throw new Error(existing.error.message);
    if(existing.data.some(a=>a.id!==athlete?.id))throw new Error("Ese ID ya pertenece a otro atleta. Indica un ID diferente o revisa su ficha.");
-   const payload={...v,federation_id:id,club_id:v.club_id||null,active_status:v.is_active,is_federated:federated,is_unattached:unattached};
+   const payload={...normalizedValues,federation_id:id,middle_initial:norm.middle_initial,preferred_name:norm.preferred_name,club_id:normalizedValues.club_id||null,active_status:normalizedValues.is_active,is_federated:federated,is_unattached:unattached};
    const r=athlete?await supabase.from("athletes").update(payload).eq("id",athlete.id).select("id").single():await supabase.from("athletes").insert({...payload,registration_expires_on:`${new Date().getUTCFullYear()}-12-31`}).select("id").single(); if(r.error)throw new Error(r.error.message);
    await Promise.all(["athletes","coach-data","dashboard"].map(k=>qc.invalidateQueries({queryKey:[k]})));toast.success("Atleta guardado.");
-   if(next){form.reset(empty(v.club_id));requestAnimationFrame(()=>form.setFocus("last_name"));}else setOpen(false);
+   if(next){form.reset(empty(normalizedValues.club_id));requestAnimationFrame(()=>form.setFocus("last_name"));}else setOpen(false);
   }catch(e){toast.error(e instanceof Error?e.message:"No se pudo guardar el atleta.");}
  }
  async function updateExisting(){

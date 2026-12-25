@@ -8,6 +8,13 @@
 
 import { useState, useMemo } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  findAthletesNeedingRosterNormalization,
+  normalizeRosterPersonData,
+} from "@/lib/roster-rules";
+import { standardizeClubRosterInSupabase } from "@/lib/roster-standardize";
 import {
   Building2,
   Users,
@@ -75,7 +82,40 @@ export function TeamRosterDirectoryView({
   const [searchQuery, setSearchQuery] = useState("");
   const [genderFilter, setGenderFilter] = useState<string>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [isStandardizing, setIsStandardizing] = useState(false);
+  const qc = useQueryClient();
   const currentYear = new Date().getFullYear();
+
+  const pendingNorm = useMemo(
+    () => findAthletesNeedingRosterNormalization(athletes),
+    [athletes]
+  );
+
+  const handleStandardizeRoster = async () => {
+    if (!pendingNorm.length || isStandardizing) return;
+    setIsStandardizing(true);
+    try {
+      const res = await standardizeClubRosterInSupabase(athletes);
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: ["athletes"] }),
+        qc.invalidateQueries({ queryKey: ["coach-data"] }),
+        qc.invalidateQueries({ queryKey: ["dashboard"] }),
+        qc.invalidateQueries({ queryKey: ["club-management"] }),
+        qc.invalidateQueries({ queryKey: ["club-register"] }),
+      ]);
+      if (res.skippedCollisions.length > 0) {
+        toast.warning(
+          `Estandarizados ${res.updatedCount} atletas. ${res.skippedCollisions.length} cédula(s) omitidas por duplicidad.`
+        );
+      } else {
+        toast.success(`¡${res.updatedCount} atletas del directorio estandarizados al formato TM 8.0!`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Error al estandarizar el roster.");
+    } finally {
+      setIsStandardizing(false);
+    }
+  };
 
   // 1. Unificar y agrupar clubes con sus códigos normalizados
   const clubsCatalog = useMemo(() => {
@@ -199,12 +239,19 @@ export function TeamRosterDirectoryView({
       const age = a.birth_date ? ageAtDec31(a.birth_date, currentYear) ?? 14 : 14;
       const category = getCategoryNameByAge(age);
       const entriesList = athleteEntriesMap.get(a.id) || [];
+      const normPerson = normalizeRosterPersonData({
+        first_name: a.first_name,
+        last_name: a.last_name,
+        middle_initial: (a as any).middle_initial,
+        federation_id: a.federation_id,
+        gender: a.gender,
+      });
 
       return {
         id: a.id,
-        firstName: a.first_name,
-        lastName: a.last_name,
-        fullName: `${a.last_name}, ${a.first_name}`,
+        firstName: normPerson.first_name || a.first_name,
+        lastName: normPerson.last_name || a.last_name,
+        fullName: normPerson.displayName || `${a.first_name} ${a.last_name}`,
         gender: a.gender || "M",
         birthDate: a.birth_date || "—",
         age,
@@ -212,7 +259,7 @@ export function TeamRosterDirectoryView({
         clubCode: norm.code,
         clubName: norm.name,
         lsc: norm.lsc || a.clubs?.region_lsc || "Lara",
-        federationId: a.federation_id || "—",
+        federationId: normPerson.federation_id || a.federation_id || "—",
         isActive: a.is_active,
         isFederated: a.is_federated,
         entriesCount: entriesList.length,
@@ -312,6 +359,20 @@ export function TeamRosterDirectoryView({
         </div>
 
         <div className="flex items-center gap-2">
+          {pendingNorm.length > 0 && (
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleStandardizeRoster}
+              disabled={isStandardizing}
+              className="gap-1.5 text-xs h-8"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {isStandardizing
+                ? "Estandarizando..."
+                : `Estandarizar Nombres y Cédulas (${pendingNorm.length})`}
+            </Button>
+          )}
           <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs h-8">
             <Link to="/import">
               <Layers className="h-3.5 w-3.5 text-primary" />

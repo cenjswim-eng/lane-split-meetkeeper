@@ -17,6 +17,13 @@ import type {
   RosterTeam,
   RosterTransferInput,
 } from '../../types/roster.ts';
+import {
+  formatRosterCedula,
+  formatRosterTitleCase,
+  normalizeRosterPersonData,
+} from './teamManagerRosterFormat.ts';
+
+export { formatRosterCedula, formatRosterTitleCase, normalizeRosterPersonData };
 
 export const HYTEK_ROSTER_LIMITS = {
   TEAM_CODE_MAX: 5,
@@ -173,6 +180,18 @@ export function normalizeAthleteInput(
     is_unattached,
     status: input.status ?? 'ACTIVE',
   };
+}
+
+/** Estandariza un atleta para guardar/mostrar en roster (Title Case UTF-8 + cédula punteada 33.440.206). */
+export function formatRosterAthleteForDisplayOrSave(input: {
+  first_name?: string | null;
+  last_name?: string | null;
+  middle_initial?: string | null;
+  preferred_name?: string | null;
+  federation_id?: string | null;
+  gender?: string | null;
+}) {
+  return normalizeRosterPersonData(input);
 }
 
 /** Tokeniza nombre completo sin tildes, comas ni mayúsculas, ordenado alfabéticamente para comparación robusta. */

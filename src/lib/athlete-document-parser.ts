@@ -12,6 +12,7 @@ import { parseMeetManagerResults } from "@/lib/pdf-results";
 import { detectAndParse, decodeHytek } from "@/lib/hytek";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { ageAtDec31, ageGroup } from "@/lib/swim";
+import { normalizeRosterPersonData } from "@/lib/hytek/teamManagerRosterFormat";
 
 export interface ExtractedAthlete {
   id: string; // Identificador temporal único
@@ -160,7 +161,7 @@ export function parseAthletesFromTextLines(
 
       if (genderCol >= 0 && cells[genderCol]) gender = normalizeGender(cells[genderCol]);
       if (birthCol >= 0 && cells[birthCol]) birth = normalizeBirthDate(cells[birthCol]);
-      if (idCol >= 0 && cells[idCol]) fedId = cells[idCol].replace(/[^\w-]/g, "") || null;
+      if (idCol >= 0 && cells[idCol]) fedId = cells[idCol].replace(/[^\w.-]/g, "") || null;
       if (clubCol >= 0 && cells[clubCol]) clubCode = cells[clubCol];
     }
 
@@ -185,8 +186,8 @@ export function parseAthletesFromTextLines(
         const bMatch = line.match(/\b(\d{4}[-/]\d{2}[-/]\d{2}|\d{1,2}[-/]\d{1,2}[-/]\d{4})\b/);
         if (bMatch) birth = normalizeBirthDate(bMatch[1]);
 
-        // Extraer Cédula o ID (números de 6 a 10 dígitos)
-        const idMatch = line.match(/\b(?:V-|E-)?(\d{6,10})\b/i);
+        // Extraer Cédula o ID (números de 6 a 10 dígitos, con o sin puntos/V-)
+        const idMatch = line.match(/\b(?:[VE][-\s]*)?(\d{1,3}(?:\.\d{3}){1,2}|\d{6,10})\b/i);
         if (idMatch) fedId = idMatch[1];
       }
     }
@@ -229,17 +230,23 @@ export function parseAthletesFromTextLines(
 
     const age = birth ? ageAtDec31(birth, currentYear) : null;
     const cat = age != null ? ageGroup(age) : "—";
+    const norm = normalizeRosterPersonData({
+      first_name: first,
+      last_name: last,
+      federation_id: fedId,
+      gender,
+    });
 
     athletes.push({
       id: `temp_${athletes.length + 1}_${Date.now()}`,
-      firstName: first,
-      lastName: last,
-      middleInitial: null,
+      firstName: norm.first_name || first,
+      lastName: norm.last_name || last,
+      middleInitial: norm.middle_initial,
       gender,
       birthDate: birth,
       age,
       category: cat,
-      federationId: fedId,
+      federationId: norm.federation_id || fedId,
       teamCode: clubCode || defaultTeamCode,
       sourceFile: sourceFileName,
       status: "new",
@@ -312,16 +319,23 @@ export function parseAthletesFromCsv(
     const team = clubCol >= 0 ? rawCells[clubCol] : defaultTeamCode;
 
     const age = birth ? ageAtDec31(birth, currentYear) : null;
+    const norm = normalizeRosterPersonData({
+      first_name: first,
+      last_name: last,
+      federation_id: fedId,
+      gender,
+    });
 
     athletes.push({
       id: `csv_${i}_${Date.now()}`,
-      firstName: first,
-      lastName: last,
+      firstName: norm.first_name || first,
+      lastName: norm.last_name || last,
+      middleInitial: norm.middle_initial,
       gender,
       birthDate: birth,
       age,
       category: age != null ? ageGroup(age) : "—",
-      federationId: fedId,
+      federationId: norm.federation_id || fedId,
       teamCode: team || defaultTeamCode,
       sourceFile: sourceFileName,
       status: "new",
@@ -370,16 +384,23 @@ export async function parseAthletesFromDocument(
               const key = `${a.lastName.toLowerCase()}|${a.firstName.toLowerCase()}|${a.birthDate || ""}`;
               if (!athletesMap.has(key)) {
                 const age = a.birthDate ? ageAtDec31(a.birthDate, currentYear) : null;
+                const norm = normalizeRosterPersonData({
+                  first_name: a.firstName,
+                  last_name: a.lastName,
+                  middle_initial: (a as any).middleInitial || null,
+                  federation_id: a.federationId,
+                  gender: a.gender,
+                });
                 athletesMap.set(key, {
                   id: `hytek_${athletesMap.size + 1}`,
-                  firstName: a.firstName,
-                  lastName: a.lastName,
-                  middleInitial: (a as any).middleInitial || null,
+                  firstName: norm.first_name || a.firstName,
+                  lastName: norm.last_name || a.lastName,
+                  middleInitial: norm.middle_initial,
                   gender: a.gender === "F" ? "F" : "M",
                   birthDate: a.birthDate,
                   age,
                   category: age != null ? ageGroup(age) : "—",
-                  federationId: a.federationId || null,
+                  federationId: norm.federation_id || a.federationId || null,
                   teamCode: a.teamCode || defaultTeamCode,
                   sourceFile: entryName,
                   status: "new",
@@ -490,15 +511,23 @@ export async function parseAthletesFromDocument(
       for (const a of parsed.athletes) {
         const key = `${a.lastName.toLowerCase()}|${a.firstName.toLowerCase()}|${a.birthDate || ""}`;
         const age = a.birthDate ? ageAtDec31(a.birthDate, currentYear) : null;
+        const norm = normalizeRosterPersonData({
+          first_name: a.firstName,
+          last_name: a.lastName,
+          middle_initial: (a as any).middleInitial || null,
+          federation_id: a.federationId,
+          gender: a.gender,
+        });
         athletesMap.set(key, {
           id: `hytek_${athletesMap.size + 1}`,
-          firstName: a.firstName,
-          lastName: a.lastName,
+          firstName: norm.first_name || a.firstName,
+          lastName: norm.last_name || a.lastName,
+          middleInitial: norm.middle_initial,
           gender: a.gender === "F" ? "F" : "M",
           birthDate: a.birthDate,
           age,
           category: age != null ? ageGroup(age) : "—",
-          federationId: a.federationId || null,
+          federationId: norm.federation_id || a.federationId || null,
           teamCode: a.teamCode || defaultTeamCode,
           sourceFile: file.name,
           status: "new",

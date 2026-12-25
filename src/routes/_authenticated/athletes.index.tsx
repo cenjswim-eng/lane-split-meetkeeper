@@ -16,6 +16,8 @@ import { useSwimCategories } from '@/lib/categories';
 import { profileQuery } from "@/lib/profile";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { auditAthleteHyTekCompatibility } from "@/lib/hytek-bridge/hytek-athlete-schema";
+import { findAthletesNeedingRosterNormalization, formatRosterCedula, formatRosterTitleCase } from "@/lib/roster-rules";
+import { standardizeClubRosterInSupabase } from "@/lib/roster-standardize";
 import { ShieldCheck, Trash2, AlertTriangle, Building2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,7 +26,7 @@ const athletesQuery = queryOptions({
   queryFn: async () => {
     const { data, error } = await supabase
       .from("athletes")
-      .select("id, first_name, last_name, birth_date, gender, federation_id, active_status, club_id, asociacion_name, estado_name, clubs(name, full_name, team_code), teams(code, name)")
+      .select("id, first_name, last_name, middle_initial, birth_date, gender, federation_id, active_status, club_id, asociacion_name, estado_name, clubs(name, full_name, team_code), teams(code, name)")
       .order("last_name")
       .limit(1000);
     if (error) throw error;
@@ -45,6 +47,7 @@ function AthletesPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [isPurging, setIsPurging] = useState(false);
+  const [isStandardizing, setIsStandardizing] = useState(false);
   const [fClub, setFClub] = useState("");
   const [fAso, setFAso] = useState("");
   const [fEst, setFEst] = useState("");
@@ -78,6 +81,39 @@ function AthletesPage() {
 
     return { clubAthletes: clubList, rivalAthletes: rivalList };
   }, [data, myClubId, myClubCode]);
+
+  const pendingNorm = useMemo(
+    () => findAthletesNeedingRosterNormalization(clubAthletes),
+    [clubAthletes]
+  );
+
+  const handleStandardizeRoster = async () => {
+    if (!pendingNorm.length || isStandardizing) return;
+    setIsStandardizing(true);
+    try {
+      const res = await standardizeClubRosterInSupabase(clubAthletes);
+      await Promise.allSettled([
+        qc.invalidateQueries({ queryKey: ["athletes"] }),
+        qc.invalidateQueries({ queryKey: ["coach-data"] }),
+        qc.invalidateQueries({ queryKey: ["dashboard"] }),
+        qc.invalidateQueries({ queryKey: ["club-management"] }),
+        qc.invalidateQueries({ queryKey: ["club-register"] }),
+      ]);
+      if (res.skippedCollisions.length > 0) {
+        toast.warning(
+          `Se estandarizaron ${res.updatedCount} atletas. ${res.skippedCollisions.length} cédula(s) no se modificaron por coincidir con otro atleta duplicado.`
+        );
+      } else {
+        toast.success(
+          `¡${res.updatedCount} fichas actualizadas al formato HY-TEK TM 8.0 (Title Case + cédulas con puntos)!`
+        );
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "No se pudo estandarizar la nómina.");
+    } finally {
+      setIsStandardizing(false);
+    }
+  };
 
   // Lista visible: EXCLUSIVAMENTE nadadores de nuestro club
   const list = useMemo(() => {
@@ -201,6 +237,33 @@ function AthletesPage() {
         ))}
       </div>
 
+      {/* BANNER DE ESTANDARIZACIÓN HY-TEK TM 8.0 (Nombres Title Case + Cédulas con puntos) */}
+      {pendingNorm.length > 0 && (
+        <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 transition-all">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 font-semibold text-sm text-foreground">
+                <Sparkles className="h-4 w-4 shrink-0 text-primary" />
+                <span>{pendingNorm.length} atletas del roster por estandarizar al formato HY-TEK TM 8.0</span>
+              </div>
+              <p className="text-xs text-muted-foreground max-w-2xl">
+                Convierte automáticamente nombres y apellidos a <strong>Title Case</strong> limpio (sin mayúsculas sostenidas ni comas) y las cédulas al formato punteado oficial (ej. <code>33.440.206</code>).
+              </p>
+            </div>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={handleStandardizeRoster}
+              disabled={isStandardizing}
+              className="gap-2 shrink-0 font-semibold text-xs shadow-sm"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {isStandardizing ? "Estandarizando..." : `Estandarizar ${pendingNorm.length} fichas`}
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* BANNER DE DEPURACIÓN (Si existen atletas de otros clubes en la base de datos) */}
       {rivalAthletes.length > 0 && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 transition-all">
@@ -252,13 +315,16 @@ function AthletesPage() {
               { ...a, team_code: a.teams?.code ?? myClubCode },
               myClubCode
             );
+            const dispLast = formatRosterTitleCase(a.last_name) || a.last_name;
+            const dispFirst = formatRosterTitleCase(a.first_name) || a.first_name;
+            const dispFed = formatRosterCedula(a.federation_id) || a.federation_id;
             return (
             <div key={a.id} className="group rounded-lg border bg-card p-4 transition-colors hover:border-primary shadow-sm">
               <Link to="/athletes/$id" params={{ id: a.id }}>
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-display text-xl font-semibold uppercase group-hover:text-primary">
-                      {a.last_name}, {a.first_name}
+                    <div className="font-display text-xl font-semibold group-hover:text-primary">
+                      {dispLast}, {dispFirst}{a.middle_initial ? ` ${a.middle_initial}` : ""}
                     </div>
                     <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                       <span className="font-semibold text-primary">{myClubCode}</span>
@@ -290,8 +356,8 @@ function AthletesPage() {
                 )}
               </div>
               <div className="mt-3 flex items-center justify-between pt-2 border-t text-xs text-muted-foreground">
-                <span>{a.federation_id ? `Ficha: ${a.federation_id}` : "Sin ficha oficial"}</span>
-                <DeleteAthlete id={a.id} name={`${a.first_name} ${a.last_name}`} />
+                <span className="font-mono">{dispFed ? `Cédula / ID#: ${dispFed}` : "Sin ficha oficial"}</span>
+                <DeleteAthlete id={a.id} name={`${dispFirst} ${dispLast}`} />
               </div>
             </div>
             );
