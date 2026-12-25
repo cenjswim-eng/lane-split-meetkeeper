@@ -1,5 +1,5 @@
 // src/lib/hytek/hy3Generator.ts
-import { buildHy3Line, sanitizeHyTekText } from './export-preflight';
+import { buildHy3Line, sanitizeHyTekText } from './export-preflight.ts';
 
 export interface Athlete {
   id: string;

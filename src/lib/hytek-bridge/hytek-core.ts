@@ -1,4 +1,4 @@
-import { calculateHyTekChecksum } from "@/lib/hytek/export-preflight";
+import { calculateHyTekChecksum } from "../hytek/export-preflight.ts";
 /**
  * Núcleo puro de parsers y exportadores Hy-Tek (EV3, HYV, HY3, CL2/SD3, STD).
  * Sin dependencias externas ni alias `@/`, compatible tanto con Vite/React como con Node directo.
