@@ -19,6 +19,20 @@ export interface MeetConfig {
   course: 'L' | 'S' | 'Y';
   teamCode: string; // Máx 5 chars (ej. "JSWIM")
   teamName: string;
+  teamShortName?: string; // Máx 16 chars
+}
+
+export interface Hy3PreExportIssue {
+  athleteId?: string;
+  athleteName: string;
+  missingFields: string[];
+  profilePath: string;
+}
+
+export interface Hy3PreExportValidation {
+  valid: boolean;
+  blockingIssues: Hy3PreExportIssue[];
+  summaryMessage: string;
 }
 
 export interface EntryRecord {
@@ -113,6 +127,89 @@ function hy3TeamCode(raw: string | null | undefined): string {
 }
 
 /**
+ * Validador Pre-Exportación Hy-Tek (.HY3 en .ZIP):
+ * Audita código de club (<=5 chars), torneo y todos los atletas seleccionados antes
+ * de generar el archivo para devolver una lista accionable si falta algún campo obligatorio.
+ */
+export function validateHy3ExportInput(
+  meet: Partial<MeetConfig>,
+  entries: readonly EntryRecord[]
+): Hy3PreExportValidation {
+  const blockingIssues: Hy3PreExportIssue[] = [];
+
+  const rawCode = hy3Ascii(meet.teamCode).toUpperCase().replace(/\s+/g, '');
+  if (!rawCode || !/^[A-Z0-9]{1,5}$/.test(rawCode)) {
+    blockingIssues.push({
+      athleteName: `Club (${hy3Ascii(meet.teamName) || 'Sin nombre'})`,
+      missingFields: ['Código de club válido (1 a 5 letras/números sin espacios)'],
+      profilePath: '/brand',
+    });
+  }
+
+  if (!hy3Ascii(meet.name)) {
+    blockingIssues.push({
+      athleteName: 'Configuración de competencia',
+      missingFields: ['Nombre de la competencia'],
+      profilePath: '/meets',
+    });
+  }
+  if (!isIsoDate(meet.startDate)) {
+    blockingIssues.push({
+      athleteName: 'Configuración de competencia',
+      missingFields: ['Fecha de inicio válida (AAAA-MM-DD)'],
+      profilePath: '/meets',
+    });
+  }
+  if (!meet.course || !['L', 'S', 'Y'].includes(meet.course)) {
+    blockingIssues.push({
+      athleteName: 'Configuración de competencia',
+      missingFields: ['Tipo de piscina (L=50m, S=25m, Y=25y)'],
+      profilePath: '/meets',
+    });
+  }
+
+  if (!entries.length) {
+    blockingIssues.push({
+      athleteName: 'Inscripciones',
+      missingFields: ['Selecciona al menos una inscripción para exportar'],
+      profilePath: '/entries',
+    });
+  }
+
+  const checkedAthletes = new Set<string>();
+  for (const ev of entries) {
+    const ath = ev.athlete;
+    if (!ath || checkedAthletes.has(ath.id)) continue;
+    checkedAthletes.add(ath.id);
+
+    const missingFields: string[] = [];
+    if (!hy3Ascii(ath.firstName, true)) missingFields.push('Nombre');
+    if (!hy3Ascii(ath.lastName, true)) missingFields.push('Apellido');
+    if (ath.gender !== 'M' && ath.gender !== 'F') missingFields.push('Sexo (M/F)');
+    if (!isIsoDate(ath.birthDate)) missingFields.push('Fecha de nacimiento (AAAA-MM-DD)');
+
+    if (missingFields.length > 0) {
+      blockingIssues.push({
+        athleteId: ath.id,
+        athleteName:
+          `${hy3Ascii(ath.lastName) || 'Sin apellido'}, ${hy3Ascii(ath.firstName) || 'Sin nombre'}`,
+        missingFields,
+        profilePath: ath.id ? `/athletes/${ath.id}` : '/athletes',
+      });
+    }
+  }
+
+  return {
+    valid: blockingIssues.length === 0,
+    blockingIssues,
+    summaryMessage:
+      blockingIssues.length === 0
+        ? `Validación Pre-Exportación OK: ${entries.length} inscripciones listas para Meet Manager.`
+        : `Exportación bloqueada: corrige ${blockingIssues.length} elemento(s) obligatorio(s) antes de generar el .ZIP.`,
+  };
+}
+
+/**
  * Calcula la edad exacta del atleta a la fecha de corte (Age-Up Date) sin desfase horario.
  */
 export function calculateAgeUp(birthDate: string, ageUpDate: string): number {
@@ -165,7 +262,8 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
   const endDate = isIsoDate(meet.endDate) ? meet.endDate : meet.startDate;
   const ageUpDate = isIsoDate(meet.ageUpDate) ? meet.ageUpDate : `${meet.startDate.slice(0, 4)}-12-31`;
   const teamCode = hy3TeamCode(meet.teamCode);
-  const teamName = hy3Ascii(meet.teamName).slice(0, 30) || teamCode;
+  const teamName = hy3Ascii(meet.teamName, true).slice(0, 30) || teamCode;
+  const teamShort = hy3Ascii(meet.teamShortName || meet.teamName, true).slice(0, 16) || teamCode;
 
   // A1: Cabecera de archivo (02 = Meet Entries)
   const a1 =
@@ -193,11 +291,12 @@ export function generateHy3File(meet: MeetConfig, entries: EntryRecord[]): strin
   const b2 = 'B2' + ' '.repeat(96) + meet.course;
   lines.push(appendHy3Checksum(b2));
 
-  // C1: Datos del Club
+  // C1: Datos del Club (código máx 5, nombre máx 30, nombre corto máx 16)
   const c1 =
     'C1' +
     teamCode.padEnd(5, ' ') +
-    teamName.padEnd(30, ' ');
+    teamName.padEnd(30, ' ') +
+    teamShort.padEnd(16, ' ');
   lines.push(appendHy3Checksum(c1));
 
   // Agrupar inscripciones por atleta

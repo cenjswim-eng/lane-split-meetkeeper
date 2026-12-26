@@ -131,6 +131,14 @@ import type { RepresentationType } from "@/lib/hytek/representationFilter";
 import { buildClubGeneralSummaryFromParsed } from "@/lib/hytek/clubSummary";
 import { ClubResultsSummaryPanel } from "@/components/results/ClubResultsSummaryPanel";
 import { LiveServerLinkReader } from "@/components/imports/LiveServerLinkReader";
+import { HytekImportPreflightModal } from "@/components/imports/HytekImportPreflightModal";
+import {
+  analyzeParsedHytekForPreflight,
+  resolveAthleteLinksMap,
+  type ClubRosterAthleteRecord,
+  type ExistingMeetResultRecord,
+} from "@/lib/hytek/hytekImportShield";
+import { useAuthClub } from "@/contexts/AuthClubContext";
 
 interface UnifiedResultsImportHubProps {
   onSuccess?: (result: UnifiedImportResult) => void;
@@ -149,31 +157,67 @@ export function UnifiedResultsImportHub({
 }: UnifiedResultsImportHubProps) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const { club: tenantClub } = useAuthClub();
   const { data: profile } = useQuery(profileQuery);
   const { data: coachData } = useQuery(coachQuery);
 
+  const activeClubId = tenantClub?.id || profile?.club?.id || null;
+
   // Club y Estado Activo del Entrenador
   const myClubCode = useMemo(() => {
-    const raw = profile?.club?.code || "JSWIM";
+    const raw = tenantClub?.federation_code || profile?.club?.code || "JSWIM";
     return normalizeTeamCode(raw).code;
-  }, [profile?.club?.code]);
+  }, [tenantClub?.federation_code, profile?.club?.code]);
+
+  const clubScopedAthletes: ClubRosterAthleteRecord[] = useMemo(() => {
+    const all = (coachData?.athletes ?? []) as any[];
+    const scoped = activeClubId
+      ? all.filter((a) => !a.club_id || a.club_id === activeClubId)
+      : all;
+    return scoped.map((a) => ({
+      id: a.id,
+      club_id: a.club_id ?? activeClubId,
+      first_name: a.first_name ?? "",
+      last_name: a.last_name ?? "",
+      birth_date: a.birth_date ?? null,
+      gender: a.gender ?? null,
+      federation_id: a.federation_id ?? null,
+      team_code: a.teams?.code || myClubCode,
+    }));
+  }, [coachData?.athletes, activeClubId, myClubCode]);
+
+  const clubScopedExistingResults: ExistingMeetResultRecord[] = useMemo(() => {
+    const rows = (coachData?.results ?? []) as any[];
+    return rows.map((r) => ({
+      id: r.id,
+      athlete_id: r.athlete_id,
+      meet_id: r.meet_id,
+      meet_name: r.meets?.name ?? null,
+      meet_start_date: r.meets?.start_date ?? null,
+      distance: r.events?.distance ?? 0,
+      stroke: r.events?.stroke ?? 1,
+      course: r.course ?? null,
+      round: r.round ?? "F",
+      final_time_ms: r.final_time_ms ?? null,
+      seed_time_ms: r.seed_time_ms ?? null,
+    }));
+  }, [coachData?.results]);
 
   // Atletas del club en base de datos para resolución difusa y rescate de siglas (ADAEL, LAR, UNAT)
   const dbSwimmers: DBSwimmer[] = useMemo(() => {
-    if (!coachData?.athletes) return [];
-    return coachData.athletes.map((a: any) => ({
+    return clubScopedAthletes.map((a) => ({
       id: a.id,
       full_name: `${a.last_name || ""}, ${a.first_name || ""}`.trim(),
       dob: a.birth_date,
       fed_id: a.federation_id,
       is_club_member: true,
-      team_code: a.teams?.code || myClubCode,
-      aliases: [myClubCode, a.teams?.code].filter(Boolean),
+      team_code: a.team_code || myClubCode,
+      aliases: [myClubCode, a.team_code].filter((x): x is string => Boolean(x)),
     }));
-  }, [coachData?.athletes, myClubCode]);
+  }, [clubScopedAthletes, myClubCode]);
 
-  const myClubName = profile?.club?.name || "Mi Club";
-  const myClubState = profile?.club?.region_lsc || "Lara";
+  const myClubName = tenantClub?.name || profile?.club?.name || "Mi Club";
+  const myClubState = tenantClub?.association || profile?.club?.region_lsc || "Lara";
 
   // Tab de entrada: archivo | enlace | live-server | texto
   const [inputTab, setInputTab] = useState<"file" | "link" | "live-server" | "paste">("file");
@@ -226,7 +270,8 @@ export function UnifiedResultsImportHub({
   const [showClubFilter, setShowClubFilter] = useState(false);
   const [selectedClubCodes, setSelectedClubCodes] = useState<Set<string>>(new Set());
 
-  // Proceso de Importación
+  // Proceso de Importación y Modal Pre-Flight obligatorio
+  const [preflightOpen, setPreflightOpen] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<number | null>(null);
   const [importStatusStage, setImportStatusStage] = useState<string>("");
@@ -411,6 +456,7 @@ export function UnifiedResultsImportHub({
       }
 
       // Hy-Tek .hy3, .cl2, .sd3, .zip (incluyendo ZIPs anidados)
+      setImportStatusStage("Leyendo archivo ZIP / Hy-Tek...");
       const hytekResults = await readHytekFile(file);
       if (!hytekResults.length) {
         throw new Error("Formato no reconocido. Sube un archivo .hy3, .cl2, .sd3, .zip, .pdf o .htm/.json de Meet Manager.");
@@ -419,7 +465,9 @@ export function UnifiedResultsImportHub({
       // Tomamos el primer archivo de resultados con pruebas
       const chosen = hytekResults.find((r) => r.parsed.results.length > 0) || hytekResults[0];
       setupStagedData(chosen.parsed, chosen.name || file.name);
-      toast.success(`Archivo leído: ${chosen.parsed.results.length} resultados de ${chosen.parsed.teams.length} clubes`);
+      // Abrir automáticamente el Modal Pre-Flight obligatorio antes de guardar en Supabase
+      setPreflightOpen(true);
+      toast.success(`Archivo analizado (${chosen.parsed.athletes.length} atletas). Revisa la vista previa antes de guardar.`);
     } catch (err: any) {
       toast.error(err?.message || "No se pudo leer el archivo. Revisa el formato.");
     } finally {
@@ -1019,8 +1067,38 @@ export function UnifiedResultsImportHub({
     toast.info(`Seleccionados ${laraCodes.size} clubes de Lara`);
   };
 
+  const preflightAnalysis = useMemo(() => {
+    if (!parsedData) return null;
+    return analyzeParsedHytekForPreflight({
+      parsed: {
+        ...parsedData,
+        meet: {
+          ...parsedData.meet,
+          name: meetName.trim() || parsedData.meet.name || "Torneo Oficial",
+          startDate: meetStartDate,
+          endDate: meetEndDate || meetStartDate,
+          course: meetCourse,
+        },
+      },
+      clubAthletes: clubScopedAthletes,
+      existingResults: clubScopedExistingResults,
+      activeClubCode: myClubCode,
+      activeClubId,
+    });
+  }, [
+    parsedData,
+    meetName,
+    meetStartDate,
+    meetEndDate,
+    meetCourse,
+    clubScopedAthletes,
+    clubScopedExistingResults,
+    myClubCode,
+    activeClubId,
+  ]);
+
   // 4. CONFIRMAR E IMPORTAR A LOS DESTINOS SELECCIONADOS
-  const handleConfirmImport = async () => {
+  const handleConfirmImport = async (manualLinks?: Record<string, string>) => {
     if (!parsedData) {
       toast.error("Carga primero un archivo, enlace o texto con resultados.");
       return;
@@ -1033,7 +1111,7 @@ export function UnifiedResultsImportHub({
 
     setIsImporting(true);
     setImportProgress(10);
-    setImportStatusStage("Preparando datos de la competencia...");
+    setImportStatusStage(`Analizando ${parsedData.athletes.length} atletas y preparando lote atómico...`);
 
     try {
       const safeParsed: ParsedFile = {
@@ -1052,8 +1130,10 @@ export function UnifiedResultsImportHub({
         parsed: safeParsed,
         destinations,
         myClubCode,
+        clubId: activeClubId ?? undefined,
         selectedClubs: selectedClubCodes,
         dbSwimmers,
+        manualLinks,
         registeredOnly,
         saveGeneralRanking,
         rankingCatalog: coachData?.entityMappings ?? [],
@@ -1065,6 +1145,7 @@ export function UnifiedResultsImportHub({
         },
       });
 
+      setPreflightOpen(false);
       setImportSuccessResult(result);
       toast.success("¡Importación completada con éxito!");
       if (onSuccess) onSuccess(result);
@@ -1407,6 +1488,16 @@ export function UnifiedResultsImportHub({
 
             {/* BOTONES DE NAVEGACIÓN INMEDIATA A DESTINOS */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
+              {importSuccessResult.meetId ? (
+                <Button asChild size="default" className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm">
+                  <Link to="/meets" search={{ meet: importSuccessResult.meetId }}>
+                    <Calendar className="h-4 w-4" />
+                    Ver torneo cargado
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                </Button>
+              ) : null}
+
               <Button asChild size="default" className="gap-2 bg-primary font-semibold shadow-sm">
                 <Link to="/rankings">
                   <Trophy className="h-4 w-4" />
@@ -2405,29 +2496,65 @@ export function UnifiedResultsImportHub({
                   Cancelar
                 </Button>
 
-                <Button
-                  size="lg"
-                  onClick={handleConfirmImport}
-                  disabled={isImporting || selectedClubCodes.size === 0 || (registeredOnly && (registeredPreview?.found ?? 0) === 0)}
-                  className="gap-2 bg-primary font-bold shadow-md text-sm px-6"
-                >
-                  {isImporting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Importando a los destinos...
-                    </>
-                  ) : (
-                    <>
-                      <Check className="h-4 w-4" />
-                      Confirmar e Importar al Sistema
-                    </>
-                  )}
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPreflightOpen(true)}
+                    disabled={isImporting}
+                    className="gap-1.5 text-xs"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-primary" />
+                    Revisar Pre-Flight
+                  </Button>
+
+                  <Button
+                    size="lg"
+                    onClick={() => void handleConfirmImport()}
+                    disabled={isImporting || selectedClubCodes.size === 0 || (registeredOnly && (registeredPreview?.found ?? 0) === 0)}
+                    className="gap-2 bg-primary font-bold shadow-md text-sm px-6"
+                  >
+                    {isImporting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Importando a los destinos...
+                      </>
+                    ) : (
+                      <>
+                        <Check className="h-4 w-4" />
+                        Confirmar e Importar al Sistema
+                      </>
+                    )}
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>
         </div>
       )}
+
+      {/* MODAL PRE-FLIGHT OBLIGATORIO PARA .ZIP / .HY3 / .SD3 / .CL2 */}
+      <HytekImportPreflightModal
+        key={`${sourceName}-${preflightOpen ? "open" : "closed"}`}
+        open={preflightOpen}
+        fileName={sourceName || "Archivo Hy-Tek"}
+        analysis={preflightAnalysis}
+        clubCode={myClubCode}
+        isImporting={isImporting}
+        progress={importProgress}
+        statusStage={importStatusStage}
+        onCancel={() => {
+          setPreflightOpen(false);
+          handleReset();
+        }}
+        onConfirm={async (manualSelections) => {
+          const links = preflightAnalysis
+            ? resolveAthleteLinksMap(preflightAnalysis, manualSelections)
+            : {};
+          await handleConfirmImport(links);
+        }}
+      />
     </div>
   );
 }

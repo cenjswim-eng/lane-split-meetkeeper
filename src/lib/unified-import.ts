@@ -114,8 +114,10 @@ export interface UnifiedImportParams {
   parsed: ParsedFile;
   destinations: ImportDestinations;
   myClubCode?: string;
+  clubId?: string;
   selectedClubs?: Set<string>;
   dbSwimmers?: DBSwimmer[];
+  manualLinks?: Record<string, string>;
   /** Extraction sources (link, pasted table, live reader): keep only athletes already registered in the account. */
   registeredOnly?: boolean;
   /** Also keep every swimmer's swims in the separate general ranking (no athletes are created). */
@@ -508,8 +510,10 @@ export async function executeUnifiedImport({
   parsed,
   destinations,
   myClubCode,
+  clubId,
   selectedClubs,
   dbSwimmers,
+  manualLinks,
   registeredOnly = false,
   saveGeneralRanking = false,
   rankingCatalog = [],
@@ -588,6 +592,23 @@ export async function executeUnifiedImport({
       readyParsed = res.filtered;
       skippedExternalCount = res.skippedExternal;
       mergedProfiles = res.mergedProfiles;
+      // Garantizar que atletas resueltos manualmente (Prioridad 3 o delegación) se incluyan
+      if (manualLinks && Object.keys(manualLinks).length > 0) {
+        const includedKeys = new Set(readyParsed.athletes.map((a) => a.key));
+        const extraAthletes = targetParsed.athletes.filter(
+          (a) => Boolean(manualLinks[a.key]) && !includedKeys.has(a.key)
+        );
+        if (extraAthletes.length > 0) {
+          const extraKeySet = new Set(extraAthletes.map((a) => a.key));
+          const extraResults = targetParsed.results.filter((r) => extraKeySet.has(r.athleteKey));
+          readyParsed = {
+            ...readyParsed,
+            athletes: [...readyParsed.athletes, ...extraAthletes],
+            results: [...readyParsed.results, ...extraResults],
+          };
+          skippedExternalCount = Math.max(0, skippedExternalCount - extraAthletes.length);
+        }
+      }
     } else {
       readyParsed = filterParsedByClubCodes(targetParsed, targetClubCodes);
     }
@@ -671,7 +692,13 @@ export async function executeUnifiedImport({
       readyParsed.meet.name,
       readyParsed,
       (pct) => onProgress?.(Math.round(25 + pct * 0.35), "Sincronizando tiempos e historial..."),
-      { teamCode: teamCodeOption, representationType, mappings: entityMappings }
+      {
+        clubId,
+        links: manualLinks,
+        teamCode: teamCodeOption,
+        representationType,
+        mappings: entityMappings,
+      }
     );
   }
 

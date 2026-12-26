@@ -12,22 +12,49 @@ export function normalizeSwimmerSlug(first: string, last: string, birth?: string
   return `${last}_${first}_${birth ?? ''}`.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9_]/g,'').toLowerCase();
 }
 
+export function stripBomBytes(bytes: Uint8Array): Uint8Array {
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return bytes.subarray(3);
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return bytes.subarray(2);
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return bytes.subarray(2);
+  }
+  return bytes;
+}
+
 export function decodeSwimBytes(bytes: Uint8Array, fileName?: string): { text: string; encoding: string } {
+  const cleanBytes = stripBomBytes(bytes);
   // Para archivos .hy3, .sd3 y .cl2 de natación, la especificación de ancho fijo
-  // exige TextDecoder('iso-8859-1') para preservar 1 byte por carácter (acentos y letra Ñ)
-  // sin desplazar columnas fijas (130 columnas en HY3, 160 en SD3).
+  // exige decodificación Windows-1252 para preservar acentos y letra Ñ (1 byte = 1 columna)
+  // sin desplazar los anchos fijos (130 columnas en HY3, 160 en SD3/CL2).
   if (!fileName || /\.(hy3|sd3|cl2)$/i.test(fileName)) {
-    return { text: new TextDecoder('iso-8859-1').decode(bytes), encoding: 'iso-8859-1' };
+    try {
+      return { text: new TextDecoder('windows-1252').decode(cleanBytes), encoding: 'windows-1252' };
+    } catch {
+      return { text: new TextDecoder('iso-8859-1').decode(cleanBytes), encoding: 'iso-8859-1' };
+    }
   }
   try {
-    return { text: new TextDecoder('utf-8', { fatal: true }).decode(bytes), encoding: 'utf-8' };
+    return { text: new TextDecoder('utf-8', { fatal: true }).decode(cleanBytes), encoding: 'utf-8' };
   } catch {
-    return { text: new TextDecoder('iso-8859-1').decode(bytes), encoding: 'iso-8859-1' };
+    try {
+      return { text: new TextDecoder('windows-1252').decode(cleanBytes), encoding: 'windows-1252' };
+    } catch {
+      return { text: new TextDecoder('iso-8859-1').decode(cleanBytes), encoding: 'iso-8859-1' };
+    }
   }
 }
 
 export function decodeHytekFileBytes(bytes: Uint8Array | ArrayBuffer): string {
-  return new TextDecoder('iso-8859-1').decode(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+  const raw = stripBomBytes(bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes));
+  try {
+    return new TextDecoder('windows-1252').decode(raw);
+  } catch {
+    return new TextDecoder('iso-8859-1').decode(raw);
+  }
 }
 
 export interface ExtractedSwimFile {
@@ -63,6 +90,9 @@ export function extractAllSwimFilesFromZip(
           e.originalSize <= maxBytes,
       });
     } catch {
+      if (currentDepth === 0) {
+        throw new Error('El archivo .ZIP está dañado, corrupto o no es un archivo comprimido válido.');
+      }
       return;
     }
 
