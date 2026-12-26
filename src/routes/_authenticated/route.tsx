@@ -1,4 +1,4 @@
-import { createFileRoute, Link, Outlet, redirect, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,8 +6,10 @@ import { AppNavigation } from "@/components/app-navigation";
 import { applyTheme } from "@/lib/profile-theme";
 import { profileQuery } from "@/lib/profile";
 import { formatPreservedDataSummary, type PreservedDataCounts } from "@/lib/access-control";
+import { isClubSuspended, needsClubOnboarding } from "@/lib/tenant-rbac";
+import { useAuthClub } from "@/contexts/AuthClubContext";
 import { Button } from "@/components/ui/button";
-import { Database, MessageCircle, RefreshCw, ShieldAlert } from "lucide-react";
+import { Database, LoaderCircle, MessageCircle, RefreshCw, ShieldAlert } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated")({
   staticData: { sitemap: "exclude-subtree" },
@@ -16,14 +18,27 @@ export const Route = createFileRoute("/_authenticated")({
   beforeLoad: async () => {
     const { data } = await supabase.auth.getUser();
     if (!data.user) throw redirect({ to: "/auth" });
-    const { data: isAdmin } = await supabase.rpc("has_role", { _user_id: data.user.id, _role: "admin" });
-    return { user: data.user, isAdmin: !!isAdmin };
+    const [adminRes, roleRes] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: data.user.id, _role: "admin" }),
+      supabase.rpc("get_user_role"),
+    ]);
+    const tenantRole = !roleRes.error ? (roleRes.data as string | null) : null;
+    const hasAccess = Boolean(adminRes.data) || tenantRole === "super_admin" || tenantRole === "club_admin" || tenantRole === "assistant";
+    return { user: data.user, isAdmin: hasAccess };
   },
   component: Layout,
 });
 
 function Layout() {
   const { isAdmin, user } = Route.useRouteContext();
+  const {
+    role,
+    club,
+    onboarding_completed,
+    loading: authClubLoading,
+    refreshAuthClub,
+  } = useAuthClub();
+  const { pathname } = useLocation();
   const navigate = useNavigate();
   const router = useRouter();
   const { queryClient } = Route.useRouteContext();
@@ -36,10 +51,14 @@ function Layout() {
     router.invalidate();
   }
 
-  const profile = useQuery({ ...profileQuery, enabled: isAdmin });
+  const hasRoleAccess = isAdmin || role === "super_admin" || role === "club_admin" || role === "assistant";
+  const suspendedByClub = isClubSuspended(role, club);
+  const effectiveAccess = hasRoleAccess && !suspendedByClub;
+
+  const profile = useQuery({ ...profileQuery, enabled: effectiveAccess });
   const restrictedStatus = useQuery({
     queryKey: ["my-restricted-access-status", user.id],
-    enabled: !isAdmin,
+    enabled: !effectiveAccess,
     queryFn: async () => {
       const { data: rpcData, error: rpcErr } = await supabase.rpc("get_my_access_status");
       if (!rpcErr && rpcData && typeof rpcData === "object") {
@@ -63,19 +82,46 @@ function Layout() {
     },
   });
 
+  useEffect(() => {
+    if (authClubLoading || !effectiveAccess) return;
+    if (needsClubOnboarding(role, { status: club?.status ?? "active", onboarding_completed }) && !pathname.startsWith("/onboarding")) {
+      void navigate({ to: "/onboarding", replace: true });
+    }
+  }, [authClubLoading, effectiveAccess, role, club?.status, onboarding_completed, pathname, navigate]);
+
   useEffect(() => { applyTheme(profile.data?.settings ?? null); }, [profile.data?.settings]);
   useEffect(() => () => applyTheme(null), []);
 
-  const isSuspended = restrictedStatus.data?.status === "suspended";
+  const isSuspended = suspendedByClub || restrictedStatus.data?.status === "suspended";
   const waRenewUrl = `https://wa.me/584128503939?text=${encodeURIComponent(
-    `Hola, mi cuenta (${user.email ?? ""}) aparece suspendida y quiero renovar el acceso en Swim Lane Coach.`
+    `Hola, mi cuenta (${user.email ?? ""}) del club ${club?.name ?? ""} aparece suspendida y quiero contactar a soporte para renovar.`
   )}`;
+
+  // Si está en el asistente de onboarding, mostrar pantalla limpia enfocada sin barra lateral distractiva
+  if (effectiveAccess && pathname.startsWith("/onboarding")) {
+    return (
+      <div className="app-workspace min-h-screen">
+        <main className="mx-auto min-h-screen max-w-4xl px-4 py-10 sm:px-8">
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="app-workspace min-h-screen">
-      <AppNavigation name={profile.data?.settings?.display_name || profile.data?.club?.name || "Entrenador"} logoUrl={profile.data?.logoUrl ?? null} onSignOut={signOut} />
+      <AppNavigation
+        name={profile.data?.settings?.display_name || club?.name || profile.data?.club?.name || "Entrenador"}
+        logoUrl={club?.logo_url ?? profile.data?.logoUrl ?? null}
+        onSignOut={signOut}
+      />
       <main className="workspace-content mx-auto min-w-0 max-w-[1500px] px-4 pb-28 pt-6 sm:px-8 lg:ml-64 lg:pb-12 lg:pt-8">
-        {isAdmin ? (
+        {authClubLoading && !club ? (
+          <div className="flex min-h-[40vh] items-center justify-center gap-2 text-sm text-muted-foreground">
+            <LoaderCircle className="size-4 animate-spin text-primary" />
+            Cargando entorno del club...
+          </div>
+        ) : effectiveAccess ? (
           <Outlet />
         ) : (
           <div className="mx-auto max-w-lg rounded-xl border bg-card p-8 text-center space-y-4">
@@ -83,20 +129,20 @@ function Layout() {
               <ShieldAlert className="size-6" />
             </div>
             <h2 className="text-2xl font-bold uppercase">
-              {isSuspended ? "Acceso suspendido" : "Sin permisos activos"}
+              {isSuspended ? "Cuenta suspendida" : "Sin permisos activos"}
             </h2>
             <p className="text-sm text-muted-foreground">
               {isSuspended
-                ? `La suscripción de ${user.email} está pausada temporalmente${restrictedStatus.data?.reason ? ` (${restrictedStatus.data.reason})` : ""}.`
-                : `La cuenta ${user.email} no tiene acceso activo. Si tu suscripción venció, contacta al dueño para reactivarla.`}
+                ? `El acceso de ${club?.name ? `«${club.name}»` : user.email} se encuentra suspendido temporalmente${restrictedStatus.data?.reason ? ` (${restrictedStatus.data.reason})` : ""}. Contacta a soporte para reactivarlo.`
+                : `La cuenta ${user.email} no tiene acceso activo. Si tu suscripción venció, contacta a soporte para reactivarla.`}
             </p>
             <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-left text-xs space-y-1.5">
               <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
                 <Database className="size-4 shrink-0" />
-                <span>Tus datos antiguos siguen guardados</span>
+                <span>Tus datos históricos siguen protegidos</span>
               </div>
               <p className="text-muted-foreground">
-                Al renovar tu acceso el próximo mes, recuperarás automáticamente tu club, atletas, competencias y marcas sin pérdida de información.
+                Todos tus atletas, clubes, torneos y marcas permanecen guardados en la base de datos y volverán a estar disponibles en cuanto se reactive tu cuenta.
               </p>
               {restrictedStatus.data?.preserved && (
                 <p className="font-mono font-medium text-foreground">
@@ -108,10 +154,17 @@ function Layout() {
               <Button asChild className="gap-2">
                 <a href={waRenewUrl} target="_blank" rel="noopener noreferrer">
                   <MessageCircle className="size-4" />
-                  Renovar por WhatsApp
+                  Contactar a soporte
                 </a>
               </Button>
-              <Button variant="outline" onClick={() => void router.invalidate()} className="gap-2">
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  await refreshAuthClub();
+                  await router.invalidate();
+                }}
+                className="gap-2"
+              >
                 <RefreshCw className="size-4" />
                 Verificar activación
               </Button>

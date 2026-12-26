@@ -5,11 +5,15 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canDeleteAthletesOrResults } from "@/lib/tenant-rbac";
 
 export function DeleteAthlete({ id, name, onDeleted }: { id: string; name: string; onDeleted?: () => void }) {
+  const { role } = useAuthClub();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
+  if (role && !canDeleteAthletesOrResults(role)) return null;
   return <AlertDialog open={open} onOpenChange={setOpen}>
     <Button size="icon" variant="ghost" title="Eliminar atleta" aria-label={`Eliminar ${name}`} onClick={() => setOpen(true)}><Trash2 className="size-4 text-destructive" /></Button>
     <AlertDialogContent className="w-[calc(100%-2rem)] rounded-lg"><AlertDialogHeader><AlertDialogTitle>¿Eliminar a {name}?</AlertDialogTitle><AlertDialogDescription>Se eliminarán permanentemente su perfil deportivo, resultados y parciales. Esta acción no se puede deshacer. Su ficha en Mi club, si existe, se conserva por separado.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter>

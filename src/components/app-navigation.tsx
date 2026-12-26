@@ -28,7 +28,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogTrigger } from "@/components/ui/dialog";
 import { useState } from "react";
+import { toast } from "sonner";
 import { WorkspaceTools } from "./workspace-tools";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import {
+  CLUB_STATUS_LABELS,
+  TENANT_ROLE_LABELS,
+  canManageClubConfig,
+  canManageSubscriptions,
+} from "@/lib/tenant-rbac";
+import { Badge } from "@/components/ui/badge";
 
 const items = [
   { to: "/dashboard", label: "Inicio", icon: LayoutDashboard },
@@ -68,8 +77,27 @@ const groups = [
 export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logoUrl?: string | null; onSignOut: () => void }) {
   const [more, setMore] = useState(false);
   const { pathname } = useLocation();
-  const current = items.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
-  const group = groups.find((group) => group.paths.includes(current?.to ?? ""));
+  const { role, club, availableClubs, switchActiveClub } = useAuthClub();
+
+  const visibleItems = items.filter((item) => {
+    if (item.to === "/access") {
+      return canManageSubscriptions(role) || role == null;
+    }
+    if (item.to === "/brand" || item.to === "/categories") {
+      return canManageClubConfig(role) || role == null;
+    }
+    return true;
+  });
+
+  const visibleGroups = groups
+    .map((grp) => ({
+      ...grp,
+      paths: grp.paths.filter((p) => visibleItems.some((i) => i.to === p)),
+    }))
+    .filter((grp) => grp.paths.length > 0);
+
+  const current = visibleItems.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`));
+  const group = visibleGroups.find((group) => group.paths.includes(current?.to ?? ""));
 
   function navigationItem(item: typeof items[number], mobile = false) {
     const Icon = item.icon;
@@ -111,14 +139,61 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
             Ecosistema de Natación para Clubes<br />Meet Manager · Team Manager
           </p>
+          {(role || club) && (
+            <div className="mt-3 space-y-2 rounded-lg border border-sidebar-border/80 bg-background/50 p-2.5 text-[11px]">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="truncate font-semibold text-foreground">
+                  {club?.federation_code ? `[${club.federation_code}] ` : ""}
+                  {club?.name || name}
+                </span>
+                {club?.status && (
+                  <Badge variant="outline" className="px-1.5 py-0 text-[9px]">
+                    {CLUB_STATUS_LABELS[club.status]}
+                  </Badge>
+                )}
+              </div>
+              {role && (
+                <p className="text-[10px] font-medium text-primary">{TENANT_ROLE_LABELS[role]}</p>
+              )}
+              {role === "super_admin" && availableClubs.length > 1 && (
+                <div className="space-y-1 pt-1">
+                  <label htmlFor="super-admin-club-switch" className="block text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Cambiar club activo
+                  </label>
+                  <select
+                    id="super-admin-club-switch"
+                    aria-label="Cambiar club activo"
+                    value={club?.id ?? ""}
+                    onChange={async (e) => {
+                      const nextId = e.target.value;
+                      if (!nextId) return;
+                      try {
+                        await switchActiveClub(nextId);
+                        toast.success("Club activo cambiado.");
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "No se pudo cambiar de club.");
+                      }
+                    }}
+                    className="h-8 w-full rounded border bg-background px-2 text-[11px]"
+                  >
+                    {availableClubs.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.federation_code ? `[${c.federation_code}] ` : ""}{c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <nav aria-label="Navegación principal" className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4">
-          {groups.map((grp) =>
+          {visibleGroups.map((grp) =>
             grp.label === "General" ? (
               <div key={grp.label} className="space-y-1">
                 {grp.paths.map((path) => {
-                  const item = items.find((i) => i.to === path);
+                  const item = visibleItems.find((i) => i.to === path);
                   return item ? navigationItem(item) : null;
                 })}
               </div>
@@ -133,7 +208,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                 </summary>
                 <div className="space-y-0.5 pt-1 pl-1">
                   {grp.paths.map((path) => {
-                    const item = items.find((i) => i.to === path);
+                    const item = visibleItems.find((i) => i.to === path);
                     return item ? navigationItem(item) : null;
                   })}
                 </div>
@@ -234,12 +309,12 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
               <DialogTitle>Ecosistema Swim Lane Coach</DialogTitle>
             </DialogHeader>
             <nav className="grid gap-4">
-              {groups.map((grp) => (
+              {visibleGroups.map((grp) => (
                 <div key={grp.label}>
                   <p className="mb-1 px-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">{grp.label}</p>
                   <div className="space-y-0.5">
                     {grp.paths.map((path) => {
-                      const item = items.find((i) => i.to === path);
+                      const item = visibleItems.find((i) => i.to === path);
                       return item ? navigationItem(item, true) : null;
                     })}
                   </div>

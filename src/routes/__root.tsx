@@ -17,6 +17,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { initAnalytics, trackPublicPage } from "@/lib/marketing-analytics";
 import { isModuleLoadError } from "@/lib/module-load-error";
+import { AuthClubProvider } from "@/contexts/AuthClubContext";
 
 function NotFoundComponent() {
   return (
@@ -125,8 +126,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
-      <Toaster />
+      <AuthClubProvider>
+        <Outlet />
+        <Toaster />
+      </AuthClubProvider>
     </QueryClientProvider>
   );
 }
