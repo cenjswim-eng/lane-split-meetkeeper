@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_audit_log: {
+        Row: {
+          access_request_id: string | null
+          action: string
+          created_at: string
+          email: string
+          expires_at: string | null
+          id: string
+          performed_by: string | null
+          plan_name: string | null
+          preserved_snapshot: Json
+          reason: string | null
+          user_id: string
+        }
+        Insert: {
+          access_request_id?: string | null
+          action: string
+          created_at?: string
+          email: string
+          expires_at?: string | null
+          id?: string
+          performed_by?: string | null
+          plan_name?: string | null
+          preserved_snapshot?: Json
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          access_request_id?: string | null
+          action?: string
+          created_at?: string
+          email?: string
+          expires_at?: string | null
+          id?: string
+          performed_by?: string | null
+          plan_name?: string | null
+          preserved_snapshot?: Json
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       access_requests: {
         Row: {
           created_at: string
@@ -21,7 +63,13 @@ export type Database = {
           decided_by: string | null
           email: string
           id: string
+          owner_notes: string | null
+          plan_name: string
+          reactivated_at: string | null
           status: string
+          subscription_expires_at: string | null
+          suspended_at: string | null
+          suspension_reason: string | null
           user_id: string
         }
         ComputedFields: never
@@ -31,7 +79,13 @@ export type Database = {
           decided_by?: string | null
           email: string
           id?: string
+          owner_notes?: string | null
+          plan_name?: string
+          reactivated_at?: string | null
           status?: string
+          subscription_expires_at?: string | null
+          suspended_at?: string | null
+          suspension_reason?: string | null
           user_id: string
         }
         Update: {
@@ -40,7 +94,13 @@ export type Database = {
           decided_by?: string | null
           email?: string
           id?: string
+          owner_notes?: string | null
+          plan_name?: string
+          reactivated_at?: string | null
           status?: string
+          subscription_expires_at?: string | null
+          suspended_at?: string | null
+          suspension_reason?: string | null
           user_id?: string
         }
         Relationships: []
@@ -1890,9 +1950,63 @@ export type Database = {
         Args: { p_date: string; p_rows: Json; p_session: string }
         Returns: number
       }
+      get_my_access_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      manage_account_access: {
+        Args: {
+          p_action: string
+          p_expires_at?: string | null
+          p_id: string
+          p_notes?: string | null
+          p_plan_name?: string | null
+          p_reason?: string | null
+        }
+        Returns: Json
+      }
+      owner_account_data_snapshot: {
+        Args: { p_user_id: string }
+        Returns: Json
+      }
+      owner_list_managed_accounts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          athletes_count: number
+          club_code: string
+          club_name: string
+          clubs_count: number
+          created_at: string
+          decided_at: string | null
+          display_name: string
+          documents_count: number
+          email: string
+          has_admin_role: boolean
+          id: string
+          is_owner: boolean
+          meets_count: number
+          owner_notes: string | null
+          plan_name: string
+          reactivated_at: string | null
+          results_count: number
+          status: string
+          subscription_expires_at: string | null
+          suspended_at: string | null
+          suspension_reason: string | null
+          user_id: string
+        }[]
+      }
+      owner_sync_profiles_to_access_requests: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       set_app_access_suspended: {
         Args: { p_id: string; p_suspend: boolean }
         Returns: undefined
+      }
+      suspend_expired_accounts: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       swim_name_key: { Args: { _t: string }; Returns: string }
       swimmer_slug: {
