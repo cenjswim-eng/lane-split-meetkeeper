@@ -24,6 +24,8 @@ import { RepresentationFilterBar } from '@/components/results/RepresentationFilt
 import { ClubResultsSummaryPanel } from '@/components/results/ClubResultsSummaryPanel';
 import { ClubAiAnalysis } from '@/components/club-ai-analysis';
 import { buildClubGeneralSummaryFromResults } from '@/lib/hytek/clubSummary';
+import { buildClubSummaryDirectoryPdf } from '@/lib/club-summary-pdf';
+import { useAuthClub } from '@/contexts/AuthClubContext';
 import {
   buildRepresentationExportRows,
   filterResultsByRepresentation,
@@ -48,6 +50,7 @@ export const Route = createFileRoute("/_authenticated/reports")({
 });
 
 function Reports() {
+  const { activeClubId, club: activeClub } = useAuthClub();
   const { data } = useSuspenseQuery(coachQuery);
   const [athleteId, setAthleteId] = useState(data.athletes[0]?.id ?? "");
   const [meetId, setMeetId] = useState(data.meets[0]?.id ?? "");
@@ -227,6 +230,53 @@ function Reports() {
             summary={clubGeneralSummary}
             title="Resumen Completo del Club"
           />
+          <div className="flex flex-wrap items-center gap-2">
+            <PdfExport
+              title="Ficha y Resumen del Club (Categorías 31/12 y Competencias)"
+              label="PDF Ficha / Resumen del Club"
+              clubId={summaryClubId === "all" ? (activeClubId ?? undefined) : summaryClubId}
+              prepare={(brand) => {
+                const chosenClub = data.clubs.find((c) => c.id === summaryClubId) ?? activeClub;
+                const scopedAthletes =
+                  summaryClubId === "all"
+                    ? data.athletes
+                    : data.athletes.filter((a) => a.club_id === summaryClubId);
+                const bestByAthlete = new Map<string, { ms: number; aqua: number }>();
+                for (const r of data.results) {
+                  if (r.is_dq || r.final_time_ms == null) continue;
+                  const prev = bestByAthlete.get(r.athlete_id);
+                  const aqua = r.aqua_points ?? 0;
+                  if (!prev || aqua > prev.aqua || (aqua === prev.aqua && r.final_time_ms < prev.ms)) {
+                    bestByAthlete.set(r.athlete_id, { ms: r.final_time_ms, aqua });
+                  }
+                }
+                return buildClubSummaryDirectoryPdf({
+                  clubName: chosenClub?.name || clubGeneralSummary.clubName,
+                  clubCode: (chosenClub as any)?.federation_code || (chosenClub as any)?.team_code || clubGeneralSummary.clubCode,
+                  athletes: scopedAthletes.map((a) => ({
+                    id: a.id,
+                    first_name: a.first_name,
+                    last_name: a.last_name,
+                    gender: a.gender,
+                    birth_date: a.birth_date,
+                    federation_id: a.federation_id,
+                    is_active: a.is_active,
+                    bestTimeMs: bestByAthlete.get(a.id)?.ms ?? null,
+                    bestAqua: bestByAthlete.get(a.id)?.aqua ?? null,
+                  })),
+                  meets: data.meets.map((m) => ({
+                    id: m.id,
+                    name: m.name,
+                    start_date: m.start_date,
+                    location: m.location,
+                    course: m.course,
+                    swimsCount: data.results.filter((r) => r.meets?.id === m.id).length,
+                  })),
+                  brand,
+                });
+              }}
+            />
+          </div>
           <ClubAiAnalysis
             key={`${summaryClubId}-${summaryMeetId}`}
             summary={clubGeneralSummary}

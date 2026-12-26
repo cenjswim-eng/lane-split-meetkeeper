@@ -141,8 +141,21 @@ export function validateHy3ExportInput(
   if (!rawCode || !/^[A-Z0-9]{1,5}$/.test(rawCode)) {
     blockingIssues.push({
       athleteName: `Club (${hy3Ascii(meet.teamName) || 'Sin nombre'})`,
-      missingFields: ['Código de club válido (1 a 5 letras/números sin espacios)'],
+      missingFields: ['Código de club válido (1 a 5 caracteres alfanuméricos sin espacios)'],
       profilePath: '/brand',
+    });
+  }
+
+  const rawTeamName = hy3Ascii(meet.teamName, true);
+  if (!rawTeamName || rawTeamName.length > 30) {
+    blockingIssues.push({
+      athleteName: `Club (${rawCode || 'Sin código'})`,
+      missingFields: [
+        !rawTeamName
+          ? 'Nombre oficial del equipo'
+          : `Nombre del equipo excede 30 caracteres (${rawTeamName.length}/30)`,
+      ],
+      profilePath: '/clubs',
     });
   }
 
@@ -183,8 +196,12 @@ export function validateHy3ExportInput(
     checkedAthletes.add(ath.id);
 
     const missingFields: string[] = [];
-    if (!hy3Ascii(ath.firstName, true)) missingFields.push('Nombre');
-    if (!hy3Ascii(ath.lastName, true)) missingFields.push('Apellido');
+    const cleanFirst = hy3Ascii(ath.firstName, true);
+    const cleanLast = hy3Ascii(ath.lastName, true);
+    if (!cleanFirst) missingFields.push('Nombre');
+    if (!cleanLast) missingFields.push('Apellido');
+    if (cleanFirst.length > 20) missingFields.push('Nombre mayor a 20 caracteres');
+    if (cleanLast.length > 20) missingFields.push('Apellido mayor a 20 caracteres');
     if (ath.gender !== 'M' && ath.gender !== 'F') missingFields.push('Sexo (M/F)');
     if (!isIsoDate(ath.birthDate)) missingFields.push('Fecha de nacimiento (AAAA-MM-DD)');
 
@@ -192,7 +209,7 @@ export function validateHy3ExportInput(
       blockingIssues.push({
         athleteId: ath.id,
         athleteName:
-          `${hy3Ascii(ath.lastName) || 'Sin apellido'}, ${hy3Ascii(ath.firstName) || 'Sin nombre'}`,
+          `${cleanLast || 'Sin apellido'}, ${cleanFirst || 'Sin nombre'}`,
         missingFields,
         profilePath: ath.id ? `/athletes/${ath.id}` : '/athletes',
       });
@@ -207,6 +224,51 @@ export function validateHy3ExportInput(
         ? `Validación Pre-Exportación OK: ${entries.length} inscripciones listas para Meet Manager.`
         : `Exportación bloqueada: corrige ${blockingIssues.length} elemento(s) obligatorio(s) antes de generar el .ZIP.`,
   };
+}
+
+/**
+ * Validador estructural del archivo .HY3 generado antes de empaquetarlo en .ZIP:
+ * verifica saltos CRLF, longitud exacta de 130 chars, checksum válido de 2 dígitos y
+ * registros E1 con tiempo en segundos totales (usando 0.00 en lugar de NT).
+ */
+export function validateHy3GeneratedOutput(hy3Content: string): {
+  valid: boolean;
+  errors: string[];
+  lineCount: number;
+} {
+  const errors: string[] = [];
+  if (!hy3Content || !hy3Content.endsWith('\r\n')) {
+    errors.push('El archivo .HY3 debe usar saltos de línea Windows CRLF (\\r\\n).');
+  }
+  const rawLines = hy3Content.split('\r\n');
+  const lines = rawLines[rawLines.length - 1] === '' ? rawLines.slice(0, -1) : rawLines;
+  if (lines.length === 0) {
+    errors.push('El archivo .HY3 generado está vacío.');
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (line.includes('\n') || line.includes('\r')) {
+      errors.push(`Línea ${i + 1}: salto de línea inconsistente.`);
+      continue;
+    }
+    if (line.length !== 130) {
+      errors.push(`Línea ${i + 1} (${line.slice(0, 2)}): mide ${line.length} caracteres y debe medir exactamente 130.`);
+      continue;
+    }
+    const expected = appendHy3Checksum(line.slice(0, 128));
+    if (line !== expected) {
+      errors.push(`Línea ${i + 1} (${line.slice(0, 2)}): checksum inválido (${line.slice(128)} vs ${expected.slice(128)}).`);
+    }
+    if (line.startsWith('E1')) {
+      const seedField = line.slice(42, 50).trim();
+      if (/NT/i.test(seedField) || !/^\d+\.\d{2}$/.test(seedField)) {
+        errors.push(`Línea ${i + 1} (E1): el tiempo de inscripción ("${seedField}") debe venir en segundos totales con 0.00 para NT.`);
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, errors, lineCount: lines.length };
 }
 
 /**

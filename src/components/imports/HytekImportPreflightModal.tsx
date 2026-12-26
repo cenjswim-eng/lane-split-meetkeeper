@@ -1,6 +1,7 @@
 /**
- * Modal de Vista Previa Pre-Flight (obligatorio antes de guardar en Supabase)
+ * Modal de Vista Previa Dry-Run (obligatorio antes de guardar en Supabase)
  * para importaciones de archivos Hy-Tek (.ZIP, .HY3, .SD3, .CL2).
+ * Organizado en 3 pestañas: Emparejados automáticamente | Posibles duplicados / Conflictos | Nuevos registros.
  */
 
 import { useMemo, useState } from "react";
@@ -11,15 +12,18 @@ import {
   ChevronDown,
   ChevronUp,
   FileArchive,
+  Link2,
   Loader2,
   ShieldAlert,
   ShieldCheck,
+  UserPlus,
   Users,
   Waves,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -62,9 +66,26 @@ export function HytekImportPreflightModal({
   const [manualSelections, setManualSelections] = useState<Record<string, string | "NEW">>({});
   const [showWarnings, setShowWarnings] = useState(false);
 
+  const matchedAutomatically = useMemo(
+    () =>
+      (analysis?.athletes ?? []).filter(
+        (a) => a.matchKind === "matched_federation_id" || a.matchKind === "matched_exact_name_dob"
+      ),
+    [analysis]
+  );
+
   const possibleDuplicates = useMemo(
     () => (analysis?.athletes ?? []).filter((a) => a.matchKind === "possible_duplicate"),
     [analysis]
+  );
+
+  const newAthletes = useMemo(
+    () => (analysis?.athletes ?? []).filter((a) => a.matchKind === "new_athlete"),
+    [analysis]
+  );
+
+  const [activeTab, setActiveTab] = useState<"matched" | "conflicts" | "new">(
+    possibleDuplicates.length > 0 ? "conflicts" : "matched"
   );
 
   if (!analysis) return null;
@@ -76,15 +97,16 @@ export function HytekImportPreflightModal({
         if (!v && !isImporting) onCancel();
       }}
     >
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <FileArchive className="size-5 text-primary" />
-            Vista Previa Pre-Flight (Antes de Guardar)
+            Vista Previa Dry-Run (Antes de Guardar)
           </DialogTitle>
           <DialogDescription>
-            Archivo analizado: <strong className="text-foreground">{fileName}</strong> · Club destino:{" "}
-            <strong className="text-primary">{clubCode}</strong>
+            Archivo: <strong className="text-foreground">{fileName}</strong> · Club activo:{" "}
+            <strong className="text-primary">{clubCode}</strong> · Registros: C1 ({analysis.recordCounts.c1}) · D1 (
+            {analysis.recordCounts.d1}) · E1 ({analysis.recordCounts.e1}) · E2 ({analysis.recordCounts.e2})
           </DialogDescription>
         </DialogHeader>
 
@@ -103,14 +125,15 @@ export function HytekImportPreflightModal({
                 {COURSE_LABEL[analysis.course]}
               </Badge>
             </div>
-            <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
               <span className="flex items-center gap-1.5">
                 <Calendar className="size-3.5" />
-                Fechas: {analysis.startDate || "Sin fecha"} {analysis.endDate && analysis.endDate !== analysis.startDate ? `al ${analysis.endDate}` : ""}
+                Fechas: {analysis.startDate || "Sin fecha"}{" "}
+                {analysis.endDate && analysis.endDate !== analysis.startDate ? `al ${analysis.endDate}` : ""}
               </span>
               {analysis.delegationMatchesCount > 0 && (
                 <Badge variant="secondary" className="text-[11px]">
-                  {analysis.delegationMatchesCount} atleta(s) compitieron por delegación/asociación
+                  {analysis.delegationMatchesCount} cruce(s) por delegación sin alterar club principal
                 </Badge>
               )}
             </div>
@@ -131,90 +154,178 @@ export function HytekImportPreflightModal({
             </div>
           )}
 
-          {/* Conteos Clave */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border bg-card p-3 text-center">
-              <p className="text-[11px] text-muted-foreground">Atletas Nuevos</p>
-              <p className="font-mono text-2xl font-bold text-primary">{analysis.newAthletesCount}</p>
-            </div>
-            <div className="rounded-lg border bg-card p-3 text-center">
-              <p className="text-[11px] text-muted-foreground">Existentes (Emparejados)</p>
-              <p className="font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                {analysis.matchedAthletesCount}
-              </p>
-            </div>
-            <div className="rounded-lg border bg-card p-3 text-center">
-              <p className="text-[11px] text-muted-foreground">Resultados (E2)</p>
-              <p className="font-mono text-2xl font-bold text-foreground">{analysis.e2ResultsCount}</p>
-            </div>
-            <div className="rounded-lg border bg-card p-3 text-center">
-              <p className="text-[11px] text-muted-foreground">Inscripciones (E1)</p>
-              <p className="font-mono text-2xl font-bold text-foreground">{analysis.e1EntriesCount}</p>
-            </div>
-          </div>
-
-          {/* Aviso de deduplicación en re-uploads */}
+          {/* Aviso de deduplicación idempotente */}
           {analysis.duplicateSwimsCount > 0 && (
             <div className="flex items-center gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 px-3.5 py-2.5 text-xs text-sky-800 dark:text-sky-200">
               <ShieldCheck className="size-4 shrink-0 text-sky-600 dark:text-sky-400" />
               <span>
-                <strong>Control Idempotente:</strong> {analysis.duplicateSwimsCount} marca(s) ya existen exactamente igual en la base de datos y se omitirán; se guardarán <strong>{analysis.newSwimsCount}</strong> marca(s) nueva(s) o actualizada(s).
+                <strong>Importación idempotente:</strong> {analysis.duplicateSwimsCount} marca(s) ya existen exactamente
+                igual y se omitirán; se insertarán <strong>{analysis.newSwimsCount}</strong> marca(s) nueva(s).
               </span>
             </div>
           )}
 
-          {/* Prioridad 3: Posibles Duplicados por Similitud */}
-          {possibleDuplicates.length > 0 && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                <Users className="size-4 shrink-0" />
-                <span>Posibles duplicados detectados por similitud ({possibleDuplicates.length})</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Coincide la fecha de nacimiento y el nombre es muy similar. Elige si deseas vincularlo a tu atleta existente o crear una ficha nueva:
-              </p>
-              <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
-                {possibleDuplicates.map((row) => {
-                  const topCandidate = row.candidateMatches[0]?.athlete;
-                  const currentVal = manualSelections[row.parsedKey] ?? (topCandidate ? topCandidate.id : "NEW");
-                  return (
+          {/* 3 PESTAÑAS DRY-RUN */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as "matched" | "conflicts" | "new")}
+            className="space-y-3"
+          >
+            <TabsList className="grid h-auto w-full grid-cols-1 gap-1 sm:grid-cols-3">
+              <TabsTrigger value="matched" className="gap-1.5 py-2 text-xs">
+                <Link2 className="size-3.5 text-emerald-600" />
+                <span>Emparejados ({matchedAutomatically.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="conflicts" className="gap-1.5 py-2 text-xs">
+                <Users className="size-3.5 text-amber-600" />
+                <span>Posibles duplicados ({possibleDuplicates.length})</span>
+              </TabsTrigger>
+              <TabsTrigger value="new" className="gap-1.5 py-2 text-xs">
+                <UserPlus className="size-3.5 text-primary" />
+                <span>Nuevos registros ({newAthletes.length})</span>
+              </TabsTrigger>
+            </TabsList>
+
+            {/* PESTAÑA 1: EMPAREJADOS AUTOMÁTICAMENTE */}
+            <TabsContent value="matched" className="space-y-2">
+              {matchedAutomatically.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  No hubo coincidencias automáticas con el roster actual de tu club.
+                </p>
+              ) : (
+                <div className="max-h-64 divide-y overflow-y-auto rounded-lg border">
+                  {matchedAutomatically.map((row) => (
                     <div
                       key={row.parsedKey}
-                      className="flex flex-col gap-2 rounded-lg border bg-background p-2.5 sm:flex-row sm:items-center sm:justify-between"
+                      className="flex flex-col gap-2 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="text-xs">
+                      <div className="space-y-0.5">
                         <p className="font-semibold text-foreground">
                           {row.lastName}, {row.firstName}{" "}
-                          <span className="font-mono text-muted-foreground">({row.birthDate || "Sin DOB"})</span>
+                          <span className="font-normal text-muted-foreground">
+                            → {row.matchedAthlete?.last_name}, {row.matchedAthlete?.first_name}
+                          </span>
                         </p>
                         <p className="text-[11px] text-muted-foreground">
-                          Similitud {Math.round(row.similarityScore * 100)}% · Código en archivo: {row.incomingTeamCode || "—"}
+                          {row.resultCount} prueba(s)/marca(s) · Nac: {row.birthDate || "—"}
+                          {row.federationId ? ` · ID: ${row.federationId}` : ""}
                         </p>
                       </div>
-                      <select
-                        aria-label={`Resolver duplicado ${row.lastName}, ${row.firstName}`}
-                        value={currentVal}
-                        onChange={(e) =>
-                          setManualSelections((prev) => ({
-                            ...prev,
-                            [row.parsedKey]: e.target.value,
-                          }))
-                        }
-                        className="h-8 rounded-md border bg-background px-2 text-xs"
-                      >
-                        {row.candidateMatches.map((c) => (
-                          <option key={c.athlete.id} value={c.athlete.id}>
-                            Vincular a: {c.athlete.last_name}, {c.athlete.first_name} ({Math.round(c.score * 100)}%)
-                          </option>
-                        ))}
-                        <option value="NEW">Crear como atleta nuevo</option>
-                      </select>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant="secondary"
+                          className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px]"
+                        >
+                          Coincidió: {row.matchedFieldLabel}
+                        </Badge>
+                        {row.competedAsDelegation && (
+                          <Badge variant="outline" className="text-[11px]">
+                            Delegación: {row.incomingTeamCode}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
-                  );
-                })}
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* PESTAÑA 2: POSIBLES DUPLICADOS / CONFLICTOS */}
+            <TabsContent value="conflicts" className="space-y-2">
+              {possibleDuplicates.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground">
+                  No se detectaron posibles duplicados ni conflictos de fecha de nacimiento.
+                </p>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {possibleDuplicates.map((row) => {
+                    const topCandidate = row.candidateMatches[0]?.athlete;
+                    const currentVal = manualSelections[row.parsedKey] ?? (topCandidate ? topCandidate.id : "NEW");
+                    return (
+                      <div
+                        key={row.parsedKey}
+                        className="flex flex-col gap-2 rounded-lg border border-amber-500/35 bg-amber-500/5 p-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="text-xs space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="font-semibold text-foreground">
+                              {row.lastName}, {row.firstName}{" "}
+                              <span className="font-mono text-muted-foreground">({row.birthDate || "Sin DOB"})</span>
+                            </p>
+                            <Badge variant="outline" className="text-[10px]">
+                              {row.matchedFieldLabel}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] text-muted-foreground">
+                            Código en archivo: {row.incomingTeamCode || "—"} · {row.resultCount} marca(s)
+                          </p>
+                        </div>
+                        <select
+                          aria-label={`Resolver duplicado ${row.lastName}, ${row.firstName}`}
+                          value={currentVal}
+                          onChange={(e) =>
+                            setManualSelections((prev) => ({
+                              ...prev,
+                              [row.parsedKey]: e.target.value,
+                            }))
+                          }
+                          className="h-9 rounded-md border bg-background px-2.5 text-xs"
+                        >
+                          {row.candidateMatches.map((c) => (
+                            <option key={c.athlete.id} value={c.athlete.id}>
+                              Fusionar con: {c.athlete.last_name}, {c.athlete.first_name} ({Math.round(c.score * 100)}%)
+                            </option>
+                          ))}
+                          <option value="NEW">Crear atleta nuevo</option>
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </TabsContent>
+
+            {/* PESTAÑA 3: NUEVOS REGISTROS */}
+            <TabsContent value="new" className="space-y-2">
+              <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Atletas nuevos</p>
+                  <p className="font-mono text-xl font-bold text-primary">{newAthletes.length}</p>
+                </div>
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Marcas nuevas a insertar</p>
+                  <p className="font-mono text-xl font-bold text-foreground">{analysis.newSwimsCount}</p>
+                </div>
+                <div className="rounded-lg border bg-card p-2.5">
+                  <p className="text-[11px] text-muted-foreground">Omitidas (repetidas)</p>
+                  <p className="font-mono text-xl font-bold text-muted-foreground">{analysis.duplicateSwimsCount}</p>
+                </div>
               </div>
-            </div>
-          )}
+              {newAthletes.length === 0 ? (
+                <p className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
+                  Todos los atletas de este archivo ya existen en tu club o fueron resueltos como posibles duplicados.
+                </p>
+              ) : (
+                <div className="max-h-52 divide-y overflow-y-auto rounded-lg border">
+                  {newAthletes.map((row) => (
+                    <div key={row.parsedKey} className="flex items-center justify-between gap-2 p-2.5 text-xs">
+                      <div>
+                        <p className="font-medium text-foreground">
+                          {row.lastName}, {row.firstName}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground">
+                          {row.gender || "—"} · Nac: {row.birthDate || "—"} · Equipo: {row.incomingTeamCode || "—"}
+                        </p>
+                      </div>
+                      <Badge variant="outline" className="text-[11px]">
+                        {row.resultCount} marca(s)
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+          </Tabs>
 
           {/* Lista Desplegable de Advertencias */}
           {analysis.warnings.length > 0 && (
@@ -242,7 +353,7 @@ export function HytekImportPreflightModal({
             </div>
           )}
 
-          {/* Barra de Progreso Real durante el guardado */}
+          {/* Barra de Progreso Real */}
           {isImporting && (
             <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3.5">
               <div className="flex items-center justify-between text-xs font-medium">
@@ -263,7 +374,6 @@ export function HytekImportPreflightModal({
           </Button>
           <Button
             onClick={() => {
-              // Asegurar que los posibles duplicados sin cambio explícito usen el selector visible
               const resolved: Record<string, string | "NEW"> = { ...manualSelections };
               for (const row of possibleDuplicates) {
                 if (!(row.parsedKey in resolved) && row.candidateMatches[0]) {

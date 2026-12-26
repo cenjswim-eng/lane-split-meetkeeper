@@ -20,6 +20,8 @@ import { categoriesQuery } from "@/lib/categories";
 import { ClubMerge } from "@/components/team-manager-tools";
 import { ClubRosterExporter } from "@/components/exports/ClubRosterExporter";
 import { TeamRosterDirectoryView } from "@/components/clubs/TeamRosterDirectoryView";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canDeleteAthletesOrResults, canManageClubConfig } from "@/lib/tenant-rbac";
 
 export const Route = createFileRoute("/_authenticated/clubs")({
   staticData: { sitemap: false },
@@ -56,6 +58,9 @@ export const Route = createFileRoute("/_authenticated/clubs")({
 });
 
 function Clubs() {
+  const { role } = useAuthClub();
+  const canManageClub = !role || canManageClubConfig(role);
+  const canDeleteClub = !role || canDeleteAthletesOrResults(role);
   const { data: management } = useSuspenseQuery(clubManagementQuery);
   const { data } = useSuspenseQuery(coachQuery);
   const qc = useQueryClient();
@@ -198,7 +203,7 @@ function Clubs() {
                           <span className="rounded border px-2 py-1 font-mono text-primary font-bold">{c.team_code ?? "—"}</span>
                           <span className="min-w-0 break-words font-semibold">{c.full_name ?? c.name}</span>
                         </div>
-                        {management.clubs.length > 1 && (
+                        {canDeleteClub && canManageClub && management.clubs.length > 1 && (
                           <Button
                             size="icon"
                             variant="ghost"

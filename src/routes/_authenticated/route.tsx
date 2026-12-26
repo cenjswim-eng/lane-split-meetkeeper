@@ -8,6 +8,7 @@ import { profileQuery } from "@/lib/profile";
 import { formatPreservedDataSummary, type PreservedDataCounts } from "@/lib/access-control";
 import { isClubSuspended, needsClubOnboarding } from "@/lib/tenant-rbac";
 import { useAuthClub } from "@/contexts/AuthClubContext";
+import { SubscriptionStatusBanner } from "@/components/subscription/SubscriptionStatusBanner";
 import { Button } from "@/components/ui/button";
 import { Database, LoaderCircle, MessageCircle, RefreshCw, ShieldAlert } from "lucide-react";
 
@@ -23,7 +24,14 @@ export const Route = createFileRoute("/_authenticated")({
       supabase.rpc("get_user_role"),
     ]);
     const tenantRole = !roleRes.error ? (roleRes.data as string | null) : null;
-    const hasAccess = Boolean(adminRes.data) || tenantRole === "super_admin" || tenantRole === "club_admin" || tenantRole === "assistant";
+    const hasAccess =
+      Boolean(adminRes.data) ||
+      tenantRole === "superadmin" ||
+      tenantRole === "super_admin" ||
+      tenantRole === "club_admin" ||
+      tenantRole === "coach" ||
+      tenantRole === "assistant" ||
+      tenantRole === "viewer";
     return { user: data.user, isAdmin: hasAccess };
   },
   component: Layout,
@@ -51,7 +59,14 @@ function Layout() {
     router.invalidate();
   }
 
-  const hasRoleAccess = isAdmin || role === "super_admin" || role === "club_admin" || role === "assistant";
+  const hasRoleAccess =
+    isAdmin ||
+    role === "superadmin" ||
+    role === "super_admin" ||
+    role === "club_admin" ||
+    role === "coach" ||
+    role === "assistant" ||
+    role === "viewer";
   const suspendedByClub = isClubSuspended(role, club);
   const effectiveAccess = hasRoleAccess && !suspendedByClub;
 
@@ -122,7 +137,10 @@ function Layout() {
             Cargando entorno del club...
           </div>
         ) : effectiveAccess ? (
-          <Outlet />
+          <>
+            <SubscriptionStatusBanner />
+            <Outlet />
+          </>
         ) : (
           <div className="mx-auto max-w-lg rounded-xl border bg-card p-8 text-center space-y-4">
             <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300">

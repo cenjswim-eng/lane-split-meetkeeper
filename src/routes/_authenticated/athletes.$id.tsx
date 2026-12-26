@@ -365,7 +365,43 @@ function Profile() {
         <>
           <section>
             <h2 className="mb-3 text-2xl font-bold uppercase">Mejores marcas</h2>
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="grid gap-2 md:hidden">
+              {byEvent.map(([k, list]) => {
+                const b = best(list);
+                if (!b?.events) return null;
+                const std = standardFor(b);
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    onClick={() => setSelected(k)}
+                    className={`w-full rounded-xl border bg-card p-3.5 text-left transition-colors ${
+                      selected === k ? "border-primary bg-muted/60" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-semibold text-foreground">{eventLabel(b.events.distance, b.events.stroke)}</p>
+                        <p className="text-xs text-muted-foreground">{b.course} · {b.meets?.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono text-base font-bold text-primary">{formatTime(b.final_time_ms)}</p>
+                        <p className="text-[11px] text-muted-foreground">{b.aqua_points ?? "—"} AQUA</p>
+                      </div>
+                    </div>
+                    {std && (
+                      <div className="mt-2 flex items-center justify-between border-t pt-2 text-xs">
+                        <span className="font-mono text-muted-foreground">Mínima: {formatTime(std.limit)}</span>
+                        <Badge variant={std.met ? "default" : "destructive"} className={std.met ? "bg-success text-primary-foreground" : ""}>
+                          {std.met ? "Hizo marca" : `Faltan ${(std.diff / 1000).toFixed(2)} s`}
+                        </Badge>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hidden overflow-x-auto rounded-lg border md:block">
               <table className="w-full text-sm">
                 <thead className="bg-secondary text-left text-xs uppercase text-muted-foreground">
                   <tr><th className="p-3">Prueba</th><th className="p-3">Piscina</th><th className="p-3 text-right">Mejor</th><th className="p-3 text-right">AQUA</th><th className="p-3">Competencia</th><th className="p-3">Mínima</th></tr>

@@ -12,9 +12,15 @@ import { athleteIdentityError, normalizeRosterPersonData, type RosterDuplicate }
 import { lookupRosterDuplicate, updateExistingAthlete, type ExistingAthlete } from "@/lib/roster-duplicates";
 import { DuplicateAthleteAlert } from "@/components/duplicate-athlete-alert";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { useClubSubscription } from "@/hooks/useClubSubscription";
+import { QuotaLimitModal } from "@/components/subscription/QuotaLimitModal";
 
 export function NewAthlete({ clubId }: { clubId?: string }) {
+  const { club } = useAuthClub();
+  const sub = useClubSubscription();
   const [open, setOpen] = useState(false);
+  const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [team, setTeam] = useState("none");
   const [gender, setGender] = useState("none");
@@ -92,8 +98,32 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
     } catch (error) { toast.error(error instanceof Error ? error.message : "No se pudo actualizar la ficha."); }
     finally { setBusy(false); }
   }
-  return <Dialog open={open} onOpenChange={setOpen}>
-    <Button variant="outline" className="h-11 w-full sm:w-auto" onClick={() => { setDup(null); setOpen(true); }}><UserPlus />Nuevo atleta</Button>
+  return <>
+    <Button
+      variant="outline"
+      disabled={sub.isReadOnly}
+      className="h-11 w-full sm:w-auto"
+      onClick={() => {
+        if (!sub.canAddAthlete) {
+          setQuotaModalOpen(true);
+          return;
+        }
+        setDup(null);
+        setOpen(true);
+      }}
+    >
+      <UserPlus />Nuevo atleta
+    </Button>
+    <QuotaLimitModal
+      open={quotaModalOpen}
+      onOpenChange={setQuotaModalOpen}
+      resourceLabel="atletas"
+      currentCount={sub.athletesCount}
+      maxLimit={sub.maxAthletes}
+      planLabel={sub.planLabel}
+      clubName={club?.name}
+    />
+    <Dialog open={open} onOpenChange={setOpen}>
     <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
       <DialogHeader><DialogTitle>Nuevo atleta</DialogTitle><DialogDescription>Ficha compatible con Hy-Tek (MM/TM)</DialogDescription></DialogHeader>
       <form onSubmit={save} className="grid gap-3">
@@ -122,5 +152,5 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         <Button type="submit" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}Guardar atleta</Button>
       </form>
     </DialogContent>
-  </Dialog>;
+  </Dialog></>;
 }

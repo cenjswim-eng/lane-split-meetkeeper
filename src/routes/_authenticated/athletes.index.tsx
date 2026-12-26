@@ -20,6 +20,8 @@ import { findAthletesNeedingRosterNormalization, formatRosterCedula, formatRoste
 import { standardizeClubRosterInSupabase } from "@/lib/roster-standardize";
 import { ShieldCheck, Trash2, AlertTriangle, Building2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canDeleteAthletesOrResults } from "@/lib/tenant-rbac";
 
 const athletesQuery = queryOptions({
   queryKey: ["athletes"],
@@ -42,6 +44,8 @@ export const Route = createFileRoute("/_authenticated/athletes/")({
 });
 
 function AthletesPage() {
+  const { role } = useAuthClub();
+  const canDelete = !role || canDeleteAthletesOrResults(role);
   const { data } = useSuspenseQuery(athletesQuery);
   const { data: profileData } = useQuery(profileQuery);
   const qc = useQueryClient();
@@ -265,7 +269,7 @@ function AthletesPage() {
       )}
 
       {/* BANNER DE DEPURACIÓN (Si existen atletas de otros clubes en la base de datos) */}
-      {rivalAthletes.length > 0 && (
+      {canDelete && rivalAthletes.length > 0 && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 transition-all">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="space-y-1">

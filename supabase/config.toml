@@ -1,1 +1,4 @@
 project_id = "mijelbyriioabfwddjfj"
+
+[functions.check-expiring-subscriptions]
+verify_jwt = false

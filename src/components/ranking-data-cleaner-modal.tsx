@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { DetectedMeetOption } from "./export-association-clubs-modal";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canDeleteAthletesOrResults } from "@/lib/tenant-rbac";
 
 export function RankingDataCleanerModal({
   meets = [],
@@ -35,8 +37,10 @@ export function RankingDataCleanerModal({
   teams: any[];
   triggerButton?: React.ReactNode;
 }) {
+  const { role } = useAuthClub();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  if (role && !canDeleteAthletesOrResults(role)) return null;
 
   // Meet deletion confirmation state
   const [meetToDelete, setMeetToDelete] = useState<DetectedMeetOption | null>(null);

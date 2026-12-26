@@ -64,6 +64,7 @@ const items = [
   { to: "/categories", label: "Categorías (31/12)", icon: Sliders },
   { to: "/profile", label: "Mi Perfil", icon: UserRound },
   { to: "/access", label: "Control de Accesos", icon: ShieldCheck },
+  { to: "/admin", label: "Panel SuperAdmin", icon: ShieldCheck },
 ] as const;
 
 const groups = [
@@ -71,7 +72,7 @@ const groups = [
   { label: "Mi Club y Atletas", paths: ["/clubs", "/athletes", "/attendance", "/club"] },
   { label: "Torneos y Competencias", paths: ["/meets", "/import", "/entries", "/relays", "/seeding", "/run"] },
   { label: "Rendimiento y Reportes", paths: ["/rankings", "/general-ranking", "/standards", "/achievements", "/reports"] },
-  { label: "Configuración", paths: ["/brand", "/categories", "/profile", "/access"] },
+  { label: "Configuración", paths: ["/brand", "/categories", "/profile", "/access", "/admin"] },
 ];
 
 export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logoUrl?: string | null; onSignOut: () => void }) {
@@ -80,6 +81,9 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
   const { role, club, availableClubs, switchActiveClub } = useAuthClub();
 
   const visibleItems = items.filter((item) => {
+    if (item.to === "/admin") {
+      return canManageSubscriptions(role);
+    }
     if (item.to === "/access") {
       return canManageSubscriptions(role) || role == null;
     }
@@ -284,22 +288,28 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         </div>
       </header>
 
-      <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur lg:hidden">
+      <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
         {items
-          .filter((i) => ["/dashboard", "/clubs", "/meets", "/rankings"].includes(i.to))
+          .filter((i) => ["/dashboard", "/athletes", "/attendance", "/rankings"].includes(i.to))
           .map(({ to, label, icon: Icon }) => (
-            <Button key={to} asChild variant="ghost" className="h-12 flex-col gap-1 px-1 text-[10px] text-muted-foreground">
+            <Button key={to} asChild variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-muted-foreground">
               <Link to={to} activeProps={{ className: "bg-secondary text-primary" }}>
                 <Icon className="size-5 shrink-0" />
                 <span className="max-w-full truncate">
-                  {label === "Club y Plantilla" ? "Club" : label === "Calendario de Torneos" ? "Torneos" : (label as string) === "Rankings AQUA" ? "Rankings" : label}
+                  {label === "Fichas de Atletas"
+                    ? "Atletas"
+                    : label === "Control de Asistencia"
+                    ? "Asistencia"
+                    : label === "Rankings del Club"
+                    ? "Tiempos"
+                    : label}
                 </span>
               </Link>
             </Button>
           ))}
         <Dialog open={more} onOpenChange={setMore}>
           <DialogTrigger asChild>
-            <Button variant="ghost" className="h-12 flex-col gap-1 px-1 text-[10px] text-muted-foreground">
+            <Button variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-muted-foreground">
               <MoreHorizontal className="size-5" />
               Más
             </Button>

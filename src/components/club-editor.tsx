@@ -13,9 +13,13 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Checkbox } from "./ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canManageClubConfig } from "@/lib/tenant-rbac";
 
 export function ClubEditor({ club, onSaved }: { club?: Tables<"clubs">; onSaved?: (id: string) => void }) {
+ const { role } = useAuthClub();
  const [open,setOpen]=useState(false); const qc=useQueryClient();
+ if (role && !canManageClubConfig(role)) return null;
  const form=useForm<ClubFormValues>({resolver:zodResolver(clubSchema),defaultValues:{team_code:"",full_name:"",short_name:"",region_lsc:"",country_code:"VEN",head_coach:"",contact_email:"",contact_phone:"",team_color:"#3cc8e0",is_unattached:false,team_type:"AGE_GROUP",division:"",region:""}});
  const values=form.watch();
  function show() { form.reset({team_code:club?.team_code??"",full_name:club?.full_name??club?.name??"",short_name:club?.short_name||(club?.full_name??club?.name??"").slice(0,16),region_lsc:club?.region_lsc??"",country_code:club?.country_code??"VEN",head_coach:club?.head_coach??"",contact_email:club?.contact_email??"",contact_phone:club?.contact_phone??"",team_color:club?.team_color??"#3cc8e0",is_unattached:club?.is_unattached??false,team_type:(club?.team_type??"AGE_GROUP") as ClubFormValues["team_type"],division:(club?.division??"").toUpperCase(),region:(club?.region??"").toUpperCase()}); setOpen(true); }

@@ -9,6 +9,7 @@ import {
   generateHy3File,
   generateHy3FromSchema0050,
   validateHy3ExportInput,
+  validateHy3GeneratedOutput,
   type Athlete,
   type EntryRecord,
   type Hytek0050EntryRow,
@@ -145,6 +146,10 @@ export async function exportShieldedEntriesHy3Zip(
     );
   }
   const hy3Content = generateHy3File(meet, entries);
+  const outputCheck = validateHy3GeneratedOutput(hy3Content);
+  if (!outputCheck.valid) {
+    throw new Error(`Validación HY3 fallida: ${outputCheck.errors[0]}`);
+  }
   const team = sanitizeZipToken(meet.teamCode.toUpperCase(), "CLUB", 5);
   const hy3Filename = `Inscripciones_${team}.hy3`;
   const zipFilename = buildInscripcionesZipFilename(team, meet.startDate);

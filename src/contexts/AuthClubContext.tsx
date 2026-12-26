@@ -16,6 +16,7 @@ export interface AuthClubContextValue {
   profile: TenantProfile | null;
   role: TenantRole | null;
   club: TenantClub | null;
+  activeClubId: string | null;
   onboarding_completed: boolean;
   availableClubs: TenantClubSummary[];
   loading: boolean;
@@ -29,6 +30,7 @@ const AuthClubContext = createContext<AuthClubContextValue>({
   profile: null,
   role: null,
   club: null,
+  activeClubId: null,
   onboarding_completed: true,
   availableClubs: [],
   loading: true,
@@ -217,6 +219,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
         profile,
         role,
         club,
+        activeClubId: club?.id ?? null,
         onboarding_completed: onboardingCompleted,
         availableClubs,
         loading,

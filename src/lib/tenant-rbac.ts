@@ -2,14 +2,24 @@
  * Arquitectura Multi-Club (Multi-Tenant) y Control de Roles (RBAC)
  *
  * Roles:
- * - super_admin: Acceso completo SaaS (soporte, cambio de club, suspensión y roles).
+ * - superadmin / super_admin: Acceso completo SaaS (soporte, cambio de club, suspensión, planes y roles).
  * - club_admin: Entrenador principal con control total de su propio club activo.
- * - assistant: Asistente / Delegado (lectura del club, escritura solo en asistencias y competencias/inscripciones; DELETE bloqueado).
+ * - coach / assistant: Entrenador/Asistente (lectura del club, escritura solo en asistencias y competencias/inscripciones; DELETE y config del club bloqueados).
+ * - viewer: Solo lectura del club activo (sin acciones destructivas ni creación/edición).
  */
 
-export type TenantRole = "super_admin" | "club_admin" | "assistant";
+export type TenantRole =
+  | "superadmin"
+  | "super_admin"
+  | "club_admin"
+  | "coach"
+  | "assistant"
+  | "viewer";
+
 export type ClubStatus = "active" | "trial" | "suspended";
 export type ClubCourse = "SCM" | "LCM" | "SCY";
+export type SubscriptionPlanType = "trial" | "entrenador" | "club" | "fundador";
+export type SubscriptionStatusType = "active" | "trialing" | "past_due" | "suspended";
 
 export interface TenantClub {
   id: string;
@@ -23,6 +33,14 @@ export interface TenantClub {
   status: ClubStatus;
   onboarding_completed: boolean;
   created_at?: string;
+  // Campos comerciales / cuotas (Fase 4)
+  plan_type?: SubscriptionPlanType;
+  subscription_status?: SubscriptionStatusType;
+  current_period_end?: string | null;
+  max_athletes?: number;
+  max_coaches?: number;
+  athletes_count?: number;
+  coaches_count?: number;
 }
 
 export interface TenantProfile {
@@ -42,9 +60,12 @@ export interface TenantClubSummary {
 }
 
 export const TENANT_ROLE_LABELS: Record<TenantRole, string> = {
+  superadmin: "Super Admin SaaS",
   super_admin: "Super Admin SaaS",
   club_admin: "Entrenador Principal",
+  coach: "Entrenador",
   assistant: "Asistente / Delegado",
+  viewer: "Solo Lectura",
 };
 
 export const CLUB_STATUS_LABELS: Record<ClubStatus, string> = {
@@ -53,30 +74,34 @@ export const CLUB_STATUS_LABELS: Record<ClubStatus, string> = {
   suspended: "Suspendido",
 };
 
+export function isSuperAdminRole(role: TenantRole | string | null | undefined): boolean {
+  return role === "superadmin" || role === "super_admin";
+}
+
 /** El rol puede eliminar atletas, resultados históricos o documentos del club. */
 export function canDeleteAthletesOrResults(role: TenantRole | null | undefined): boolean {
-  return role === "super_admin" || role === "club_admin";
+  return isSuperAdminRole(role) || role === "club_admin";
 }
 
 /** El rol puede editar marca del club, categorías, suscripción o configuración crítica. */
 export function canManageClubConfig(role: TenantRole | null | undefined): boolean {
-  return role === "super_admin" || role === "club_admin";
+  return isSuperAdminRole(role) || role === "club_admin";
 }
 
-/** Solo el super_admin gestiona cuentas de otros clubes y suspensiones SaaS. */
+/** Solo superadmin gestiona cuentas, planes y suspensiones SaaS en /admin y /access. */
 export function canManageSubscriptions(role: TenantRole | null | undefined): boolean {
-  return role === "super_admin";
+  return isSuperAdminRole(role);
 }
 
-/** El usuario puede registrar asistencias y gestionar inscripciones/competencias. */
+/** El usuario puede registrar asistencias y gestionar inscripciones/competencias (viewer es solo lectura). */
 export function canEditAttendanceAndMeets(
   role: TenantRole | null | undefined,
   clubStatus: ClubStatus | null | undefined
 ): boolean {
   if (!role) return false;
-  if (role === "super_admin") return true;
+  if (isSuperAdminRole(role)) return true;
   if (clubStatus === "suspended") return false;
-  return role === "club_admin" || role === "assistant";
+  return role === "club_admin" || role === "coach" || role === "assistant";
 }
 
 /** Determina si la sesión está bloqueada por suspensión del club. */
@@ -84,7 +109,7 @@ export function isClubSuspended(
   role: TenantRole | null | undefined,
   club: Pick<TenantClub, "status"> | null | undefined
 ): boolean {
-  if (role === "super_admin") return false;
+  if (isSuperAdminRole(role)) return false;
   return club?.status === "suspended";
 }
 

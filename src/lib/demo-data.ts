@@ -58,5 +58,32 @@ export function demoRanking() {
 
 export function demoSummary() {
   const ranking = demoRanking();
-  return { athletes: demoAthletes.length, meets: demoMeets.length, bests: ranking.length, qualified: ranking.filter(row => row.best.remaining <= 0).length, swims: demoAthletes.length * demoMeets.length };
+  return {
+    athletes: demoAthletes.length,
+    meets: demoMeets.length,
+    swims: demoAthletes.length * demoMeets.length,
+    bests: ranking.length,
+    qualified: ranking.filter((row) => row.best.remaining <= 0).length,
+  };
+}
+
+export type DemoAttendanceStatus = "present" | "late" | "absent" | "excused";
+
+export interface DemoAttendanceRecord {
+  athleteId: string;
+  date: string;
+  session: "morning" | "afternoon";
+  status: DemoAttendanceStatus;
+  notes: string;
+}
+
+export function buildDemoAttendanceSeed(date = "2026-12-26"): DemoAttendanceRecord[] {
+  const pattern: DemoAttendanceStatus[] = ["present", "present", "present", "late", "present", "absent", "excused", "present"];
+  return demoAthletes.map((athlete, idx) => ({
+    athleteId: athlete.id,
+    date,
+    session: "afternoon",
+    status: pattern[idx % pattern.length]!,
+    notes: idx % 8 === 6 ? "Reposo médico de ejemplo" : "",
+  }));
 }

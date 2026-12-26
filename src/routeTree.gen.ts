@@ -29,6 +29,7 @@ import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as AuthenticatedAccessRouteImport } from './routes/_authenticated/access'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAchievementsRouteImport } from './routes/_authenticated/achievements'
 import { Route as AuthenticatedAdael2026RouteImport } from './routes/_authenticated/adael-2026'
 import { Route as AuthenticatedAttendanceRouteImport } from './routes/_authenticated/attendance'
@@ -154,6 +155,11 @@ const TerminosRoute = TerminosRouteImport.update({
 const AuthenticatedAccessRoute = AuthenticatedAccessRouteImport.update({
   id: '/access',
   path: '/access',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAchievementsRoute =
@@ -316,6 +322,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/access': typeof AuthenticatedAccessRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/achievements': typeof AuthenticatedAchievementsRoute
   '/adael-2026': typeof AuthenticatedAdael2026Route
   '/attendance': typeof AuthenticatedAttendanceRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/access': typeof AuthenticatedAccessRoute
+  '/admin': typeof AuthenticatedAdminRoute
   '/achievements': typeof AuthenticatedAchievementsRoute
   '/adael-2026': typeof AuthenticatedAdael2026Route
   '/attendance': typeof AuthenticatedAttendanceRoute
@@ -413,6 +421,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/_authenticated/access': typeof AuthenticatedAccessRoute
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/achievements': typeof AuthenticatedAchievementsRoute
   '/_authenticated/adael-2026': typeof AuthenticatedAdael2026Route
   '/_authenticated/attendance': typeof AuthenticatedAttendanceRoute
@@ -463,6 +472,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/access'
+    | '/admin'
     | '/achievements'
     | '/adael-2026'
     | '/attendance'
@@ -509,6 +519,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/access'
+    | '/admin'
     | '/achievements'
     | '/adael-2026'
     | '/attendance'
@@ -557,6 +568,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/_authenticated/access'
+    | '/_authenticated/admin'
     | '/_authenticated/achievements'
     | '/_authenticated/adael-2026'
     | '/_authenticated/attendance'
@@ -750,6 +762,13 @@ declare module '@tanstack/react-router' {
       path: '/access'
       fullPath: '/access'
       preLoaderRoute: typeof AuthenticatedAccessRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/achievements': {
@@ -946,6 +965,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessRoute: typeof AuthenticatedAccessRoute
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAchievementsRoute: typeof AuthenticatedAchievementsRoute
   AuthenticatedAdael2026Route: typeof AuthenticatedAdael2026Route
   AuthenticatedAttendanceRoute: typeof AuthenticatedAttendanceRoute
@@ -972,6 +992,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessRoute: AuthenticatedAccessRoute,
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAchievementsRoute: AuthenticatedAchievementsRoute,
   AuthenticatedAdael2026Route: AuthenticatedAdael2026Route,
   AuthenticatedAttendanceRoute: AuthenticatedAttendanceRoute,

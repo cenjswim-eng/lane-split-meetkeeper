@@ -21,6 +21,10 @@ import { ClubPdfImport } from "@/components/club-pdf-import";
 import { ClubRosterExporter } from "@/components/exports/ClubRosterExporter";
 import { ClubMembersExtractor } from "@/components/exports/ClubMembersExtractor";
 import { AthleteDocumentImporter } from "@/components/imports/AthleteDocumentImporter";
+import { useAuthClub } from "@/contexts/AuthClubContext";
+import { canManageClubConfig } from "@/lib/tenant-rbac";
+import { useClubSubscription } from "@/hooks/useClubSubscription";
+import { QuotaLimitModal } from "@/components/subscription/QuotaLimitModal";
 
 const clubQuery = queryOptions({ queryKey: ["club-register"], queryFn: async () => {
   const [clubs, members, documents, athletes] = await Promise.all([supabase.from("clubs").select("*").order("created_at"), supabase.from("club_members").select("*").order("last_name"), supabase.from("club_documents").select("*").order("uploaded_at", { ascending: false }), supabase.from("athletes").select("*").order("last_name")]);
@@ -36,6 +40,10 @@ export const Route = createFileRoute("/_authenticated/club")({
 const emptyMember = (): MemberDraft => ({ first_name: "", last_name: "", member_role: "nadador", birth_date: null, email: null, phone: null, active: true, notes: "", source_key: null });
 
 function ClubPage() {
+  const { role } = useAuthClub();
+  const sub = useClubSubscription();
+  const [coachQuotaOpen, setCoachQuotaOpen] = useState(false);
+  const canManageClub = (!role || canManageClubConfig(role)) && !sub.isReadOnly;
   const { data } = useSuspenseQuery(clubQuery);
   const qc = useQueryClient();
   const search = Route.useSearch();
@@ -64,34 +72,42 @@ function ClubPage() {
   }
   return <div className="min-w-0 space-y-6">
     <header className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="text-4xl font-bold uppercase">Mi club</h1><p className="text-muted-foreground">{club?.name ?? "Registro de integrantes"}</p></div>{club && <Select value={club.id} onValueChange={setSelected}><SelectTrigger className="w-56" aria-label="Club gestionado"><SelectValue /></SelectTrigger><SelectContent>{data.clubs.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent></Select>}</header>
-    {!club ? <form onSubmit={createClub} className="max-w-md space-y-3"><Label htmlFor="club-name">Nombre del club</Label><Input id="club-name" value={newName} onChange={(e) => setNewName(e.target.value)} required /><Button disabled={saving}><Plus className="mr-2 size-4" />Crear registro del club</Button></form> : <>
+    {!club ? (canManageClub ? <form onSubmit={createClub} className="max-w-md space-y-3"><Label htmlFor="club-name">Nombre del club</Label><Input id="club-name" value={newName} onChange={(e) => setNewName(e.target.value)} required /><Button disabled={saving}><Plus className="mr-2 size-4" />Crear registro del club</Button></form> : <p className="text-sm text-muted-foreground">Aún no hay un club configurado para esta cuenta.</p>) : <>
       <div className="grid grid-cols-2 gap-4 border-y py-4 sm:grid-cols-5">{Object.entries(MEMBER_ROLES).map(([role, label]) => <div key={role}><div className="time text-3xl font-semibold">{members.filter((m) => m.member_role === role && m.active).length}</div><p className="text-sm text-muted-foreground">{label} · activos</p></div>)}</div>
-      <ClubAccessImport key={club.id} onSave={async (file, db, rows) => {
+      {canManageClub && <ClubAccessImport key={club.id} onSave={async (file, db, rows) => {
         const path = `${club.id}/${crypto.randomUUID()}.mdb`;
         const upload = await supabase.storage.from("club-documents").upload(path, file, { contentType: "application/octet-stream" }); if (upload.error) throw upload.error;
         const doc = await supabase.from("club_documents").insert({ club_id: club.id, file_name: file.name, storage_path: path, table_summary: db.tables.map((t) => ({ name: t.name, rows: t.rows.length, columns: t.columns })) }).select("id").single();
         if (doc.error) { await supabase.storage.from("club-documents").remove([path]); throw doc.error; }
         const r = await supabase.rpc("import_club_members", { p_club_id: club.id, p_document_id: doc.data.id, p_members: rows as unknown as Json });
         await refresh(); if (r.error) throw new Error(`Documento conservado, pero los integrantes no se guardaron: ${r.error.message}`);
-      }} />
-      <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-semibold uppercase">Documentos del club</h2><ClubPdfImport key={club.id} onSave={async (file, rows) => {
+      }} />}
+      <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-semibold uppercase">Documentos del club</h2>{canManageClub && <ClubPdfImport key={club.id} onSave={async (file, rows) => {
         const path = `${club.id}/${crypto.randomUUID()}.pdf`;
         const upload = await supabase.storage.from("club-documents").upload(path,file,{ contentType:"application/pdf" }); if(upload.error) throw upload.error;
         const doc = await supabase.from("club_documents").insert({ club_id:club.id,file_name:file.name,storage_path:path,table_summary:{ format:"PDF",members:rows.length } }).select("id").single();
         if(doc.error) { await supabase.storage.from("club-documents").remove([path]); throw doc.error; }
         if(rows.length) { const r=await supabase.rpc("import_club_members",{p_club_id:club.id,p_document_id:doc.data.id,p_members:rows as unknown as Json}); if(r.error) {await refresh(); throw new Error(`PDF conservado; no se guardaron integrantes: ${r.error.message}`);} }
         await refresh();
-      }} /></div>{!documents.length && <p className="text-sm text-muted-foreground">Sin documentos guardados</p>}{documents.map((d) => <div key={d.id} className="flex items-center justify-between gap-3 border-b py-3"><div className="min-w-0"><p className="break-all font-medium">{d.file_name}</p><p className="text-xs text-muted-foreground">{new Date(d.uploaded_at).toLocaleString("es-VE")}</p></div><PdfExport title="Exportar documento del club" label="Exportar" prepare={async () => { const r = await supabase.storage.from("club-documents").download(d.storage_path); if(r.error) throw r.error; return new File([r.data],d.file_name,{ type: /\.pdf$/i.test(d.file_name) ? "application/pdf" : "application/octet-stream" }); }} /></div>)}</section>
+      }} />}</div>{!documents.length && <p className="text-sm text-muted-foreground">Sin documentos guardados</p>}{documents.map((d) => <div key={d.id} className="flex items-center justify-between gap-3 border-b py-3"><div className="min-w-0"><p className="break-all font-medium">{d.file_name}</p><p className="text-xs text-muted-foreground">{new Date(d.uploaded_at).toLocaleString("es-VE")}</p></div><PdfExport title="Exportar documento del club" label="Exportar" prepare={async () => { const r = await supabase.storage.from("club-documents").download(d.storage_path); if(r.error) throw r.error; return new File([r.data],d.file_name,{ type: /\.pdf$/i.test(d.file_name) ? "application/pdf" : "application/octet-stream" }); }} /></div>)}</section>
 
       {/* APARTADO DE IMPORTACIÓN DE ATLETAS (PDF Y ZIP) */}
-      <AthleteDocumentImporter mode="inline" defaultClubId={club.id} defaultClubCode={club.team_code ?? undefined} />
+      {canManageClub && <AthleteDocumentImporter mode="inline" defaultClubId={club.id} defaultClubCode={club.team_code ?? undefined} />}
 
       {/* APARTADO DE EXTRACCIÓN DE INTEGRANTES (PDF Y ZIP) */}
       <ClubMembersExtractor club={club} members={members} athletes={athletes} mode="inline" />
 
-      <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-semibold uppercase">Integrantes ({members.length})</h2><div className="flex flex-wrap gap-2"><PdfExport title="Registro de integrantes" clubId={club.id} prepare={brand => clubRosterPdf(club.full_name || club.name, athletes.length ? athletes : members, brand, { code: club.team_code, licensedTo: club.full_name || club.name })} /><ClubRosterExporter club={club} athletes={athletes} members={members} variant="outline" buttonLabel="Exportar a Meet / Team Manager" /><AthleteDocumentImporter mode="dialog" buttonVariant="outline" buttonLabel="Importar Atletas (ZIP / PDF)" defaultClubId={club.id} defaultClubCode={club.team_code ?? undefined} /><Button onClick={() => { setEditing(null); setDraft(emptyMember()); setOpen(true); }}><Plus className="mr-2 size-4" />Añadir integrante</Button></div></div>
+      <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-2xl font-semibold uppercase">Integrantes ({members.length})</h2><div className="flex flex-wrap gap-2"><PdfExport title="Registro de integrantes" clubId={club.id} prepare={brand => clubRosterPdf(club.full_name || club.name, athletes.length ? athletes : members, brand, { code: club.team_code, licensedTo: club.full_name || club.name })} /><ClubRosterExporter club={club} athletes={athletes} members={members} variant="outline" buttonLabel="Exportar a Meet / Team Manager" />{canManageClub && <AthleteDocumentImporter mode="dialog" buttonVariant="outline" buttonLabel="Importar Atletas (ZIP / PDF)" defaultClubId={club.id} defaultClubCode={club.team_code ?? undefined} />}      {canManageClub && <Button onClick={() => {
+        if (!sub.canAddCoach) {
+          setCoachQuotaOpen(true);
+          return;
+        }
+        setEditing(null);
+        setDraft(emptyMember());
+        setOpen(true);
+      }}><Plus className="mr-2 size-4" />Añadir integrante</Button>}</div></div>
         <div className="grid gap-3 sm:grid-cols-3"><Input aria-label="Buscar integrante" placeholder="Buscar por nombre o correo" value={query} onChange={(e) => setQuery(e.target.value)} /><Select value={filter} onValueChange={setFilter}><SelectTrigger aria-label="Filtrar por tipo"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los tipos</SelectItem>{Object.entries(MEMBER_ROLES).map(([r, label]) => <SelectItem key={r} value={r}>{label}</SelectItem>)}</SelectContent></Select><Select value={status} onValueChange={setStatus}><SelectTrigger aria-label="Filtrar por estado"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">Todos los estados</SelectItem><SelectItem value="active">Activos</SelectItem><SelectItem value="inactive">Inactivos</SelectItem></SelectContent></Select></div>
-        <div className="max-w-full overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-muted-foreground">{["Integrante", "Tipo", "Contacto", "Estado", "Actualizado", ""].map((h,i) => <th key={i} className="whitespace-nowrap p-3">{h}</th>)}</tr></thead><tbody>{filtered.map((m) => <tr key={m.id} className="border-b"><td className="p-3 font-medium">{m.first_name} {m.last_name}</td><td className="p-3">{MEMBER_ROLES[m.member_role as MemberRole]}</td><td className="p-3">{m.email || m.phone || "—"}</td><td className="p-3">{m.active ? "Activo" : "Inactivo"}</td><td className="whitespace-nowrap p-3 text-xs text-muted-foreground">{new Date(m.updated_at).toLocaleDateString("es-VE")}</td><td className="p-3"><Button size="icon" variant="ghost" title="Editar integrante" aria-label={`Editar ${m.first_name} ${m.last_name}`} onClick={() => { setEditing(m); setDraft({ ...m, member_role: m.member_role as MemberRole }); setOpen(true); }}><Pencil className="size-4" /></Button></td></tr>)}</tbody></table></div>{!filtered.length && <p className="text-sm text-muted-foreground">No hay integrantes para esta selección.</p>}
+        <div className="max-w-full overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className="border-b text-muted-foreground">{["Integrante", "Tipo", "Contacto", "Estado", "Actualizado", ""].map((h,i) => <th key={i} className="whitespace-nowrap p-3">{h}</th>)}</tr></thead><tbody>{filtered.map((m) => <tr key={m.id} className="border-b"><td className="p-3 font-medium">{m.first_name} {m.last_name}</td><td className="p-3">{MEMBER_ROLES[m.member_role as MemberRole]}</td><td className="p-3">{m.email || m.phone || "—"}</td><td className="p-3">{m.active ? "Activo" : "Inactivo"}</td><td className="whitespace-nowrap p-3 text-xs text-muted-foreground">{new Date(m.updated_at).toLocaleDateString("es-VE")}</td><td className="p-3">{canManageClub && <Button size="icon" variant="ghost" title="Editar integrante" aria-label={`Editar ${m.first_name} ${m.last_name}`} onClick={() => { setEditing(m); setDraft({ ...m, member_role: m.member_role as MemberRole }); setOpen(true); }}><Pencil className="size-4" /></Button>}</td></tr>)}</tbody></table></div>{!filtered.length && <p className="text-sm text-muted-foreground">No hay integrantes para esta selección.</p>}
       </section>
     </>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>{editing ? "Editar integrante" : "Añadir integrante"}</DialogTitle><DialogDescription>{club?.name}</DialogDescription></DialogHeader><form onSubmit={saveMember} className="space-y-3">
@@ -100,5 +116,14 @@ function ClubPage() {
       {(["birth_date", "email", "phone"] as const).map((key) => <div key={key}><Label htmlFor={key}>{key === "birth_date" ? "Fecha de nacimiento" : key === "email" ? "Correo" : "Teléfono"}</Label><Input id={key} type={key === "birth_date" ? "date" : key === "email" ? "email" : "tel"} value={draft[key] ?? ""} onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value || null }))} /></div>)}
       <div><Label htmlFor="member-notes">Notas</Label><Textarea id="member-notes" value={draft.notes} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} /></div><div className="flex items-center gap-3"><Switch id="member-active" checked={draft.active} onCheckedChange={(active) => setDraft((d) => ({ ...d, active }))} /><Label htmlFor="member-active">Integrante activo</Label></div><Button disabled={saving} type="submit"><Save className="mr-2 size-4" />Guardar integrante</Button>
     </form></DialogContent></Dialog>
+    <QuotaLimitModal
+      open={coachQuotaOpen}
+      onOpenChange={setCoachQuotaOpen}
+      resourceLabel="entrenadores"
+      currentCount={sub.coachesCount}
+      maxLimit={sub.maxCoaches}
+      planLabel={sub.planLabel}
+      clubName={club?.name}
+    />
   </div>;
 }

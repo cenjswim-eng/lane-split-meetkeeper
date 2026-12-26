@@ -586,26 +586,37 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
   };
   const comparisonCells = (r: AthleteReportResult) => {
     const comparison = comparisons.get(r);
-    return [comparison ? `${formatTime(comparison.previous_ms)} (${comparison.previous_date})` : "—", comparisonLabel(comparison)];
+    const pct =
+      comparison && comparison.previous_ms > 0 && r.final_time_ms != null
+        ? (((comparison.previous_ms - r.final_time_ms) / comparison.previous_ms) * 100).toFixed(2)
+        : null;
+    const pctLabel =
+      pct == null ? "—" : Number(pct) > 0 ? `+${pct}%` : `${pct}%`;
+    return [
+      comparison ? `${formatTime(comparison.previous_ms)} (${comparison.previous_date})` : "—",
+      comparisonLabel(comparison),
+      pctLabel,
+    ];
   };
 
   autoTable(doc, {
     startY: y() + 9,
     margin: { bottom: 25 },
-    head: [["Mejores marcas", "Tiempo", "AQUA", "Competencia", "Anterior (fecha)", "Variación", "Mínima", "Diferencia con mínima"]],
+    head: [["Mejores marcas", "Tiempo", "AQUA", "Competencia", "Anterior (fecha)", "Variación", "Mejora %", "Mínima", "Diferencia con mínima"]],
     body: [...best].map(([key,r]) => [key, formatTime(r.final_time_ms), r.aqua_points ?? "—", r.meets?.name ?? "—", ...comparisonCells(r), ...minimumCells(r)]),
     headStyles: { fillColor: primaryFill, fontStyle: "bold" },
     columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 40 },
-      1: { fontStyle: "bold", halign: "right", cellWidth: 22 },
-      2: { halign: "center", cellWidth: 16 },
+      0: { fontStyle: "bold", cellWidth: 36 },
+      1: { fontStyle: "bold", halign: "right", cellWidth: 20 },
+      2: { halign: "center", cellWidth: 14 },
       3: { cellWidth: "auto" },
-      4: { cellWidth: 32 },
-      5: { cellWidth: 26 },
-      6: { cellWidth: 22, halign: "right" },
-      7: { cellWidth: 38 },
+      4: { cellWidth: 28 },
+      5: { cellWidth: 24 },
+      6: { halign: "right", cellWidth: 16 },
+      7: { cellWidth: 20, halign: "right" },
+      8: { cellWidth: 34 },
     },
-    styles: { fontSize: 8, cellPadding: 2 }
+    styles: { fontSize: 7.5, cellPadding: 2 }
   });
 
   doc.setFontSize(7.5);
@@ -631,10 +642,10 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
   autoTable(doc, {
     startY: y() + 8,
     margin: { bottom: 25 },
-    head: [["Fecha", "Competencia", "Prueba", "Piscina", "Ronda", "Sembrado", "Final", "Puesto", "AQUA", "Puntos", "Anterior (fecha)", "Variación", "Mínima", "Diferencia con mínima"]],
+    head: [["Fecha", "Competencia", "Prueba", "Piscina", "Ronda", "Sembrado", "Final", "Puesto", "AQUA", "Puntos", "Anterior (fecha)", "Variación", "Mejora %", "Mínima", "Diferencia con mínima"]],
     body: sorted.map((r) => [r.meets?.start_date ?? "—", r.meets?.name ?? "—", r.events ? eventLabel(r.events.distance,r.events.stroke) : "—", r.course ?? "—", r.round ?? "F", formatTime(r.seed_time_ms), r.is_dq ? "DQ" : formatTime(r.final_time_ms), r.place ?? "—", r.aqua_points ?? "—", r.points_scored ?? "—", ...comparisonCells(r), ...minimumCells(r)]),
     headStyles: { fillColor: primaryFill, fontStyle: "bold" },
-    styles: { fontSize: 7, cellPadding: 1.5 }
+    styles: { fontSize: 6.8, cellPadding: 1.5 }
   });
 
   const splits = sorted.flatMap((r) => r.splits.map((s) => [r.meets?.start_date ?? "—", r.events ? eventLabel(r.events.distance,r.events.stroke) : "—", `${s.split_distance} m`, formatTime(s.cumulative_time_ms), formatTime(s.lap_time_ms)]));

@@ -348,7 +348,27 @@ export function ClubResultsSummaryPanel({
               </div>
             </div>
 
-            <div className="max-h-80 overflow-auto rounded-lg border">
+            <div className="grid gap-2 md:hidden">
+              {filteredAthletes.map((a) => (
+                <div key={a.athleteKey} className="rounded-lg border bg-card p-3 text-xs space-y-1.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-foreground">{a.athleteName}</p>
+                      <p className="text-[11px] text-muted-foreground">{a.gender} · {a.category}</p>
+                    </div>
+                    <Badge variant="secondary" className="font-mono text-[11px] text-primary">
+                      {a.bestAqua > 0 ? `${a.bestAqua} AQUA` : "—"}
+                    </Badge>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <span>Nados: {a.validSwims}/{a.swims}</span>
+                    <span>Podios: {a.gold}/{a.silver}/{a.bronze}</span>
+                    {a.bestEvent && <span><strong className="font-mono text-foreground">{a.bestTime}</strong> · {a.bestEvent}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="hidden max-h-80 overflow-auto rounded-lg border md:block">
               <table className="w-full text-left text-xs">
                 <thead className="sticky top-0 bg-muted/80 backdrop-blur-xs border-b">
                   <tr className="text-muted-foreground">

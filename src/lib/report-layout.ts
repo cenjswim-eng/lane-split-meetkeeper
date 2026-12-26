@@ -42,7 +42,8 @@ export function finishReport(doc: jsPDF, brand?: ReportBrand) {
     doc.setTextColor(reportPrint.muted); doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
     doc.textWithLink('Swim Lane Coach', 14, height - 5, {url: 'https://swimlanecoach.app/?utm_source=report&utm_medium=referral&utm_campaign=pdf'});
     const context = [identity.contact, identity.location].filter(Boolean).join(' · ') || identity.name;
-    doc.text(doc.splitTextToSize(context, width - 110).slice(0, 1), 55, height - 5);
+    const generatedAt = `Generado: ${new Date().toLocaleDateString('es-VE')}`;
+    doc.text(doc.splitTextToSize(`${context} · ${generatedAt}`, width - 110).slice(0, 1), 55, height - 5);
     doc.text(`${page} / ${doc.getNumberOfPages()}`, width - 14, height - 5, {align: 'right'});
   }
 }

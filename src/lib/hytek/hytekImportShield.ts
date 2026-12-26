@@ -56,6 +56,7 @@ export interface AnalyzedAthletePreview {
   incomingTeamCode: string;
   competedAsDelegation: boolean;
   matchKind: AthleteMatchKind;
+  matchedFieldLabel: string;
   similarityScore: number;
   matchedAthlete: ClubRosterAthleteRecord | null;
   candidateMatches: Array<{ athlete: ClubRosterAthleteRecord; score: number }>;
@@ -77,6 +78,12 @@ export interface HytekPreflightAnalysis {
   totalSwimsCount: number;
   duplicateSwimsCount: number;
   newSwimsCount: number;
+  recordCounts: {
+    c1: number;
+    d1: number;
+    e1: number;
+    e2: number;
+  };
   warnings: string[];
   criticalErrors: string[];
   hasCriticalErrors: boolean;
@@ -262,6 +269,7 @@ export function matchAthletePriorityHierarchy(
   clubAthletes: readonly ClubRosterAthleteRecord[]
 ): {
   kind: AthleteMatchKind;
+  matchedFieldLabel: string;
   match: ClubRosterAthleteRecord | null;
   score: number;
   candidates: Array<{ athlete: ClubRosterAthleteRecord; score: number }>;
@@ -272,43 +280,77 @@ export function matchAthletePriorityHierarchy(
   if (inCedula.length >= 3) {
     const byId = clubAthletes.find((a) => normalizeCedulaKey(a.federation_id) === inCedula);
     if (byId) {
-      return { kind: "matched_federation_id", match: byId, score: 1, candidates: [{ athlete: byId, score: 1 }] };
+      return {
+        kind: "matched_federation_id",
+        matchedFieldLabel: "federation_id",
+        match: byId,
+        score: 1,
+        candidates: [{ athlete: byId, score: 1 }],
+      };
     }
   }
 
-  // Prioridad 2: Coincidencia exacta por birth_date + nombre normalizado
+  // Prioridad 2: Match por birth_date exacta + similitud de nombre normalizado >= 85%
   const inNorm = normalizePersonTokens(incoming.firstName, incoming.lastName);
   if (incoming.birthDate && inNorm) {
-    const byExact = clubAthletes.find(
-      (a) => a.birth_date === incoming.birthDate && normalizePersonTokens(a.first_name, a.last_name) === inNorm
-    );
-    if (byExact) {
-      return { kind: "matched_exact_name_dob", match: byExact, score: 1, candidates: [{ athlete: byExact, score: 1 }] };
-    }
-  }
-
-  // Prioridad 3: Misma fecha de nacimiento + alta similitud (>= 0.70) -> Posible duplicado
-  if (incoming.birthDate && inNorm) {
-    const sameDobCandidates = clubAthletes
+    const sameDobScored = clubAthletes
       .filter((a) => a.birth_date === incoming.birthDate)
       .map((a) => ({
         athlete: a,
         score: computePersonSimilarity(incoming.firstName, incoming.lastName, a.first_name, a.last_name),
       }))
-      .filter((c) => c.score >= 0.7)
       .sort((a, b) => b.score - a.score);
 
-    if (sameDobCandidates.length > 0) {
+    const bestAuto = sameDobScored[0];
+    if (bestAuto && bestAuto.score >= 0.85) {
+      const pct = Math.round(bestAuto.score * 100);
+      return {
+        kind: "matched_exact_name_dob",
+        matchedFieldLabel: `birth_date + nombre (${pct}%)`,
+        match: bestAuto.athlete,
+        score: bestAuto.score,
+        candidates: [bestAuto],
+      };
+    }
+
+    // Prioridad 3A: Misma fecha de nacimiento + similitud media (65%–84%) -> Posible duplicado
+    const mediumCandidates = sameDobScored.filter((c) => c.score >= 0.65 && c.score < 0.85);
+    if (mediumCandidates.length > 0) {
+      const pct = Math.round(mediumCandidates[0]!.score * 100);
       return {
         kind: "possible_duplicate",
+        matchedFieldLabel: `Misma fecha nac. + similitud ${pct}%`,
         match: null,
-        score: sameDobCandidates[0]!.score,
-        candidates: sameDobCandidates.slice(0, 3),
+        score: mediumCandidates[0]!.score,
+        candidates: mediumCandidates.slice(0, 3),
       };
     }
   }
 
-  return { kind: "new_athlete", match: null, score: 0, candidates: [] };
+  // Prioridad 3B: Conflicto de fecha de nacimiento con nombre altamente coincidente (>= 85%)
+  if (inNorm) {
+    const nameConflicts = clubAthletes
+      .filter((a) => !incoming.birthDate || !a.birth_date || a.birth_date !== incoming.birthDate)
+      .map((a) => ({
+        athlete: a,
+        score: computePersonSimilarity(incoming.firstName, incoming.lastName, a.first_name, a.last_name),
+      }))
+      .filter((c) => c.score >= 0.85)
+      .sort((a, b) => b.score - a.score);
+
+    if (nameConflicts.length > 0) {
+      const pct = Math.round(nameConflicts[0]!.score * 100);
+      return {
+        kind: "possible_duplicate",
+        matchedFieldLabel: `Conflicto fecha nac. (${pct}% nombre)`,
+        match: null,
+        score: nameConflicts[0]!.score,
+        candidates: nameConflicts.slice(0, 3),
+      };
+    }
+  }
+
+  return { kind: "new_athlete", matchedFieldLabel: "Nuevo registro", match: null, score: 0, candidates: [] };
 }
 
 /** Clave compuesta para detectar resultados ya existentes y evitar duplicar al re-subir ZIP. */
@@ -448,6 +490,7 @@ export function analyzeParsedHytekForPreflight(params: {
       incomingTeamCode: incomingTeam,
       competedAsDelegation: isDelegation,
       matchKind: res.kind,
+      matchedFieldLabel: res.matchedFieldLabel,
       similarityScore: res.score,
       matchedAthlete: res.match,
       candidateMatches: res.candidates,
@@ -476,6 +519,12 @@ export function analyzeParsedHytekForPreflight(params: {
     totalSwimsCount: parsed.results.length,
     duplicateSwimsCount,
     newSwimsCount,
+    recordCounts: {
+      c1: parsed.teams.length,
+      d1: parsed.athletes.length,
+      e1: e1EntriesCount,
+      e2: e2ResultsCount,
+    },
     warnings: [...new Set(warnings)],
     criticalErrors,
     hasCriticalErrors: criticalErrors.length > 0,

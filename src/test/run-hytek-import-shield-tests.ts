@@ -13,6 +13,7 @@ import {
 import {
   generateHy3File,
   validateHy3ExportInput,
+  validateHy3GeneratedOutput,
   type MeetConfig,
 } from "../lib/hytek/hy3Generator.ts";
 import type { ParsedFile } from "../lib/hytek/types.ts";
@@ -126,11 +127,27 @@ test("Priority 1 -> 2 -> 3 athlete matching detects ID, normalized name+DOB, and
   assert.equal(p2.kind, "matched_exact_name_dob");
   assert.equal(p2.match?.id, "ath-2");
 
-  // Prioridad 3: Segundo nombre omitido o error tipográfico -> "possible_duplicate"
-  const p3 = matchAthletePriorityHierarchy(
+  // Prioridad 2B: Misma fecha de nacimiento + similitud >= 85% (ej. 2do nombre omitido = 88%) -> Emparejamiento automático
+  const p2Fuzzy85 = matchAthletePriorityHierarchy(
     {
       firstName: "Juan",
       lastName: "Perez",
+      birthDate: "2011-05-14",
+      federationId: null,
+      gender: "M",
+      teamCode: "JSWIM",
+    },
+    clubAthletes
+  );
+  assert.equal(p2Fuzzy85.kind, "matched_exact_name_dob");
+  assert.equal(p2Fuzzy85.match?.id, "ath-2");
+  assert.ok(p2Fuzzy85.score >= 0.85);
+
+  // Prioridad 3: Similitud media (65%–84%) con igual DOB -> "possible_duplicate" para decisión del entrenador
+  const p3 = matchAthletePriorityHierarchy(
+    {
+      firstName: "J. Carlos",
+      lastName: "Pérez",
       birthDate: "2011-05-14",
       federationId: null,
       gender: "M",
@@ -334,6 +351,8 @@ test("Pre-export validator blocks incomplete data and C1/E1 HY3 export enforces 
   assert.equal(c1.slice(37, 53).trim(), "JSwim Lara");
   const e1 = lines.find((l) => l.startsWith("E1"))!;
   assert.ok(e1.includes("    0.00S"));
+  const outCheck = validateHy3GeneratedOutput(hy3);
+  assert.equal(outCheck.valid, true, outCheck.errors.join("; "));
 });
 
 console.log(`\n${passed}/${passed} hytek import shield & export validation tests passed.`);

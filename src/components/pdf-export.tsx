@@ -11,10 +11,12 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Select,SelectContent,SelectItem,SelectTrigger,SelectValue } from './ui/select';
 import { brandPdf } from '@/lib/branded-pdf';
 import type { ReportBrand } from '@/lib/report-brand';
+import { useAuthClub } from '@/contexts/AuthClubContext';
 
 export function PdfExport({ title, prepare, label = "Exportar PDF", clubId }: { title: string; prepare: (brand?:ReportBrand) => File | Promise<File>; label?: string; clubId?:string|undefined }) {
+  const { activeClubId } = useAuthClub();
   const {data:brands}=useSuspenseQuery(brandQuery);
-  const [brandClub,setBrandClub]=useState(brands.clubs.length===1?brands.clubs[0]?.id??'neutral':'neutral');
+  const [brandClub,setBrandClub]=useState(clubId ?? activeClubId ?? (brands.clubs.length===1?brands.clubs[0]?.id??'neutral':'neutral'));
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
