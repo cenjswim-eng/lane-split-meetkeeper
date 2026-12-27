@@ -348,11 +348,15 @@ BEGIN
         SELECT count(*)::int FROM public.profiles p
         WHERE p.club_id = c.id AND p.role::text IN ('club_admin', 'coach', 'assistant')
       ),
-      'admin_email', (
-        SELECT u.email FROM public.profiles p
-        JOIN auth.users u ON u.id = p.id
-        WHERE p.club_id = c.id AND p.role::text IN ('club_admin', 'super_admin', 'superadmin')
-        ORDER BY p.created_at ASC LIMIT 1
+      'admin_email', coalesce(
+        (
+          SELECT u.email FROM public.profiles p
+          JOIN auth.users u ON u.id = p.id
+          WHERE p.club_id = c.id AND p.role::text IN ('club_admin', 'super_admin', 'superadmin')
+          ORDER BY p.created_at ASC LIMIT 1
+        ),
+        (SELECT u2.email FROM auth.users u2 WHERE u2.id = c.owner_id LIMIT 1),
+        c.invited_admin_email
       )
     )
     ORDER BY c.created_at DESC
@@ -574,6 +578,91 @@ BEGIN
     'invite_token', v_club.invite_token,
     'invited_admin_email', v_club.invited_admin_email
   );
+END;
+$$;
+
+-- Alinear RPCs administrativas de 0054 para aceptar tanto 'superadmin' como 'super_admin' y app_owner
+CREATE OR REPLACE FUNCTION public.super_admin_switch_club(p_club_id uuid)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+BEGIN
+  IF NOT public.is_superadmin() THEN
+    RAISE EXCEPTION 'Solo superadmin puede cambiar de club';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.clubs WHERE id = p_club_id) THEN
+    RAISE EXCEPTION 'Club no encontrado';
+  END IF;
+
+  INSERT INTO public.profile_settings (user_id, club_id, active_club_id)
+  VALUES (v_uid, p_club_id, p_club_id)
+  ON CONFLICT (user_id) DO UPDATE
+  SET active_club_id = EXCLUDED.active_club_id, updated_at = now();
+
+  RETURN public.get_my_tenant_context();
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.super_admin_set_club_status(p_club_id uuid, p_status text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_next_status public.club_status;
+BEGIN
+  IF NOT public.is_superadmin() THEN
+    RAISE EXCEPTION 'Solo superadmin puede cambiar el estado de un club';
+  END IF;
+  v_next_status := p_status::public.club_status;
+
+  UPDATE public.clubs SET status = v_next_status WHERE id = p_club_id;
+
+  IF v_next_status = 'suspended' THEN
+    DELETE FROM public.user_roles ur
+    USING public.profiles p
+    WHERE p.id = ur.user_id AND p.club_id = p_club_id AND ur.role = 'admin' AND p.role::text NOT IN ('super_admin', 'superadmin');
+
+    UPDATE public.access_requests ar
+    SET status = 'suspended', suspended_at = now(), decided_at = now(), decided_by = auth.uid()
+    FROM public.profiles p
+    WHERE p.id = ar.user_id AND p.club_id = p_club_id AND p.role::text NOT IN ('super_admin', 'superadmin');
+  ELSE
+    INSERT INTO public.user_roles (user_id, role)
+    SELECT p.id, 'admin'
+    FROM public.profiles p
+    WHERE p.club_id = p_club_id
+    ON CONFLICT (user_id, role) DO NOTHING;
+
+    UPDATE public.access_requests ar
+    SET status = 'approved', reactivated_at = now(), decided_at = now(), decided_by = auth.uid(), suspension_reason = NULL
+    FROM public.profiles p
+    WHERE p.id = ar.user_id AND p.club_id = p_club_id;
+  END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.super_admin_set_profile_role(p_user_id uuid, p_role text, p_club_id uuid DEFAULT NULL)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.is_superadmin() THEN
+    RAISE EXCEPTION 'Solo superadmin puede cambiar roles de perfil';
+  END IF;
+
+  UPDATE public.profiles
+  SET
+    role = p_role::public.tenant_role,
+    club_id = coalesce(p_club_id, club_id)
+  WHERE id = p_user_id;
 END;
 $$;
 

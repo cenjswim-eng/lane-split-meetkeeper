@@ -1,12 +1,14 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Ban,
   Building2,
   CalendarClock,
   CheckCircle2,
   Copy,
   CreditCard,
+  Database,
   DollarSign,
   Mail,
   Plus,
@@ -44,6 +46,8 @@ interface AdminDashboardViewProps {
   recentPayments: AdminPaymentRow[];
   totalAthletesPlatform: number;
   monthlyRevenueUsd: number;
+  schemaReady?: boolean;
+  schemaError?: string | null;
   onRefresh: () => Promise<void> | void;
 }
 
@@ -54,6 +58,8 @@ export function AdminDashboardView({
   recentPayments,
   totalAthletesPlatform,
   monthlyRevenueUsd,
+  schemaReady = true,
+  schemaError = null,
   onRefresh,
 }: AdminDashboardViewProps) {
   const qc = useQueryClient();
@@ -223,6 +229,7 @@ export function AdminDashboardView({
         </div>
 
         <Button
+          disabled={!schemaReady}
           className="min-h-[44px] gap-2 font-semibold"
           onClick={() => {
             setCreatedInviteUrl(null);
@@ -241,6 +248,26 @@ export function AdminDashboardView({
           Crear Nuevo Club
         </Button>
       </header>
+
+      {!schemaReady && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-1.5">
+          <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="size-4 shrink-0" />
+            <span>Migración SQL pendiente en Supabase (modo vista previa segura)</span>
+          </div>
+          <p className="text-muted-foreground">
+            Para activar pagos manuales, edición de límites y creación de clubes con invitación, ejecuta en el{" "}
+            <strong>SQL Editor de Supabase</strong> las migraciones en orden:{" "}
+            <code>0054</code> → <code>0055</code> → <code>0056_superadmin_subscriptions_and_quotas.sql</code>.
+          </p>
+          {schemaError && (
+            <p className="font-mono text-[11px] text-muted-foreground flex items-center gap-1.5">
+              <Database className="size-3.5 shrink-0" />
+              Detalle: {schemaError}
+            </p>
+          )}
+        </div>
+      )}
 
       {/* 4 KPIs Superiores */}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -347,6 +374,7 @@ export function AdminDashboardView({
               <div className="flex flex-wrap gap-2">
                 <Button
                   size="sm"
+                  disabled={!schemaReady}
                   className="min-h-[40px] flex-1"
                   onClick={() => {
                     setPayClub(c);
@@ -360,6 +388,7 @@ export function AdminDashboardView({
                 <Button
                   size="sm"
                   variant="outline"
+                  disabled={!schemaReady}
                   className="min-h-[40px]"
                   onClick={() => {
                     setEditClub(c);
@@ -375,7 +404,7 @@ export function AdminDashboardView({
                   size="sm"
                   variant={c.subscription_status === "suspended" ? "secondary" : "destructive"}
                   className="min-h-[40px]"
-                  disabled={toggleSuspendMutation.isPending}
+                  disabled={!schemaReady || toggleSuspendMutation.isPending}
                   onClick={() => toggleSuspendMutation.mutate(c)}
                 >
                   {c.subscription_status === "suspended" ? <CheckCircle2 className="size-3.5" /> : <Ban className="size-3.5" />}
@@ -444,6 +473,7 @@ export function AdminDashboardView({
                       <Button
                         size="sm"
                         variant="default"
+                        disabled={!schemaReady}
                         className="h-8 text-[11px]"
                         onClick={() => {
                           setPayClub(c);
@@ -457,6 +487,7 @@ export function AdminDashboardView({
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={!schemaReady}
                         className="h-8 text-[11px]"
                         onClick={() => {
                           setEditClub(c);
@@ -472,7 +503,7 @@ export function AdminDashboardView({
                         size="sm"
                         variant={c.subscription_status === "suspended" ? "secondary" : "destructive"}
                         className="h-8 text-[11px]"
-                        disabled={toggleSuspendMutation.isPending}
+                        disabled={!schemaReady || toggleSuspendMutation.isPending}
                         onClick={() => toggleSuspendMutation.mutate(c)}
                       >
                         {c.subscription_status === "suspended" ? "Reactivar" : "Suspender"}

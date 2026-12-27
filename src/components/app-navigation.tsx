@@ -36,6 +36,7 @@ import {
   TENANT_ROLE_LABELS,
   canManageClubConfig,
   canManageSubscriptions,
+  isSuperAdminRole,
 } from "@/lib/tenant-rbac";
 import { Badge } from "@/components/ui/badge";
 
@@ -159,7 +160,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
               {role && (
                 <p className="text-[10px] font-medium text-primary">{TENANT_ROLE_LABELS[role]}</p>
               )}
-              {role === "super_admin" && availableClubs.length > 1 && (
+              {isSuperAdminRole(role) && availableClubs.length > 1 && (
                 <div className="space-y-1 pt-1">
                   <label htmlFor="super-admin-club-switch" className="block text-[10px] uppercase tracking-wide text-muted-foreground">
                     Cambiar club activo
