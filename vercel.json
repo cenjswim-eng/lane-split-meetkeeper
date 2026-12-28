@@ -26,7 +26,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.ingest.sentry.io https://*.sentry.io https://www.google-analytics.com; frame-src 'self' blob: https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; connect-src 'self' https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud wss://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co wss://mijelbyriioabfwddjfj.supabase.co https://*.ingest.sentry.io https://*.sentry.io https://www.google-analytics.com; frame-src 'self' blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     }

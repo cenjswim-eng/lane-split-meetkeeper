@@ -77,7 +77,20 @@ test("vercel.json, public/_redirects, .gitignore, .env.example, and Edge Functio
   assert.equal(hdrs["Referrer-Policy"], "strict-origin-when-cross-origin");
   assert.ok(hdrs["Strict-Transport-Security"]?.includes("max-age=63072000"));
   assert.ok(hdrs["Permissions-Policy"]?.includes("camera=()"));
-  assert.ok(hdrs["Content-Security-Policy"]?.includes("https://*.supabase.co"));
+  assert.equal(hdrs["Content-Security-Policy"]?.includes("*.supabase.co"), false);
+  assert.ok(
+    hdrs["Content-Security-Policy"]?.includes(
+      "https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud"
+    )
+  );
+  assert.ok(
+    hdrs["Content-Security-Policy"]?.includes(
+      "wss://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud"
+    )
+  );
+  assert.ok(hdrs["Content-Security-Policy"]?.includes("blob:"));
+  assert.ok(hdrs["Content-Security-Policy"]?.includes("https://fonts.googleapis.com"));
+  assert.ok(hdrs["Content-Security-Policy"]?.includes("https://fonts.gstatic.com"));
   assert.ok(hdrs["Content-Security-Policy"]?.includes("https://*.ingest.sentry.io"));
   assert.equal(vercel.rewrites[0]?.source, "/(.*)");
   assert.equal(vercel.rewrites[0]?.destination, "/index.html");
