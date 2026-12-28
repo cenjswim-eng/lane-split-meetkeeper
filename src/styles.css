@@ -270,3 +270,111 @@
   .landing-reveal-visible .landing-feature { animation: none; }
   .landing .landing-plan-featured, .landing .landing-plan-featured:hover { transform: none; }
 }
+
+/* ============================================================================
+ * SWISS TIMING / PRECISION INSTRUMENT LANDING SYSTEM (scoped to .swiss-landing)
+ * ============================================================================ */
+.swiss-landing {
+  --swiss-bg: #F7F7F4;
+  --swiss-surface: #EFEFEA;
+  --swiss-ink: #111111;
+  --swiss-muted: #555550;
+  --swiss-rule: rgba(17, 17, 17, 0.14);
+  --swiss-accent: #FF4D00;
+  --swiss-font-sans: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --swiss-font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
+  --background: var(--swiss-bg);
+  --foreground: var(--swiss-ink);
+  --card: var(--swiss-bg);
+  --card-foreground: var(--swiss-ink);
+  --muted: var(--swiss-surface);
+  --muted-foreground: var(--swiss-muted);
+  --border: var(--swiss-rule);
+  --primary: var(--swiss-accent);
+  --primary-foreground: var(--swiss-ink);
+  background-color: var(--swiss-bg);
+  color: var(--swiss-ink);
+  font-family: var(--swiss-font-sans);
+  scroll-behavior: smooth;
+}
+
+.swiss-landing [id] {
+  scroll-margin-top: 72px;
+}
+
+.swiss-landing h1,
+.swiss-landing h2,
+.swiss-landing h3 {
+  font-family: var(--swiss-font-sans);
+  color: var(--swiss-ink);
+  letter-spacing: -0.03em;
+}
+
+.swiss-mono {
+  font-family: var(--swiss-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.swiss-rule {
+  border-color: var(--swiss-rule);
+}
+
+.swiss-surface {
+  background-color: var(--swiss-surface);
+}
+
+.swiss-btn-primary {
+  background-color: var(--swiss-accent);
+  color: var(--swiss-ink);
+  border: 1px solid var(--swiss-ink);
+  border-radius: 2px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.swiss-btn-primary:hover {
+  background-color: #E04400;
+}
+
+.swiss-btn-secondary {
+  background-color: transparent;
+  color: var(--swiss-ink);
+  border: 1px solid var(--swiss-ink);
+  border-radius: 2px;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.swiss-btn-secondary:hover {
+  background-color: var(--swiss-ink);
+  color: var(--swiss-bg);
+}
+
+.swiss-btn-inverse {
+  background-color: transparent;
+  color: var(--swiss-bg);
+  border: 1px solid rgba(247, 247, 244, 0.45);
+  border-radius: 2px;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.swiss-btn-inverse:hover {
+  background-color: var(--swiss-bg);
+  color: var(--swiss-ink);
+  border-color: var(--swiss-bg);
+}
+
+.swiss-landing :is(a, button):focus-visible {
+  outline: 2px solid var(--swiss-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swiss-landing {
+    scroll-behavior: auto;
+  }
+  .swiss-btn-primary,
+  .swiss-btn-secondary,
+  .swiss-btn-inverse {
+    transition: none;
+  }
+}
