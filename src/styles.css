@@ -272,109 +272,140 @@
 }
 
 /* ============================================================================
- * SWISS TIMING / PRECISION INSTRUMENT LANDING SYSTEM (scoped to .swiss-landing)
+ * ATHLETIC BLUE / POOL PERFORMANCE LANDING SYSTEM (scoped to .swim-blue-landing)
  * ============================================================================ */
-.swiss-landing {
-  --swiss-bg: #F7F7F4;
-  --swiss-surface: #EFEFEA;
-  --swiss-ink: #111111;
-  --swiss-muted: #555550;
-  --swiss-rule: rgba(17, 17, 17, 0.14);
-  --swiss-accent: #FF4D00;
-  --swiss-font-sans: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --swiss-font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
-  --background: var(--swiss-bg);
-  --foreground: var(--swiss-ink);
-  --card: var(--swiss-bg);
-  --card-foreground: var(--swiss-ink);
-  --muted: var(--swiss-surface);
-  --muted-foreground: var(--swiss-muted);
-  --border: var(--swiss-rule);
-  --primary: var(--swiss-accent);
-  --primary-foreground: var(--swiss-ink);
-  background-color: var(--swiss-bg);
-  color: var(--swiss-ink);
-  font-family: var(--swiss-font-sans);
+.swim-blue-landing {
+  --swim-navy: #061A33;
+  --swim-royal: #0057FF;
+  --swim-royal-hover: #0B63CE;
+  --swim-ice: #E8F3FC;
+  --swim-sky: #0EA5E9;
+  --swim-white: #FFFFFF;
+  --swim-slate: #475569;
+  --swim-rule: rgba(6, 26, 51, 0.14);
+  --swim-font-sans: "Space Grotesk", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --swim-font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
+  --background: var(--swim-white);
+  --foreground: var(--swim-navy);
+  --muted: var(--swim-ice);
+  --muted-foreground: var(--swim-slate);
+  --border: var(--swim-rule);
+  --primary: var(--swim-royal);
+  --primary-foreground: var(--swim-white);
+  background-color: var(--swim-white);
+  color: var(--swim-navy);
+  font-family: var(--swim-font-sans);
   scroll-behavior: smooth;
 }
 
-.swiss-landing [id] {
+.swim-blue-landing [id] {
   scroll-margin-top: 72px;
 }
 
-.swiss-landing h1,
-.swiss-landing h2,
-.swiss-landing h3 {
-  font-family: var(--swiss-font-sans);
-  color: var(--swiss-ink);
+.swim-blue-landing h1,
+.swim-blue-landing h2,
+.swim-blue-landing h3 {
+  font-family: var(--swim-font-sans);
   letter-spacing: -0.03em;
 }
 
-.swiss-mono {
-  font-family: var(--swiss-font-mono);
+.swim-mono {
+  font-family: var(--swim-font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 
-.swiss-rule {
-  border-color: var(--swiss-rule);
+.swim-rule {
+  border-color: var(--swim-rule);
 }
 
-.swiss-surface {
-  background-color: var(--swiss-surface);
+.swim-btn-royal {
+  background-color: var(--swim-royal);
+  color: var(--swim-white);
+  border: 1px solid var(--swim-royal);
+  border-radius: 4px;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
 }
 
-.swiss-btn-primary {
-  background-color: var(--swiss-accent);
-  color: var(--swiss-ink);
-  border: 1px solid var(--swiss-ink);
-  border-radius: 2px;
-  transition: background-color 140ms ease, color 140ms ease;
+.swim-btn-royal:hover {
+  background-color: var(--swim-royal-hover);
+  border-color: var(--swim-royal-hover);
+  transform: translateY(-1px);
 }
 
-.swiss-btn-primary:hover {
-  background-color: #E04400;
-}
-
-.swiss-btn-secondary {
+.swim-btn-navy-outline {
   background-color: transparent;
-  color: var(--swiss-ink);
-  border: 1px solid var(--swiss-ink);
-  border-radius: 2px;
-  transition: background-color 140ms ease, color 140ms ease;
+  color: var(--swim-navy);
+  border: 1px solid rgba(6, 26, 51, 0.28);
+  border-radius: 4px;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
-.swiss-btn-secondary:hover {
-  background-color: var(--swiss-ink);
-  color: var(--swiss-bg);
+.swim-btn-navy-outline:hover {
+  background-color: var(--swim-navy);
+  border-color: var(--swim-navy);
+  color: var(--swim-white);
 }
 
-.swiss-btn-inverse {
-  background-color: transparent;
-  color: var(--swiss-bg);
-  border: 1px solid rgba(247, 247, 244, 0.45);
-  border-radius: 2px;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+.swim-lane-divider {
+  height: 3px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    #0057FF 0 28px,
+    #0EA5E9 28px 56px,
+    #E8F3FC 56px 76px
+  );
+  background-size: 76px 100%;
+  animation: swim-lane-drift 12s linear infinite;
 }
 
-.swiss-btn-inverse:hover {
-  background-color: var(--swiss-bg);
-  color: var(--swiss-ink);
-  border-color: var(--swiss-bg);
+.swim-hero-enter {
+  animation: swim-fade-up 550ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 
-.swiss-landing :is(a, button):focus-visible {
-  outline: 2px solid var(--swiss-accent);
+.swim-board-enter {
+  animation: swim-fade-up 680ms cubic-bezier(0.2, 0.7, 0.2, 1) 120ms both;
+}
+
+@keyframes swim-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes swim-lane-drift {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 76px;
+  }
+}
+
+.swim-blue-landing :is(a, button):focus-visible {
+  outline: 2px solid var(--swim-sky);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .swiss-landing {
+  .swim-blue-landing {
     scroll-behavior: auto;
   }
-  .swiss-btn-primary,
-  .swiss-btn-secondary,
-  .swiss-btn-inverse {
+  .swim-lane-divider,
+  .swim-hero-enter,
+  .swim-board-enter {
+    animation: none;
+  }
+  .swim-btn-royal,
+  .swim-btn-navy-outline {
     transition: none;
+  }
+  .swim-btn-royal:hover {
+    transform: none;
   }
 }
