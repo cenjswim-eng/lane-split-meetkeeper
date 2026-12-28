@@ -62,11 +62,19 @@ export interface ExtractedSwimFile {
   bytes: Uint8Array;
 }
 
+export const MAX_HYTEK_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB máximo de subida
+export const MAX_ZIP_UNCOMPRESSED_BYTES = 25 * 1024 * 1024; // 25 MB máximo descomprimido
+export const MAX_ZIP_FILES = 50;
+export const MAX_ZIP_COMPRESSION_RATIO = 100;
+
+const DANGEROUS_EXTENSIONS =
+  /\.(exe|dll|bat|cmd|sh|ps1|vbs|vbe|js|mjs|cjs|jsx|ts|tsx|html?|xhtml|svg|php|py|rb|pl|jar|msi|scr|com|pif|hta)$/i;
+
 /**
- * Descompresor recursivo de archivos ZIP:
- * - Inspecciona y extrae archivos .hy3, .cl2, .sd3, .ev3 y .hyv
- * - Desempaqueta automáticamente archivos .zip anidados dentro de otro .zip (hasta 3 niveles)
- * - Aplica límites de seguridad: máximo 50 MB de datos descomprimidos y 100 archivos
+ * Descompresor recursivo blindado contra ZIP bombs y archivos peligrosos:
+ * - Límite de 50 archivos internos y 25 MB descomprimidos
+ * - Protección por relación de compresión (> 100:1 en entradas grandes)
+ * - Rechazo explícito de extensiones ejecutables o scripts (.html, .js, .exe, etc.)
  */
 export function extractAllSwimFilesFromZip(
   buffer: ArrayBuffer | Uint8Array,
@@ -74,20 +82,52 @@ export function extractAllSwimFilesFromZip(
 ): ExtractedSwimFile[] {
   const results: ExtractedSwimFile[] = [];
   let totalBytes = 0;
-  const maxBytes = 50 * 1024 * 1024;
-  const maxFiles = 100;
+  let visitedEntries = 0;
 
   function recurse(currentBytes: Uint8Array, currentDepth: number, parentPath = '') {
-    if (currentDepth > maxDepth || results.length >= maxFiles) return;
+    if (currentDepth > maxDepth) {
+      throw new Error('El archivo ZIP excede la profundidad máxima permitida de carpetas comprimidas.');
+    }
 
+    let dangerousFile: string | null = null;
+    let bombReason: string | null = null;
     let unzipped: Record<string, Uint8Array>;
+
     try {
       unzipped = unzipSync(currentBytes, {
-        filter: (e) =>
-          !/(^|\/)__MACOSX(\/|$)/i.test(e.name) &&
-          !/(^|\/)\.[^/]*$/.test(e.name) &&
-          /\.(hy3|sd3|cl2|ev3|hyv|std|zip)$/i.test(e.name) &&
-          e.originalSize <= maxBytes,
+        filter: (e) => {
+          if (/(^|\/)__MACOSX(\/|$)/i.test(e.name) || /(^|\/)\.[^/]*$/.test(e.name)) {
+            return false;
+          }
+          if (e.name.endsWith('/')) return false;
+
+          visitedEntries++;
+          if (visitedEntries > MAX_ZIP_FILES) {
+            bombReason = `El archivo ZIP supera el máximo de ${MAX_ZIP_FILES} archivos internos permitidos.`;
+            return false;
+          }
+
+          if (DANGEROUS_EXTENSIONS.test(e.name)) {
+            dangerousFile = e.name.split('/').pop() || e.name;
+            return false;
+          }
+
+          if (e.originalSize > MAX_ZIP_UNCOMPRESSED_BYTES) {
+            bombReason = 'Un archivo dentro del ZIP supera el límite de seguridad descomprimido (25 MB).';
+            return false;
+          }
+
+          if (
+            e.originalSize > 1024 * 1024 &&
+            e.size > 0 &&
+            e.originalSize / e.size > MAX_ZIP_COMPRESSION_RATIO
+          ) {
+            bombReason = 'Relación de compresión anómala detectada (posible ZIP bomb).';
+            return false;
+          }
+
+          return /\.(hy3|sd3|cl2|ev3|hyv|std|zip)$/i.test(e.name);
+        },
       });
     } catch {
       if (currentDepth === 0) {
@@ -96,17 +136,30 @@ export function extractAllSwimFilesFromZip(
       return;
     }
 
+    if (dangerousFile) {
+      throw new Error(`Archivo rechazado por seguridad dentro del ZIP: "${dangerousFile}" tiene una extensión no permitida.`);
+    }
+    if (bombReason) {
+      throw new Error(bombReason);
+    }
+
     for (const [entryName, entryBytes] of Object.entries(unzipped)) {
-      if (results.length >= maxFiles) break;
+      if (results.length >= MAX_ZIP_FILES) {
+        throw new Error(`El archivo ZIP supera el máximo de ${MAX_ZIP_FILES} archivos internos permitidos.`);
+      }
       const cleanEntryName = entryName.split('/').pop() || entryName;
       const fullPath = parentPath ? `${parentPath}/${cleanEntryName}` : cleanEntryName;
 
       if (/\.zip$/i.test(cleanEntryName)) {
+        totalBytes += entryBytes.byteLength;
+        if (totalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+          throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 25 MB.');
+        }
         recurse(entryBytes, currentDepth + 1, fullPath);
       } else if (/\.(hy3|sd3|cl2|ev3|hyv)$/i.test(cleanEntryName)) {
         totalBytes += entryBytes.byteLength;
-        if (totalBytes > maxBytes) {
-          throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 50 MB.');
+        if (totalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+          throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 25 MB.');
         }
         results.push({ fileName: cleanEntryName, bytes: entryBytes });
       }
@@ -120,8 +173,13 @@ export function extractAllSwimFilesFromZip(
 }
 
 export async function readSwimFile(file: File) {
-  if (!/\.(hy3|sd3|cl2|zip)$/i.test(file.name)) throw new Error('Selecciona HY3, SD3, CL2 o ZIP.');
-  if (file.size > 25 * 1024 * 1024) throw new Error('El archivo supera 25 MB.');
+  if (!/\.(hy3|sd3|cl2|zip)$/i.test(file.name)) {
+    throw new Error('Formato no permitido. Selecciona únicamente archivos .HY3, .SD3, .CL2 o .ZIP.');
+  }
+  if (file.size === 0) throw new Error('El archivo está vacío (0 bytes).');
+  if (file.size > MAX_HYTEK_UPLOAD_BYTES) {
+    throw new Error('El archivo supera el límite máximo permitido de 10 MB.');
+  }
   const buffer = await file.arrayBuffer();
   const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', buffer))].map(b=>b.toString(16).padStart(2,'0')).join('');
   let bytes: Uint8Array = new Uint8Array(buffer), name = file.name;

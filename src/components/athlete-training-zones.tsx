@@ -52,7 +52,7 @@ export function AthleteTrainingZones({ records }: { records: TrainingReference[]
         </table></div>
         <p className="text-xs text-muted-foreground">Tiempo = tiempo de referencia × (distancia / distancia de referencia) ÷ (% velocidad / 100). Recuperación, volumen y tolerancia individual deben definirse aparte.</p>
       </>}
-      <a className="inline-block text-sm text-primary underline underline-offset-4" href="https://scientifictriathlon.com/tts198/" target="_blank" rel="noreferrer">Fundamento: entrevista a Jan Olbrecht · capacidad y potencia</a>
+      <a className="inline-block text-sm text-primary underline underline-offset-4" href="https://scientifictriathlon.com/tts198/" target="_blank" rel="noopener noreferrer">Fundamento: entrevista a Jan Olbrecht · capacidad y potencia</a>
     </div>}
   </section>;
 }

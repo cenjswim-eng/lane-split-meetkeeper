@@ -1,6 +1,7 @@
 import { parseTime, parseSwimTime } from "../swim";
 import { col, courseFromCode, mdyToIso, type ParsedFile, type ParsedResult } from "./types";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
+import { sanitizeImportedText } from "./hytekImportShield";
 
 const HY3_STROKE: Record<string, number> = { A: 1, B: 2, C: 3, D: 4, E: 5 };
 
@@ -34,8 +35,8 @@ export function parseHy3(text: string): ParsedFile {
     };
     switch (type) {
       case "B1":
-        out.meet.name = col(line, 3, 47) || out.meet.name;
-        out.meet.location = col(line, 48, 92) || null;
+        out.meet.name = sanitizeImportedText(col(line, 3, 47), 120) || out.meet.name;
+        out.meet.location = sanitizeImportedText(col(line, 48, 92), 120) || null;
         out.meet.startDate = mdyToIso(col(line, 93, 100));
         out.meet.endDate = mdyToIso(col(line, 101, 108));
         break;
@@ -47,12 +48,12 @@ export function parseHy3(text: string): ParsedFile {
       case "C1": {
         athleteKey = null;
         current = null;
-        const rawCode = col(line, 3, 7);
-        const rawName = col(line, 8, 37) || rawCode;
+        const rawCode = sanitizeImportedText(col(line, 3, 7), 10);
+        const rawName = sanitizeImportedText(col(line, 8, 37), 60) || rawCode;
         const normalized = normalizeTeamCode(rawCode, rawName);
         teamCode = normalized.code;
         if (!out.teams.some(t => t.code === teamCode)) {
-          out.teams.push({ code: normalized.code, name: normalized.name, lsc: normalized.lsc });
+          out.teams.push({ code: normalized.code, name: sanitizeImportedText(normalized.name, 80), lsc: normalized.lsc });
         }
         break;
       }
@@ -60,8 +61,8 @@ export function parseHy3(text: string): ParsedFile {
         current = null;
         const id = col(line, 4, 8);
         const gender = col(line, 3, 3).toUpperCase() || null;
-        const firstName = col(line, 29, 48);
-        const lastName = col(line, 9, 28);
+        const firstName = sanitizeImportedText(col(line, 29, 48), 40);
+        const lastName = sanitizeImportedText(col(line, 9, 28), 40);
         const rawBirth = col(line, 89, 96);
         const birthDate = mdyToIso(rawBirth);
         if (!id || !firstName || !lastName || !["M", "F", "X"].includes(gender ?? "")) {
@@ -82,7 +83,7 @@ export function parseHy3(text: string): ParsedFile {
         if (!existing) out.athletes.push({
           key: athleteKey,
           tmId: athleteKey,
-          federationId: col(line, 70, 83) || null,
+          federationId: sanitizeImportedText(col(line, 70, 83), 20) || null,
           lastName,
           firstName,
           birthDate,

@@ -469,7 +469,11 @@ export function UnifiedResultsImportHub({
       setPreflightOpen(true);
       toast.success(`Archivo analizado (${chosen.parsed.athletes.length} atletas). Revisa la vista previa antes de guardar.`);
     } catch (err: any) {
-      toast.error(err?.message || "No se pudo leer el archivo. Revisa el formato.");
+      const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+      const safeMsg = msg
+        ? msg.split(/\r?\n/)[0]!.replace(/[A-Za-z]:\\[^\s"']+/g, "[ruta]").replace(/\/(?:Users|home|var|tmp|srv|app)\/[^\s"']+/g, "[ruta]").slice(0, 260)
+        : "No se pudo leer el archivo. Revisa el formato.";
+      toast.error(safeMsg);
     } finally {
       setIsReadingFile(false);
     }

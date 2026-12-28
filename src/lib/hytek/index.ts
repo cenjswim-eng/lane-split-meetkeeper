@@ -3,7 +3,7 @@ import { parseHy3 } from "./hy3";
 import { parseSdif } from "./sdif";
 import type { ParsedFile } from "./types";
 import { parseEventSetup } from "./event-setup";
-import { extractAllSwimFilesFromZip } from "../swim-io/encodingAndTime";
+import { extractAllSwimFilesFromZip, MAX_HYTEK_UPLOAD_BYTES } from "../swim-io/encodingAndTime";
 
 export { HyTekSDIFHandler, type SDIFTeamData, type SDIFEntryData, type SDIFParsedResult } from "./hytek-sdif-handler";
 export { SwimmerIdentityResolver, type DBSwimmer, type ParsedMeetEntry, type ProcessedMeetResults } from "../hytek-bridge/swimmer-identity-resolver";
@@ -117,8 +117,13 @@ export function detectAndParse(name: string, text: string): ParsedFile | null {
 
 /** Accepts result/entry files and EV3/HYV setups, directly or inside ZIPs (including nested ZIPs). */
 export async function readHytekFile(file: File): Promise<{ name: string; parsed: ParsedFile }[]> {
+  if (!/\.(hy3|sd3|cl2|ev3|hyv|zip)$/i.test(file.name)) {
+    throw new Error(`Tipo de archivo no permitido ("${file.name}"). Solo se admiten .ZIP, .HY3, .SD3, .CL2, .EV3 o .HYV.`);
+  }
   if (file.size === 0) throw new Error(`El archivo "${file.name}" está vacío (0 bytes).`);
-  if (file.size > 25 * 1024 * 1024) throw new Error("El archivo supera 25 MB. Divide la exportación en archivos más pequeños.");
+  if (file.size > MAX_HYTEK_UPLOAD_BYTES) {
+    throw new Error("El archivo supera el límite máximo permitido de 10 MB.");
+  }
   const out: { name: string; parsed: ParsedFile }[] = [];
 
   if (file.name.toLowerCase().endsWith(".zip")) {

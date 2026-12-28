@@ -2,6 +2,7 @@ import { parseTime, parseSwimTime, sdifTime, ageAtDec31 } from "../swim";
 import { col, courseFromCode, mdyToIso, type ParsedFile, type ParsedResult } from "./types";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { buildMeetManagerEntries } from "./meet-manager-entries";
+import { sanitizeImportedText } from "./hytekImportShield";
 
 /** Parser for SDIF v3 files (.SD3 / .CL2), the USA Swimming standard exported by Meet Manager. */
 export function parseSdif(text: string): ParsedFile {
@@ -24,8 +25,8 @@ export function parseSdif(text: string): ParsedFile {
     const type = line.slice(0, 2);
     const warn = (message: string) => { out.warnings.push(`Línea ${index + 1} (${type}): ${message}`); out.warningDetails?.push({ lineNumber: index + 1, lineCode: type, message, rawLine: raw }); };
     if (type === "B1") {
-      out.meet.name = col(line, 12, 41) || out.meet.name;
-      out.meet.location = [col(line, 86, 105), col(line, 106, 107)].filter(Boolean).join(", ") || null;
+      out.meet.name = sanitizeImportedText(col(line, 12, 41), 120) || out.meet.name;
+      out.meet.location = sanitizeImportedText([col(line, 86, 105), col(line, 106, 107)].filter(Boolean).join(", "), 120) || null;
       out.meet.startDate = mdyToIso(col(line, 122, 129));
       out.meet.endDate = mdyToIso(col(line, 130, 137));
       out.meet.course = courseFromCode(col(line, 150, 150), "LCM");
@@ -33,16 +34,17 @@ export function parseSdif(text: string): ParsedFile {
       last = [];
       // Legacy CL2 places team code at 18; standard SDIF at 12. Detect the empty reserved field.
       const standard = Boolean(col(line, 12, 17));
-      const rawCode = standard ? col(line, 12, 17) : col(line, 18, 23);
-      const rawName = standard ? col(line, 18, 47) : col(line, 24, 53) || rawCode;
+      const rawCode = sanitizeImportedText(standard ? col(line, 12, 17) : col(line, 18, 23), 10);
+      const rawName = sanitizeImportedText(standard ? col(line, 18, 47) : col(line, 24, 53), 60) || rawCode;
       const normalized = normalizeTeamCode(rawCode, rawName);
       teamCode = normalized.code;
-      out.teams.push({ code: normalized.code, name: normalized.name, lsc: normalized.lsc });
+      out.teams.push({ code: normalized.code, name: sanitizeImportedText(normalized.name, 80), lsc: normalized.lsc });
     } else if (type === "D0") {
-      const fullName = col(line, 12, 39);
-      const [lastName = "", firstRest = ""] = fullName.split(",").map((s) => s.trim());
-      const firstName = firstRest;
-      const uss = col(line, 40, 51) || null;
+      const fullName = sanitizeImportedText(col(line, 12, 39), 60);
+      const [lastNameRaw = "", firstRestRaw = ""] = fullName.split(",").map((s) => s.trim());
+      const lastName = sanitizeImportedText(lastNameRaw, 40);
+      const firstName = sanitizeImportedText(firstRestRaw, 40);
+      const uss = sanitizeImportedText(col(line, 40, 51), 20) || null;
       const birth = mdyToIso(col(line, 56, 63));
       const gender = col(line, 66, 66).toUpperCase() || null;
       last = [];

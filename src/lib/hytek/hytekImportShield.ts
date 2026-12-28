@@ -108,6 +108,40 @@ export const KNOWN_DELEGATION_CODES = new Set([
   "ANZ",
 ]);
 
+/**
+ * Sanitiza texto extraído de archivos importados (nombres de atletas, clubes, torneos)
+ * para prevenir XSS, inyección de etiquetas HTML, caracteres de control y prototipos reservados.
+ */
+export function sanitizeImportedText(raw: string | null | undefined, maxLength = 120): string {
+  const cleaned = (raw ?? "")
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/javascript:/gi, "")
+    .replace(/on\w+\s*=/gi, "")
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\x00-\x1f\x7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned) return "";
+  if (/^(?:__proto__|constructor|prototype)$/i.test(cleaned)) return "";
+  return cleaned.slice(0, maxLength);
+}
+
+/**
+ * Convierte errores técnicos en mensajes seguros para el usuario sin exponer
+ * rutas locales del sistema, stack traces ni detalles internos de servidor.
+ */
+export function toSafeImportErrorMessage(err: unknown, fallback = "No se pudo procesar el archivo."): string {
+  const raw = err instanceof Error ? err.message : typeof err === "string" ? err : "";
+  if (!raw.trim()) return fallback;
+  const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? "";
+  const scrubbed = firstLine
+    .replace(/[A-Za-z]:\\[^\s"']+/g, "[ruta]")
+    .replace(/\/(?:Users|home|var|tmp|srv|app)\/[^\s"']+/g, "[ruta]");
+  return scrubbed.slice(0, 260) || fallback;
+}
+
 /** Decodifica bytes Windows-1252 eliminando BOM UTF-8 si existiera sin desplazar columnas fijas. */
 export function decodeWin1252StripBom(bytes: Uint8Array): string {
   let clean = bytes;

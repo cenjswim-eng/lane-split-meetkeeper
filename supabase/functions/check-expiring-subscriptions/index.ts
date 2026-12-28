@@ -14,6 +14,40 @@ interface ExpiringClubRow {
   admin_name: string;
 }
 
+interface CronInvokePayload {
+  source?: string;
+  triggered_at?: string;
+}
+
+const DEFAULT_ALLOWED_ORIGINS = [
+  "https://swimlanecoach.app",
+  "https://www.swimlanecoach.app",
+  "https://lane-split-meetkeeper.lovable.app",
+];
+
+const MAX_BODY_BYTES = 16_384;
+
+function resolveAllowedOrigins(): string[] {
+  const extra = (Deno.env.get("ALLOWED_ORIGINS") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.startsWith("https://"));
+  return [...new Set([...DEFAULT_ALLOWED_ORIGINS, ...extra])];
+}
+
+function buildCorsHeaders(origin: string | null): Record<string, string> {
+  const allowed = resolveAllowedOrigins();
+  if (origin && allowed.includes(origin)) {
+    return {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Headers": "content-type, authorization, x-cron-secret",
+      "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+      Vary: "Origin",
+    };
+  }
+  return { Vary: "Origin" };
+}
+
 function safeCompareSecret(provided: string | null, expected: string | undefined): boolean {
   if (!provided || !expected) return false;
   const enc = new TextEncoder();
@@ -45,6 +79,28 @@ function formatCaracasDate(iso: string): string {
   });
 }
 
+async function parseValidatedPayload(req: Request): Promise<{ ok: true; payload: CronInvokePayload } | { ok: false; error: string }> {
+  if (req.method === "GET") return { ok: true, payload: {} };
+  const rawText = await req.text();
+  if (rawText.length > MAX_BODY_BYTES) {
+    return { ok: false, error: "Payload demasiado grande" };
+  }
+  if (!rawText.trim()) return { ok: true, payload: {} };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch {
+    return { ok: false, error: "JSON inválido" };
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return { ok: false, error: "El cuerpo debe ser un objeto JSON" };
+  }
+  const rec = parsed as Record<string, unknown>;
+  const source = typeof rec.source === "string" ? rec.source.slice(0, 64) : undefined;
+  const triggered_at = typeof rec.triggered_at === "string" ? rec.triggered_at.slice(0, 64) : undefined;
+  return { ok: true, payload: { source, triggered_at } };
+}
+
 async function sendResendEmail(params: {
   apiKey: string;
   from: string;
@@ -71,8 +127,8 @@ async function sendResendEmail(params: {
       return { ok: false, error: (data as { message?: string }).message ?? `HTTP ${res.status}` };
     }
     return { ok: true, id: String((data as { id?: string }).id ?? "") };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : "Network error" };
+  } catch {
+    return { ok: false, error: "Error de red al enviar correo" };
   }
 }
 
@@ -157,13 +213,32 @@ function buildSuperAdminDigestEmail(
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin");
+  const corsHeaders = buildCorsHeaders(origin);
+
+  if (req.method === "OPTIONS") {
+    if (!origin || !corsHeaders["Access-Control-Allow-Origin"]) {
+      return Response.json({ error: "Origin not allowed" }, { status: 403 });
+    }
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if (origin && !corsHeaders["Access-Control-Allow-Origin"]) {
+    return Response.json({ error: "Origin not allowed" }, { status: 403, headers: corsHeaders });
+  }
+
   if (req.method !== "POST" && req.method !== "GET") {
-    return Response.json({ error: "Method not allowed" }, { status: 405 });
+    return Response.json({ error: "Method not allowed" }, { status: 405, headers: corsHeaders });
   }
 
   const cronSecret = Deno.env.get("CRON_SECRET");
   if (!safeCompareSecret(req.headers.get("x-cron-secret"), cronSecret)) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+    return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+  }
+
+  const bodyCheck = await parseValidatedPayload(req);
+  if (!bodyCheck.ok) {
+    return Response.json({ error: bodyCheck.error }, { status: 400, headers: corsHeaders });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -174,7 +249,7 @@ Deno.serve(async (req: Request) => {
   const whatsappNumber = Deno.env.get("WHATSAPP_RENEWAL_NUMBER") ?? "584128503939";
 
   if (!supabaseUrl || !serviceRoleKey || !resendApiKey || !superAdminEmail) {
-    return Response.json({ error: "Missing required environment variables" }, { status: 500 });
+    return Response.json({ error: "Server configuration incomplete" }, { status: 500, headers: corsHeaders });
   }
 
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
@@ -187,12 +262,15 @@ Deno.serve(async (req: Request) => {
   });
 
   if (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: "Database query failed" }, { status: 500, headers: corsHeaders });
   }
 
   const clubs = (expiringClubs ?? []) as ExpiringClubRow[];
   if (clubs.length === 0) {
-    return Response.json({ ok: true, detected: 0, emailed_successfully: 0, message: "Sin clubes por vencer hoy." });
+    return Response.json(
+      { ok: true, detected: 0, emailed_successfully: 0, message: "Sin clubes por vencer hoy." },
+      { headers: corsHeaders }
+    );
   }
 
   const alertedIds = new Set<string>();
@@ -264,10 +342,13 @@ Deno.serve(async (req: Request) => {
     await supabase.from("subscription_alerts_log").insert(logRows);
   }
 
-  return Response.json({
-    ok: true,
-    detected: clubs.length,
-    emailed_successfully: alertedClubIds.length,
-    alerted_club_ids: alertedClubIds,
-  });
+  return Response.json(
+    {
+      ok: true,
+      detected: clubs.length,
+      emailed_successfully: alertedClubIds.length,
+      alerted_club_ids: alertedClubIds,
+    },
+    { headers: corsHeaders }
+  );
 });
