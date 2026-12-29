@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -18,10 +18,11 @@ import { Button } from "@/components/ui/button";
 import { initAnalytics, trackPublicPage } from "@/lib/marketing-analytics";
 import { isModuleLoadError } from "@/lib/module-load-error";
 import { AuthClubProvider } from "@/contexts/AuthClubContext";
+import { InstallPWABanner } from "@/components/pwa/InstallPWABanner";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-[#061A33]">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
@@ -43,7 +44,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-[#061A33]">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold text-foreground">Esta página no cargó</h1>
         <p className="mt-2 text-sm text-muted-foreground">{moduleLoadFailed
@@ -78,16 +79,24 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      { name: "theme-color", content: "#061A33" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+      { name: "apple-mobile-web-app-title", content: "SwimLane" },
       { property: "og:site_name", content: "Swim Lane Coach" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "preconnect", href: "https://fonts.googleapis.com" },
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" },
       { rel: "stylesheet", href: appCss },
+      { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },
+      { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
   }),
@@ -97,13 +106,59 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: ErrorComponent,
 });
 
+function ColdStartSplash() {
+  const [phase, setPhase] = useState<"visible" | "fading" | "hidden">("visible");
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => setPhase("fading"), 120);
+    const hideTimer = window.setTimeout(() => setPhase("hidden"), 420);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
+
+  if (phase === "hidden") return null;
+
+  return (
+    <div
+      id="swim-cold-splash"
+      aria-hidden="true"
+      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#061A33] text-white transition-opacity duration-300 motion-reduce:hidden ${
+        phase === "fading" ? "pointer-events-none opacity-0" : "opacity-100"
+      }`}
+    >
+      <div className="flex flex-col items-center gap-4">
+        <div className="flex size-16 items-center justify-center rounded-2xl border border-[#0EA5E9]/40 bg-[#061A33] p-2">
+          <img
+            src="/icons/icon-192.png"
+            alt=""
+            width={48}
+            height={48}
+            className="size-12 rounded-lg"
+          />
+        </div>
+        <div className="text-center">
+          <p className="text-lg font-bold tracking-[-0.02em] text-white">
+            Swim Lane <span className="text-[#0EA5E9]">Coach</span>
+          </p>
+          <div className="mt-3 h-1 w-28 overflow-hidden rounded-full bg-white/15">
+            <div className="h-full w-2/3 bg-[#0057FF]" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function RootShell({ children }: { children: ReactNode }) {
   return (
     <html lang="es">
       <head>
         <HeadContent />
       </head>
-      <body>
+      <body className="bg-[#F8FAFC]">
+        <ColdStartSplash />
         {children}
         <Scripts />
       </body>
@@ -128,6 +183,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       <AuthClubProvider>
         <Outlet />
+        <InstallPWABanner />
         <Toaster />
       </AuthClubProvider>
     </QueryClientProvider>

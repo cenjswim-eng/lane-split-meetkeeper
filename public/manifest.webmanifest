@@ -1,0 +1,33 @@
+{
+  "name": "Swim Lane Coach",
+  "short_name": "SwimLane",
+  "description": "Análisis competitivo, cronometraje y gestión multiclub para entrenadores y clubes de natación compatible con Hy-Tek.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#061A33",
+  "background_color": "#061A33",
+  "lang": "es",
+  "categories": ["sports", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
