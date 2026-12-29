@@ -93,18 +93,18 @@ const tooltipStyle = {
 
 function DataTable({ columns, children }: { columns: string[]; children: ReactNode }) {
   return (
-    <div className="mt-4 hidden max-w-full overflow-x-auto rounded-md border md:block">
+    <div className="mt-4 hidden max-w-full overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-xs md:block">
       <table className="w-full text-left text-sm">
-        <thead className="bg-muted/40">
+        <thead className="bg-slate-50/90">
           <tr>
             {columns.map((column) => (
-              <th key={column} className="whitespace-nowrap px-4 py-3 font-medium text-muted-foreground">
+              <th key={column} className="whitespace-nowrap border-b border-slate-200/80 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
                 {column}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y">{children}</tbody>
+        <tbody className="divide-y divide-slate-200/80">{children}</tbody>
       </table>
     </div>
   );
@@ -210,11 +210,19 @@ function PublicDemo() {
         variant="ghost"
         aria-pressed={view === id}
         onClick={() => selectView(id)}
-        className={`${
-          mobile ? "min-h-[48px] min-w-0 flex-col gap-1 px-1 text-[10px]" : "h-11 w-full justify-start gap-3"
-        } ${view === id ? "bg-sidebar-accent text-primary font-semibold" : "text-muted-foreground"}`}
+        className={
+          mobile
+            ? `min-h-[48px] min-w-0 flex-col gap-1 px-1 text-[10px] ${
+                view === id ? "bg-[#E8F3FC] font-semibold text-[#0057FF]" : "text-[#475569]"
+              }`
+            : `h-10 w-full justify-start gap-3 px-3 text-xs ${
+                view === id
+                  ? "bg-[#0057FF] font-semibold text-white hover:bg-[#0B63CE] hover:text-white"
+                  : "text-[#E8F3FC]/80 hover:bg-white/10 hover:text-white"
+              }`
+        }
       >
-        <Icon className="size-5 shrink-0" />
+        <Icon className="size-4.5 shrink-0" />
         <span className="truncate">{label}</span>
       </Button>
     ));
@@ -222,33 +230,36 @@ function PublicDemo() {
 
   return (
     <div className="app-workspace min-h-screen overflow-x-hidden">
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r bg-sidebar lg:flex">
-        <Link to="/" className="flex items-center gap-3 border-b px-5 py-6 text-lg font-semibold">
-          <Waves className="size-7 shrink-0 text-primary" />
-          Swim Lane Coach
+      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-[rgba(232,243,252,0.14)] bg-[#061A33] text-[#E8F3FC] lg:flex">
+        <Link to="/" className="flex items-center gap-2.5 border-b border-[rgba(232,243,252,0.14)] px-5 py-5 text-base font-bold tracking-[-0.02em] text-white">
+          <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />
+          <span>Swim Lane <span className="text-[#0EA5E9]">Coach</span></span>
         </Link>
-        <div className="px-5 pt-5">
-          <p className="font-semibold">Club Horizonte</p>
-          <p className="mt-1 text-xs text-muted-foreground">Club ficticio · Temporada {DEMO_SEASON}</p>
+        <div className="mx-4 mt-4 rounded-lg border border-[rgba(232,243,252,0.14)] bg-white/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate text-xs font-semibold text-white">Club Horizonte</p>
+            <span className="rounded bg-[#0057FF]/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#0EA5E9]">DEMO</span>
+          </div>
+          <p className="mt-1 text-[11px] text-[#E8F3FC]/70">Club ficticio · Temporada {DEMO_SEASON}</p>
         </div>
-        <nav aria-label="Paneles de la demo" className="space-y-1 px-3 py-6">
+        <nav aria-label="Paneles de la demo" className="space-y-1 px-3 py-5">
           {navigation()}
         </nav>
-        <div className="mt-auto space-y-3 border-t p-5">
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <LockKeyhole className="size-4 shrink-0" />
+        <div className="mt-auto space-y-2.5 border-t border-[rgba(232,243,252,0.14)] p-4">
+          <p className="flex items-center gap-2 text-[11px] text-[#E8F3FC]/70">
+            <LockKeyhole className="size-3.5 shrink-0 text-[#0EA5E9]" />
             Simulación segura sin Supabase
           </p>
-          <Button asChild className="h-auto w-full whitespace-normal py-2.5">
+          <Button asChild className="h-auto w-full whitespace-normal py-2.5 text-xs">
             <Link to="/request-access">Solicitar acceso / Probar con mi club</Link>
           </Button>
-          <Button asChild variant="outline" className="h-auto w-full whitespace-normal py-2.5">
+          <Button asChild variant="outline" className="h-auto w-full whitespace-normal border-white/20 bg-transparent py-2 text-xs text-white hover:bg-white/10 hover:text-white">
             <a href={plansUrl} target="_blank" rel="noopener noreferrer">
               <MessageCircle />
               WhatsApp Soporte
             </a>
           </Button>
-          <Button asChild variant="ghost" className="w-full justify-start">
+          <Button asChild variant="ghost" className="h-8 w-full justify-start text-xs text-[#E8F3FC]/75 hover:bg-white/10 hover:text-white">
             <Link to="/">
               <ArrowLeft />
               Volver al inicio
@@ -259,11 +270,11 @@ function PublicDemo() {
 
       <div className="lg:ml-64">
         {/* Barra superior fija solicitada */}
-        <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-[#0EA5E9]/25 bg-[#E8F3FC]/95 text-[#061A33] backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-8">
             <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="size-4 shrink-0 text-primary" />
-              <span className="truncate text-xs font-semibold sm:text-sm">
+              <Sparkles className="size-4 shrink-0 text-[#0057FF]" />
+              <span className="truncate text-xs font-semibold text-[#061A33] sm:text-sm">
                 Modo Demo interactivo — Datos de prueba
               </span>
             </div>
@@ -335,18 +346,20 @@ function PublicDemo() {
 
           {view === "panel" && (
             <>
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
                 {[
                   { label: "Total de atletas", value: activeDemoAthletes.length, icon: Users },
                   { label: "Competencias importadas", value: summary.meets, icon: CalendarDays },
                   { label: "Mejores marcas recientes", value: ranking.length, icon: Timer },
                   { label: "Mínimas alcanzadas", value: summary.qualified, icon: Medal },
                 ].map(({ label, value, icon: Icon }) => (
-                  <div key={label} className="rounded-lg border bg-card p-4 sm:p-5">
-                    <Icon className="size-5 text-primary" />
-                    <p className="time mt-4 text-3xl font-semibold">{value}</p>
-                    <h2 className="mt-1 !text-sm">{label}</h2>
-                    <p className="mt-2 text-xs text-muted-foreground">Dataset en memoria · temporada {DEMO_SEASON}</p>
+                  <div key={label} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-[#E8F3FC] text-[#0057FF]">
+                      <Icon className="size-4.5" />
+                    </span>
+                    <p className="time mt-4 text-3xl font-bold text-[#061A33]">{value}</p>
+                    <h2 className="mt-1 !text-sm font-semibold text-[#061A33]">{label}</h2>
+                    <p className="mt-1.5 text-xs text-[#475569]">Dataset en memoria · temporada {DEMO_SEASON}</p>
                   </div>
                 ))}
               </div>
@@ -748,7 +761,7 @@ function PublicDemo() {
         </main>
       </div>
 
-      <nav aria-label="Paneles de la demo en móvil" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t bg-background/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden">
+      <nav aria-label="Paneles de la demo en móvil" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200/90 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden">
         {navigation(true)}
       </nav>
     </div>

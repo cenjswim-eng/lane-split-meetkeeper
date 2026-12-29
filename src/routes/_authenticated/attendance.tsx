@@ -56,8 +56,20 @@ function Attendance() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold">Asistencia a entrenamientos</h1>
-      <AttendanceExport />
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+            Control diario en borde de piscina
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+            Asistencia a entrenamientos
+          </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Marca presentes, tardanzas, ausencias o justificados por sesión y descarga el consolidado.
+          </p>
+        </div>
+        <AttendanceExport />
+      </header>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="text-sm font-medium">
           Fecha

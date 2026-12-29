@@ -44,13 +44,28 @@ function MeetsPage() {
   const [repEntity, setRepEntity] = useState<string>("all");
   const [includeStateAssoc, setIncludeStateAssoc] = useState<boolean>(true);
   return (
-    <div>
-      <h1 className="text-4xl font-bold uppercase">Competencias</h1>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button variant={showWizard ? "default" : "secondary"} onClick={() => setShowWizard((v) => !v)}>
-          <Wand2 />{showWizard ? "Ocultar Wizard Hy-Tek MM/TM" : "Wizard Hy-Tek MM / TM"}
-        </Button>
-        <SwimFileImporterModal/><Button asChild variant="outline"><Link to="/run">Torneo en vivo</Link></Button><Button asChild variant="outline"><Link to="/seeding">Organizar torneo</Link></Button><Button asChild variant="outline"><Link to="/import">Cargar eventos EV3 / HYV</Link></Button><Button asChild variant="outline"><Link to="/entries">Inscripciones</Link></Button><Button asChild variant="outline"><Link to="/reports">Reportes</Link></Button>
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+            Calendario y archivos Hy-Tek
+          </p>
+          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+            Competencias
+          </h1>
+          <p className="mt-1 text-sm text-[#475569]">
+            Importa resultados, configura plantillas Hy-Tek MM/TM y exporta archivos .SD3 o PDFs oficiales.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant={showWizard ? "default" : "outline"} onClick={() => setShowWizard((v) => !v)}>
+            <Wand2 />{showWizard ? "Ocultar Wizard Hy-Tek MM/TM" : "Wizard Hy-Tek MM / TM"}
+          </Button>
+          <SwimFileImporterModal/>
+        </div>
+      </header>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline" size="sm"><Link to="/run">Torneo en vivo</Link></Button><Button asChild variant="outline" size="sm"><Link to="/seeding">Organizar torneo</Link></Button><Button asChild variant="outline" size="sm"><Link to="/import">Cargar eventos EV3 / HYV</Link></Button><Button asChild variant="outline" size="sm"><Link to="/entries">Inscripciones</Link></Button><Button asChild variant="outline" size="sm"><Link to="/reports">Reportes</Link></Button>
       </div>
       {showWizard && <div className="mt-6"><HytekMeetWizard /></div>}
       <div className="mt-6 space-y-3">

@@ -112,11 +112,19 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         key={item.to}
         asChild
         variant="ghost"
-        className={`h-9 w-full justify-start gap-3 px-3 text-xs ${
-          active
-            ? "bg-sidebar-accent font-semibold text-primary"
-            : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-        }`}
+        className={
+          mobile
+            ? `h-10 w-full justify-start gap-3 px-3 text-xs ${
+                active
+                  ? "bg-[#E8F3FC] font-semibold text-[#0057FF]"
+                  : "text-[#061A33] hover:bg-[#E8F3FC]/60"
+              }`
+            : `h-9 w-full justify-start gap-3 px-3 text-xs ${
+                active
+                  ? "bg-[#0057FF] font-semibold text-white hover:bg-[#0B63CE] hover:text-white"
+                  : "text-[#E8F3FC]/80 hover:bg-white/10 hover:text-white"
+              }`
+        }
       >
         <Link
           to={item.to}
@@ -127,7 +135,13 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         >
           <Icon className="size-4 shrink-0" />
           <span className="min-w-0 truncate">{item.label}</span>
-          {active && <span className="ml-auto size-1.5 rounded-full bg-primary" />}
+          {active && (
+            <span
+              className={`ml-auto size-1.5 rounded-full ${
+                mobile ? "bg-[#0057FF]" : "bg-[#0EA5E9]"
+              }`}
+            />
+          )}
         </Link>
       </Button>
     );
@@ -135,34 +149,39 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
 
   return (
     <>
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-sidebar-border bg-sidebar lg:flex">
-        <div className="border-b border-sidebar-border px-5 py-5">
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-3 font-sans text-xl font-semibold">
-            <Waves className="size-7 shrink-0 text-primary" />
-            <span className="min-w-0 text-base font-bold">Swim Lane Coach</span>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[rgba(232,243,252,0.14)] bg-[#061A33] text-[#E8F3FC] lg:flex">
+        <div className="border-b border-[rgba(232,243,252,0.14)] px-5 py-5">
+          <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5 text-white no-underline">
+            <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />
+            <span className="min-w-0 truncate text-base font-bold tracking-[-0.02em]">
+              Swim Lane <span className="text-[#0EA5E9]">Coach</span>
+            </span>
           </Link>
-          <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+          <p className="mt-2 text-[11px] leading-relaxed text-[#E8F3FC]/65">
             Ecosistema de Natación para Clubes<br />Meet Manager · Team Manager
           </p>
           {(role || club) && (
-            <div className="mt-3 space-y-2 rounded-lg border border-sidebar-border/80 bg-background/50 p-2.5 text-[11px]">
+            <div className="mt-3 space-y-2 rounded-lg border border-[rgba(232,243,252,0.14)] bg-white/5 p-2.5 text-[11px]">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <span className="truncate font-semibold text-foreground">
+                <span className="truncate font-semibold text-white">
                   {club?.federation_code ? `[${club.federation_code}] ` : ""}
                   {club?.name || name}
                 </span>
                 {club?.status && (
-                  <Badge variant="outline" className="px-1.5 py-0 text-[9px]">
+                  <Badge
+                    variant="outline"
+                    className="border-[#0EA5E9]/40 bg-[#0057FF]/25 px-1.5 py-0 text-[9px] text-[#E8F3FC]"
+                  >
                     {CLUB_STATUS_LABELS[club.status]}
                   </Badge>
                 )}
               </div>
               {role && (
-                <p className="text-[10px] font-medium text-primary">{TENANT_ROLE_LABELS[role]}</p>
+                <p className="text-[10px] font-medium text-[#0EA5E9]">{TENANT_ROLE_LABELS[role]}</p>
               )}
               {isSuperAdminRole(role) && availableClubs.length > 1 && (
                 <div className="space-y-1 pt-1">
-                  <label htmlFor="super-admin-club-switch" className="block text-[10px] uppercase tracking-wide text-muted-foreground">
+                  <label htmlFor="super-admin-club-switch" className="block text-[10px] uppercase tracking-wide text-[#E8F3FC]/65">
                     Cambiar club activo
                   </label>
                   <select
@@ -179,7 +198,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                         toast.error(err instanceof Error ? err.message : "No se pudo cambiar de club.");
                       }
                     }}
-                    className="h-8 w-full rounded border bg-background px-2 text-[11px]"
+                    className="h-8 w-full rounded border border-[rgba(232,243,252,0.2)] bg-[#061A33] px-2 text-[11px] text-white"
                   >
                     {availableClubs.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -208,7 +227,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                 open={grp.paths.includes(current?.to ?? "") || ["Mi Club y Atletas", "Torneos y Competencias"].includes(grp.label)}
                 className="group"
               >
-                <summary className="cursor-pointer rounded-md px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors">
+                <summary className="cursor-pointer rounded-md px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-[#E8F3FC]/55 transition-colors hover:bg-white/5 hover:text-[#E8F3FC]">
                   {grp.label}
                 </summary>
                 <div className="space-y-0.5 pt-1 pl-1">
@@ -222,31 +241,31 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           )}
         </nav>
 
-        <div className="border-t border-sidebar-border p-3">
-          <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 px-2 py-2">
+        <div className="border-t border-[rgba(232,243,252,0.14)] p-3">
+          <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 px-2 py-2 text-white hover:bg-white/10 hover:text-white">
             <Link to="/profile">
               {logoUrl ? (
-                <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded-md border bg-card object-contain" />
+                <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded-md border border-white/15 bg-white object-contain" />
               ) : (
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-secondary text-primary">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white/10 text-[#0EA5E9]">
                   <UserRound className="size-4" />
                 </span>
               )}
               <span className="min-w-0 text-left">
-                <span className="block truncate text-xs font-semibold">{name}</span>
-                <span className="block text-[10px] text-muted-foreground">Cuenta Privada</span>
+                <span className="block truncate text-xs font-semibold text-white">{name}</span>
+                <span className="block text-[10px] text-[#E8F3FC]/65">Cuenta Privada</span>
               </span>
-              <Settings2 className="ml-auto size-4 text-muted-foreground" />
+              <Settings2 className="ml-auto size-4 text-[#E8F3FC]/70" />
             </Link>
           </Button>
-          <Button variant="ghost" className="mt-1 h-8 w-full justify-start text-xs text-muted-foreground" onClick={onSignOut}>
-            <LogOut className="size-3.5 mr-2" />
+          <Button variant="ghost" className="mt-1 h-8 w-full justify-start text-xs text-[#E8F3FC]/75 hover:bg-white/10 hover:text-white" onClick={onSignOut}>
+            <LogOut className="mr-2 size-3.5" />
             Cerrar sesión
           </Button>
         </div>
       </aside>
 
-      <header className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b bg-background/95 px-8 backdrop-blur lg:ml-64 lg:block">
+      <header className="sticky top-0 z-20 hidden items-center justify-between gap-4 border-b border-slate-200/90 bg-white/95 px-8 backdrop-blur lg:ml-64 lg:block">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3">
           <div className="flex min-w-0 items-center gap-3 text-sm">
             <Button asChild variant="ghost" size="icon" aria-label="Volver">
@@ -254,25 +273,25 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                 <ArrowLeft />
               </Link>
             </Button>
-            <span className="text-muted-foreground">{group?.label ?? "Panel"}</span>
-            <ChevronRight className="size-3.5 text-muted-foreground" />
-            <span className="truncate font-medium">{current?.label ?? "Panel"}</span>
+            <span className="text-[#475569]">{group?.label ?? "Panel"}</span>
+            <ChevronRight className="size-3.5 text-[#475569]" />
+            <span className="truncate font-semibold text-[#061A33]">{current?.label ?? "Panel"}</span>
           </div>
           <Button asChild variant="ghost" className="max-w-64 gap-2">
             <Link to="/profile">
-              {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-7 object-contain" /> : <UserRound />}
-              <span className="truncate">{name}</span>
+              {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-7 rounded border border-slate-200 object-contain" /> : <UserRound />}
+              <span className="truncate font-medium text-[#061A33]">{name}</span>
             </Link>
           </Button>
         </div>
         <WorkspaceTools />
       </header>
 
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur lg:hidden">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-2 font-display text-2xl font-bold">
-            {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 object-contain" /> : <Waves className="size-6 shrink-0 text-primary" />}
-            <span className="truncate text-lg">Swim Lane Coach</span>
+          <Link to="/dashboard" className="flex min-w-0 items-center gap-2 font-bold tracking-[-0.02em] text-[#061A33]">
+            {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded border border-slate-200 object-contain" /> : <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />}
+            <span className="truncate text-base">Swim Lane <span className="text-[#0057FF]">Coach</span></span>
           </Link>
           <Button variant="ghost" size="icon" title="Mi perfil" aria-label="Mi perfil" asChild>
             <Link to="/profile"><UserRound /></Link>
@@ -285,16 +304,16 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
               <ArrowLeft />
             </Link>
           </Button>
-          <span className="truncate text-muted-foreground">{group?.label} / {current?.label ?? "Inicio"}</span>
+          <span className="truncate font-medium text-[#475569]">{group?.label} / {current?.label ?? "Inicio"}</span>
         </div>
       </header>
 
-      <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
+      <nav aria-label="Navegación móvil" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200/90 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
         {items
           .filter((i) => ["/dashboard", "/athletes", "/attendance", "/rankings"].includes(i.to))
           .map(({ to, label, icon: Icon }) => (
-            <Button key={to} asChild variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-muted-foreground">
-              <Link to={to} activeProps={{ className: "bg-secondary text-primary" }}>
+            <Button key={to} asChild variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-[#475569]">
+              <Link to={to} activeProps={{ className: "bg-[#E8F3FC] font-semibold text-[#0057FF]" }}>
                 <Icon className="size-5 shrink-0" />
                 <span className="max-w-full truncate">
                   {label === "Fichas de Atletas"

@@ -1,4 +1,4 @@
-export const DEFAULT_THEME = { primary_color: "#3cc8e0", accent_color: "#f2b33d" };
+export const DEFAULT_THEME = { primary_color: "#0057FF", accent_color: "#0EA5E9" };
 export const isHexColor = (v: string) => /^#[0-9a-fA-F]{6}$/.test(v);
 
 /** Dark or light text that stays readable on the given background color. */

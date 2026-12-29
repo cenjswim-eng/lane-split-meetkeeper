@@ -126,98 +126,133 @@ function RequestPage() {
   const status = info.status;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-5 px-6 py-12">
-      <div className="lane-line" />
-      <h1 className="text-4xl font-bold uppercase">Acceso privado</h1>
-      <p className="text-muted-foreground">
-        Cada cuenta mantiene su información aislada y segura bajo autorización del dueño.
-      </p>
+    <main className="flex min-h-screen flex-col justify-between bg-[#F8FAFC] px-4 py-8 text-[#061A33] sm:px-6">
+      <div className="mx-auto flex w-full max-w-lg items-center justify-between">
+        <Link to="/" className="flex items-center gap-2 text-[#061A33] no-underline">
+          <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
+          <span className="text-base font-bold tracking-[-0.02em]">
+            Swim Lane <span className="text-[#0057FF]">Coach</span>
+          </span>
+        </Link>
+        <Link to="/demo" className="text-xs font-semibold text-[#0057FF] hover:underline">
+          Ir a Demo pública →
+        </Link>
+      </div>
 
-      {checking && !status ? (
-        <p className="text-sm text-muted-foreground">Verificando estado de tu cuenta...</p>
-      ) : status === 'approved' ? (
-        <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
-          <div className="flex items-center gap-2 font-semibold text-emerald-700 dark:text-emerald-300">
-            <ShieldCheck className="size-5" />
-            <span>Tu cuenta tiene acceso activo</span>
-          </div>
-          {info.subscription_expires_at && (
-            <p className="text-xs text-muted-foreground">
-              Plan {info.plan_name ?? 'Club'} · Vigencia hasta {info.subscription_expires_at}
+      <div className="mx-auto my-8 w-full max-w-lg overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm">
+        <div className="lane-line" aria-hidden="true" />
+        <div className="flex flex-col gap-5 p-6 sm:p-8">
+          <div>
+            <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+              CONTROL DE ACCESO MULTICLUB
             </p>
-          )}
-          <Button asChild className="w-full">
-            <Link to="/dashboard">Entrar al programa</Link>
-          </Button>
-        </div>
-      ) : status === 'suspended' ? (
-        <div className="space-y-4 rounded-xl border border-amber-500/40 bg-card p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold text-amber-700 dark:text-amber-300">
-              <ShieldAlert className="size-5 shrink-0" />
-              <span>Acceso suspendido temporalmente</span>
-            </div>
-            <Badge variant="outline" className="border-amber-500/40 text-amber-700 dark:text-amber-300 text-[11px]">
-              Suscripción pausada
-            </Badge>
+            <h1 className="mt-1.5 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+              Acceso privado
+            </h1>
+            <p className="mt-1.5 text-sm text-[#475569]">
+              Cada cuenta mantiene su información aislada y segura bajo autorización del dueño.
+            </p>
           </div>
 
-          {info.suspension_reason && (
-            <p className="text-xs text-muted-foreground">Motivo: {info.suspension_reason}</p>
-          )}
-
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs space-y-1.5">
-            <div className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
-              <Database className="size-4 shrink-0" />
-              <span>Toda tu información anterior está guardada y intacta</span>
-            </div>
-            <p className="text-muted-foreground leading-relaxed">
-              Tus atletas, clubes, torneos y marcas no se han borrado. En cuanto renueves el siguiente período, recuperarás tu perfil exactamente como lo dejaste.
+          {checking && !status ? (
+            <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-[#475569]">
+              Verificando estado de tu cuenta...
             </p>
-            {info.preserved_counts && (
-              <p className="font-mono font-medium text-foreground pt-1">
-                Respaldo actual: {formatPreservedDataSummary(info.preserved_counts)}
+          ) : status === 'approved' ? (
+            <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-5">
+              <div className="flex items-center gap-2 font-semibold text-emerald-700">
+                <ShieldCheck className="size-5" />
+                <span>Tu cuenta tiene acceso activo</span>
+              </div>
+              {info.subscription_expires_at && (
+                <p className="time text-xs text-[#475569]">
+                  Plan {info.plan_name ?? 'Club'} · Vigencia hasta {info.subscription_expires_at}
+                </p>
+              )}
+              <Button asChild className="h-11 w-full">
+                <Link to="/dashboard">Entrar al programa</Link>
+              </Button>
+            </div>
+          ) : status === 'suspended' ? (
+            <div className="space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/40 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-amber-800">
+                  <ShieldAlert className="size-5 shrink-0" />
+                  <span>Acceso suspendido temporalmente</span>
+                </div>
+                <Badge variant="outline" className="border-amber-500/40 bg-white text-[11px] text-amber-800">
+                  Suscripción pausada
+                </Badge>
+              </div>
+
+              {info.suspension_reason && (
+                <p className="text-xs text-[#475569]">Motivo: {info.suspension_reason}</p>
+              )}
+
+              <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-50/70 p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+                  <Database className="size-4 shrink-0" />
+                  <span>Toda tu información anterior está guardada e intacta</span>
+                </div>
+                <p className="leading-relaxed text-[#475569]">
+                  Tus atletas, clubes, torneos y marcas no se han borrado. En cuanto renueves el siguiente período, recuperarás tu perfil exactamente como lo dejaste.
+                </p>
+                {info.preserved_counts && (
+                  <p className="time pt-1 font-medium text-[#061A33]">
+                    Respaldo actual: {formatPreservedDataSummary(info.preserved_counts)}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Button asChild className="h-11 w-full gap-2">
+                  <a href={renewalWaUrl} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="size-4" />
+                    Renovar acceso por WhatsApp
+                  </a>
+                </Button>
+                <Button variant="outline" onClick={() => void loadCurrentStatus()} disabled={checking || busy} className="h-11 w-full gap-2">
+                  <RefreshCw className={`size-4 ${checking ? 'animate-spin' : ''}`} />
+                  Ya renové — verificar activación
+                </Button>
+              </div>
+            </div>
+          ) : status === 'pending' ? (
+            <div className="space-y-3 rounded-xl border border-[#0EA5E9]/30 bg-[#E8F3FC]/60 p-5">
+              <p className="text-sm font-semibold text-[#061A33]">
+                Tu solicitud está pendiente de aprobación por el dueño.
               </p>
-            )}
-          </div>
+              <Button variant="outline" onClick={request} disabled={busy} className="h-11 w-full">
+                Consultar aprobación
+              </Button>
+            </div>
+          ) : status === 'rejected' ? (
+            <p className="rounded-lg border border-destructive/30 bg-red-50 p-4 text-sm text-destructive">
+              El dueño rechazó tu solicitud de acceso. Contáctalo si consideras que es un error.
+            </p>
+          ) : (
+            <Button onClick={request} disabled={busy} className="h-11 w-full">
+              {busy ? 'Enviando…' : 'Solicitar acceso'}
+            </Button>
+          )}
 
-          <div className="flex flex-col gap-2">
-            <Button asChild className="w-full gap-2">
-              <a href={renewalWaUrl} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="size-4" />
-                Renovar acceso por WhatsApp
-              </a>
-            </Button>
-            <Button variant="outline" onClick={() => void loadCurrentStatus()} disabled={checking || busy} className="w-full gap-2">
-              <RefreshCw className={`size-4 ${checking ? 'animate-spin' : ''}`} />
-              Ya renové — verificar activación
-            </Button>
+          {notice && (
+            <p role="status" className="text-sm text-[#475569]">
+              {notice}
+            </p>
+          )}
+
+          <div className="border-t border-slate-200/80 pt-4 text-center">
+            <Link to="/auth" className="text-xs font-medium text-[#475569] hover:text-[#061A33] hover:underline">
+              Iniciar sesión con otra cuenta
+            </Link>
           </div>
         </div>
-      ) : status === 'pending' ? (
-        <div className="space-y-3 rounded-xl border bg-card p-5">
-          <p className="font-medium text-accent">Tu solicitud está pendiente de aprobación por el dueño.</p>
-          <Button variant="outline" onClick={request} disabled={busy} className="w-full">
-            Consultar aprobación
-          </Button>
-        </div>
-      ) : status === 'rejected' ? (
-        <p className="text-destructive">El dueño rechazó tu solicitud de acceso. Contáctalo si consideras que es un error.</p>
-      ) : (
-        <Button onClick={request} disabled={busy}>
-          {busy ? 'Enviando…' : 'Solicitar acceso'}
-        </Button>
-      )}
+      </div>
 
-      {notice && (
-        <p role="status" className="text-sm text-muted-foreground">
-          {notice}
-        </p>
-      )}
-
-      <Button variant="ghost" asChild>
-        <Link to="/auth">Iniciar sesión con otra cuenta</Link>
-      </Button>
+      <p className="mx-auto text-center text-xs text-[#475569]">
+        Swim Lane Coach · Meet Manager &amp; Team Manager
+      </p>
     </main>
   );
 }
