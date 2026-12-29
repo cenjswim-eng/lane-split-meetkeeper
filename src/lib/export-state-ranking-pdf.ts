@@ -37,12 +37,12 @@ export function generateStateRankingPdf({
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // 1. Encabezado Oficial Estadal
-  doc.setFillColor(30, 58, 138); // Azul institucional #1E3A8A
+  // 1. Encabezado Oficial Estadal (Azul Piscina Profundo + Azul Carril)
+  doc.setFillColor(6, 26, 51); // #061A33
   doc.rect(0, 0, pageWidth, 24, 'F');
 
-  // Acento dorado inferior
-  doc.setFillColor(217, 119, 6); // Ámbar dorado #D97706
+  // Acento Azul Carril inferior
+  doc.setFillColor(0, 87, 255); // #0057FF
   doc.rect(0, 24, pageWidth, 2, 'F');
 
   // Textos del encabezado
@@ -79,14 +79,14 @@ export function generateStateRankingPdf({
   doc.text(filterSummary, 42, 36.5);
 
   // 3. Tarjeta de KPIs y Métricas de "Mi Club" vs Rivales
-  doc.setFillColor(239, 246, 255); // Azul tenue #EFF6FF
+  doc.setFillColor(232, 243, 252); // Azul Agua #E8F3FC
   doc.roundedRect(14, 44, pageWidth - 28, 14, 2, 2, 'F');
-  doc.setDrawColor(191, 219, 254);
+  doc.setDrawColor(14, 165, 233);
   doc.roundedRect(14, 44, pageWidth - 28, 14, 2, 2, 'S');
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
-  doc.setTextColor(30, 58, 138);
+  doc.setTextColor(6, 26, 51);
 
   // Desglose de Top 8
   const top8DistText = summary.top8ClubDistribution.length > 0
@@ -117,6 +117,8 @@ export function generateStateRankingPdf({
 
   autoTable(doc, {
     startY: 61,
+    showHead: 'everyPage',
+    rowPageBreak: 'avoid',
     head: [[
       'Pos',
       'Atleta',
@@ -132,7 +134,7 @@ export function generateStateRankingPdf({
     body: tableData,
     theme: 'grid',
     headStyles: {
-      fillColor: [30, 58, 138],
+      fillColor: [6, 26, 51],
       textColor: [255, 255, 255],
       fontSize: 8,
       fontStyle: 'bold',
@@ -142,7 +144,10 @@ export function generateStateRankingPdf({
     bodyStyles: {
       fontSize: 8,
       cellPadding: 2,
-      textColor: [31, 41, 55],
+      textColor: [15, 23, 42],
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
     },
     columnStyles: {
       0: { halign: 'center', cellWidth: 16 },

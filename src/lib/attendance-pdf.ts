@@ -27,7 +27,7 @@ export function attendancePdf(
 
   const identity = brand ?? neutralBrand();
   const summary = attendanceSummary(rows);
-  const primaryFill = identity.primary ? (identity.primary as any) : [12, 74, 110];
+  const primaryFill = identity.primary ? (identity.primary as any) : reportPrint.navy;
 
   // Metadatos oficiales del documento
   doc.setProperties({
@@ -114,20 +114,20 @@ export function attendancePdf(
           : 'Baja asistencia';
 
       return [
-        { content: String(idx + 1), styles: { halign: 'center', fontSize: 8 } },
+        { content: String(idx + 1), styles: { halign: 'right', fontSize: 8 } },
         { content: `${a.last_name}, ${a.first_name}`, styles: { fontStyle: 'bold', fontSize: 8 } },
-        { content: String(s.total), styles: { halign: 'center', fontSize: 8 } },
-        { content: String(s.present), styles: { halign: 'center', fontSize: 8, textColor: [16, 120, 60] } },
-        { content: String(s.late), styles: { halign: 'center', fontSize: 8, textColor: [180, 100, 10] } },
-        { content: String(s.absent), styles: { halign: 'center', fontSize: 8, textColor: s.absent > 0 ? [185, 28, 28] : [100, 116, 139] } },
-        { content: String(s.excused), styles: { halign: 'center', fontSize: 8, textColor: [37, 99, 235] } },
+        { content: String(s.total), styles: { halign: 'right', fontSize: 8 } },
+        { content: String(s.present), styles: { halign: 'right', fontSize: 8, textColor: [5, 150, 105] } },
+        { content: String(s.late), styles: { halign: 'right', fontSize: 8, textColor: [217, 119, 6] } },
+        { content: String(s.absent), styles: { halign: 'right', fontSize: 8, textColor: s.absent > 0 ? [220, 38, 38] : [100, 116, 139] } },
+        { content: String(s.excused), styles: { halign: 'right', fontSize: 8, textColor: [0, 87, 255] } },
         {
           content: swimmerPct,
           styles: {
-            halign: 'center',
+            halign: 'right',
             fontSize: 8.5,
             fontStyle: 'bold',
-            textColor: (s.percentage ?? 0) >= 80 ? [16, 120, 60] : (s.percentage ?? 0) >= 60 ? [180, 100, 10] : [185, 28, 28],
+            textColor: (s.percentage ?? 0) >= 80 ? [5, 150, 105] : (s.percentage ?? 0) >= 60 ? [217, 119, 6] : [220, 38, 38],
           },
         },
         { content: swimmerRating, styles: { halign: 'center', fontSize: 7.5 } },
@@ -182,27 +182,27 @@ export function attendancePdf(
           },
         ],
         [
-          { content: '#', styles: { halign: 'center', cellWidth: 10, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Nadador / Atleta', styles: { cellWidth: 62, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Sesiones', styles: { halign: 'center', cellWidth: 20, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Presente', styles: { halign: 'center', cellWidth: 22, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Tarde', styles: { halign: 'center', cellWidth: 18, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Ausente', styles: { halign: 'center', cellWidth: 20, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Justificada', styles: { halign: 'center', cellWidth: 22, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: '% Asistencia', styles: { halign: 'center', cellWidth: 26, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Evaluación Técnica', styles: { halign: 'center', cellWidth: 'auto', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: '#', styles: { halign: 'right', cellWidth: 10, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Nadador / Atleta', styles: { cellWidth: 62, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Sesiones', styles: { halign: 'right', cellWidth: 20, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Presente', styles: { halign: 'right', cellWidth: 22, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Tarde', styles: { halign: 'right', cellWidth: 18, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Ausente', styles: { halign: 'right', cellWidth: 20, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Justificada', styles: { halign: 'right', cellWidth: 22, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: '% Asistencia', styles: { halign: 'right', cellWidth: 26, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Evaluación Técnica', styles: { halign: 'center', cellWidth: 'auto', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
         ],
       ],
       body: tableBody as any,
       foot: [
         [
           { content: 'TOTALES', colSpan: 2, styles: { fontStyle: 'bold', halign: 'center', fillColor: reportPrint.surface, fontSize: 8 } },
-          { content: String(summary.total), styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8 } },
-          { content: String(summary.present), styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [16, 120, 60] } },
-          { content: String(summary.late), styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [180, 100, 10] } },
-          { content: String(summary.absent), styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [185, 28, 28] } },
-          { content: String(summary.excused), styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [37, 99, 235] } },
-          { content: pctValue, styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8.5, textColor: pctColor } },
+          { content: String(summary.total), styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8 } },
+          { content: String(summary.present), styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [5, 150, 105] } },
+          { content: String(summary.late), styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [217, 119, 6] } },
+          { content: String(summary.absent), styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [220, 38, 38] } },
+          { content: String(summary.excused), styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8, textColor: [0, 87, 255] } },
+          { content: pctValue, styles: { halign: 'right', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 8.5, textColor: pctColor } },
           { content: evalLabel, styles: { halign: 'center', fontStyle: 'bold', fillColor: reportPrint.surface, fontSize: 7.5 } },
         ],
         [
@@ -280,12 +280,12 @@ export function attendancePdf(
           },
         ],
         [
-          { content: '#', styles: { halign: 'center', cellWidth: 10, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Fecha', styles: { halign: 'center', cellWidth: 26, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Sesión', styles: { halign: 'center', cellWidth: 28, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Nadador / Atleta', styles: { cellWidth: 55, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Estado', styles: { halign: 'center', cellWidth: 32, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Detalle de la Incidencia / Observación', styles: { halign: 'left', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: '#', styles: { halign: 'center', cellWidth: 10, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Fecha', styles: { halign: 'center', cellWidth: 26, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Sesión', styles: { halign: 'center', cellWidth: 28, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Nadador / Atleta', styles: { cellWidth: 55, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Estado', styles: { halign: 'center', cellWidth: 32, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Detalle de la Incidencia / Observación', styles: { halign: 'left', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
         ],
       ],
       body: incidentTableBody as any,
@@ -368,10 +368,10 @@ export function attendancePdf(
           },
         ],
         [
-          { content: '#', styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Fecha', styles: { halign: 'center', cellWidth: 32, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Sesión', styles: { halign: 'center', cellWidth: 38, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-          { content: 'Estado de Asistencia', styles: { halign: 'center', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: '#', styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Fecha', styles: { halign: 'center', cellWidth: 32, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Sesión', styles: { halign: 'center', cellWidth: 38, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+          { content: 'Estado de Asistencia', styles: { halign: 'center', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
         ],
       ],
       body: bodyRows as any,
@@ -441,11 +441,11 @@ export function attendancePdf(
           },
         ],
         [
-          { content: '#', styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Fecha', styles: { halign: 'center', cellWidth: 32, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Sesión', styles: { halign: 'center', cellWidth: 38, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Estado', styles: { halign: 'center', cellWidth: 42, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-          { content: 'Detalle de la Incidencia / Observación', styles: { halign: 'left', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: '#', styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Fecha', styles: { halign: 'center', cellWidth: 32, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Sesión', styles: { halign: 'center', cellWidth: 38, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Estado', styles: { halign: 'center', cellWidth: 42, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+          { content: 'Detalle de la Incidencia / Observación', styles: { halign: 'left', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
         ],
       ],
       body: singleIncidentsBody as any,
@@ -463,22 +463,16 @@ export function attendancePdf(
     });
   }
 
-  // Pie de página educativo y numeración
+  // Nota metodológica limpia encima del footer unificado
   const totalPages = doc.getNumberOfPages();
   for (let page = 1; page <= totalPages; page++) {
     doc.setPage(page);
-    doc.setFontSize(7);
+    doc.setFontSize(6.8);
     doc.setTextColor(reportPrint.muted);
     doc.text(
-      'Asistencia calculada: (presentes + tarde) / sesiones convocadas. Documento oficial generado por Swim Lane Coach.',
+      'Asistencia calculada: (presentes + tarde) / sesiones convocadas.',
       14,
-      doc.internal.pageSize.getHeight() - 10
-    );
-    doc.text(
-      `Página ${page} de ${totalPages}`,
-      doc.internal.pageSize.getWidth() - 14,
-      doc.internal.pageSize.getHeight() - 10,
-      { align: 'right' }
+      doc.internal.pageSize.getHeight() - 13.5
     );
   }
 

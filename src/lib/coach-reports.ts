@@ -11,8 +11,9 @@ import {
 } from "@/lib/hytek/representationFilter";
 import type { ClubGeneralSummary } from "@/lib/hytek/clubSummary";
 import { jsPDF } from "jspdf";
-import { brandedTable as autoTable,setReportTableBrand } from './report-table-theme';
-import type { ReportBrand,ReportPrivacy } from './report-brand';
+import { brandedTable as autoTable, setProfessionalReportTheme, setReportTableBrand } from './report-table-theme';
+import { neutralBrand, type ReportBrand, type ReportPrivacy } from './report-brand';
+import { finishReport, reportHeading, reportMetrics } from './report-layout';
 
 type Cell = string | number | null;
 export async function workbookFile(name: string, sheets: { name: string; headers: string[]; rows: Cell[][] }[]) {
@@ -101,15 +102,25 @@ export function aquaRankingRows(
     ];
   });
 }
-export function aquaRankingPdf(results: (DashboardResult & { aqua_points: number | null })[],brand?:ReportBrand,privacy?:ReportPrivacy) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc,brand);
-  doc.setProperties({ title: "Ranking interno AQUA", author: "Swim Lane Coach", creator: "Swim Lane Coach" });
-  doc.setFontSize(17); doc.text("Ranking interno · Puntos AQUA", 14, 16);
-  doc.setFontSize(10); doc.text("Últimos 9 meses · Mejor puntuación individual por atleta", 14, 23);
-  const hideAqua=privacy&&!privacy.aqua;
-  autoTable(doc, { startY: 29, head: [hideAqua?aquaRankingHeaders.filter((_,i)=>i!==2):aquaRankingHeaders], body: aquaRankingRows(results).map(row=>hideAqua?row.filter((_,i)=>i!==2):row), styles: { fontSize: 8 } });
-  for (let p = 1; p <= doc.getNumberOfPages(); p++) { doc.setPage(p); doc.setFontSize(8); doc.text("Swim Lane Coach · Compatible con Meet Manager y Team Manager", 14, doc.internal.pageSize.getHeight() - 6); }
+export function aquaRankingPdf(results: (DashboardResult & { aqua_points: number | null })[], brand?: ReportBrand, privacy?: ReportPrivacy) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const identity = brand ?? neutralBrand();
+  setReportTableBrand(doc, identity);
+  setProfessionalReportTheme(doc);
+  const startY = reportHeading(doc, "Ranking interno · Puntos AQUA", "Últimos 9 meses · Mejor puntuación individual por atleta", identity);
+  const hideAqua = privacy && !privacy.aqua;
+  autoTable(doc, {
+    startY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    head: [hideAqua ? aquaRankingHeaders.filter((_, i) => i !== 2) : aquaRankingHeaders],
+    body: aquaRankingRows(results).map((row) => (hideAqua ? row.filter((_, i) => i !== 2) : row)),
+    styles: { fontSize: 7.8 },
+    columnStyles: hideAqua
+      ? { 0: { halign: "right", cellWidth: 14 }, 2: { halign: "center", cellWidth: 14 }, 4: { halign: "center", cellWidth: 16 }, 5: { halign: "right", cellWidth: 22, fontStyle: "bold" }, 9: { halign: "center", cellWidth: 24 } }
+      : { 0: { halign: "right", cellWidth: 14 }, 2: { halign: "right", cellWidth: 18, fontStyle: "bold" }, 3: { halign: "center", cellWidth: 14 }, 5: { halign: "center", cellWidth: 16 }, 6: { halign: "right", cellWidth: 22, fontStyle: "bold" }, 10: { halign: "center", cellWidth: 24 } },
+  });
+  finishReport(doc, identity);
   return new File([doc.output("blob")], "Swim Lane Coach_ranking_AQUA.pdf", { type: "application/pdf" });
 }
 export function rankingPdf(
@@ -120,13 +131,28 @@ export function rankingPdf(
   mappings: readonly EntityMappingRule[] = [],
   subtitle = "Por prueba, piscina, sexo y categoría al 31/12"
 ) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc,brand);
-  doc.setProperties({ title: "Ranking de resultados", author: "Swim Lane Coach", creator: "Swim Lane Coach" });
-  doc.setFontSize(17); doc.text("Ranking de resultados por entidad", 14, 16);
-  doc.setFontSize(10); doc.text(subtitle, 14, 23);
-  autoTable(doc, { startY: 29, head: [rankingHeaders], body: rankingRows(results, athletes, clubs, mappings), styles: { fontSize: 8 } });
-  for (let p = 1; p <= doc.getNumberOfPages(); p++) { doc.setPage(p); doc.setFontSize(8); doc.text("Swim Lane Coach · Compatible con Meet Manager y Team Manager", 14, doc.internal.pageSize.getHeight() - 6); }
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const identity = brand ?? neutralBrand();
+  setReportTableBrand(doc, identity);
+  setProfessionalReportTheme(doc);
+  const startY = reportHeading(doc, "Ranking de resultados por entidad", subtitle, identity);
+  autoTable(doc, {
+    startY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    head: [rankingHeaders],
+    body: rankingRows(results, athletes, clubs, mappings),
+    styles: { fontSize: 7.6 },
+    columnStyles: {
+      0: { halign: "right", cellWidth: 13 },
+      2: { halign: "center", cellWidth: 12 },
+      5: { halign: "center", cellWidth: 14 },
+      6: { halign: "right", cellWidth: 22, fontStyle: "bold" },
+      7: { halign: "right", cellWidth: 18, fontStyle: "bold" },
+      11: { halign: "center", cellWidth: 22 },
+    },
+  });
+  finishReport(doc, identity);
   return new File([doc.output("blob")], "Swim Lane Coach_ranking.pdf", { type: "application/pdf" });
 }
 
@@ -187,30 +213,54 @@ export async function clubSummaryWorkbookFile(summary: ClubGeneralSummary) {
 }
 
 export function clubSummaryPdf(summary: ClubGeneralSummary, brand?: ReportBrand) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc, brand);
-  doc.setProperties({ title: `Resumen General del Club — ${summary.clubName}`, author: "Swim Lane Coach", creator: "Swim Lane Coach" });
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(`Resumen General del Club — ${summary.clubName} (${summary.clubCode})`, 14, 15);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(
-    `${summary.scopeLabel} · Atletas: ${summary.totals.athletes} (${summary.totals.femaleAthletes}F/${summary.totals.maleAthletes}M) · Marcas válidas: ${summary.totals.validResults}/${summary.totals.results} · Mejoras: ${summary.improvements.improvedCount}/${summary.improvements.comparableWithSeed} (${summary.improvements.improvementRatePct}%) · Medallas: ${summary.medalsAndPoints.gold}O/${summary.medalsAndPoints.silver}P/${summary.medalsAndPoints.bronze}B · Máx AQUA: ${summary.medalsAndPoints.peakAqua?.points ?? 0}`,
-    14,
-    22
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const identity = brand ?? neutralBrand(summary.clubName);
+  setReportTableBrand(doc, identity);
+  setProfessionalReportTheme(doc);
+
+  const headingY = reportHeading(
+    doc,
+    `Resumen General · ${summary.clubName} (${summary.clubCode})`,
+    summary.scopeLabel,
+    identity
+  );
+
+  const startY = reportMetrics(
+    doc,
+    [
+      { label: "Atletas (F / M)", value: `${summary.totals.athletes} (${summary.totals.femaleAthletes}/${summary.totals.maleAthletes})` },
+      { label: "Marcas válidas", value: `${summary.totals.validResults}/${summary.totals.results}` },
+      { label: "Mejoras vs siembra", value: `${summary.improvements.improvementRatePct}% (${summary.improvements.improvedCount})` },
+      { label: "Máx AQUA / Podios", value: `${summary.medalsAndPoints.peakAqua?.points ?? 0} · ${summary.medalsAndPoints.gold}O/${summary.medalsAndPoints.silver}P/${summary.medalsAndPoints.bronze}B` },
+    ],
+    headingY,
+    identity
   );
 
   autoTable(doc, {
-    startY: 27,
+    startY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     head: [["Categoría", "Atletas", "Nados", "Válidos", "Oro", "Plata", "Bronce", "Mejoras", "AQUA Prom."]],
     body: summary.byCategory.map((c) => [c.category, c.athletes, c.swims, c.validSwims, c.gold, c.silver, c.bronze, c.improvedCount, c.avgAqua]),
     styles: { fontSize: 8 },
+    columnStyles: {
+      1: { halign: "right" },
+      2: { halign: "right" },
+      3: { halign: "right" },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+      7: { halign: "right", fontStyle: "bold" },
+      8: { halign: "right", fontStyle: "bold" },
+    },
   });
 
-  const nextY = ((doc as any).lastAutoTable?.finalY ?? 60) + 6;
+  const nextY = ((doc as any).lastAutoTable?.finalY ?? 75) + 8;
   autoTable(doc, {
     startY: nextY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     head: [["Atleta", "Sexo", "Categoría", "Nados", "Válidos", "Mejoras", "Podios (O/P/B)", "Mejor AQUA", "Mejor Marca", "Representó a"]],
     body: summary.athletes.map((a) => [
       a.athleteName,
@@ -224,13 +274,17 @@ export function clubSummaryPdf(summary: ClubGeneralSummary, brand?: ReportBrand)
       a.bestEvent ? `${a.bestEvent} (${a.bestTime ?? "—"})` : "—",
       a.representedEntities.join(" · ") || summary.clubCode,
     ]),
-    styles: { fontSize: 8 },
+    styles: { fontSize: 7.8 },
+    columnStyles: {
+      1: { halign: "center", cellWidth: 13 },
+      3: { halign: "right", cellWidth: 15 },
+      4: { halign: "right", cellWidth: 16 },
+      5: { halign: "right", cellWidth: 17, fontStyle: "bold" },
+      6: { halign: "right", cellWidth: 24 },
+      7: { halign: "right", cellWidth: 22, fontStyle: "bold" },
+    },
   });
 
-  for (let p = 1; p <= doc.getNumberOfPages(); p++) {
-    doc.setPage(p);
-    doc.setFontSize(8);
-    doc.text("Swim Lane Coach · Resumen General del Club", 14, doc.internal.pageSize.getHeight() - 6);
-  }
+  finishReport(doc, identity);
   return new File([doc.output("blob")], `${summary.clubCode || "club"}_resumen_general.pdf`, { type: "application/pdf" });
 }

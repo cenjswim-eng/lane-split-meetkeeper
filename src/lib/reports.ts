@@ -2,7 +2,7 @@ import { reportHeading, reportMetrics, finishReport, reportPrint } from './repor
 import { attendanceSummary,attendanceStatus,trainingSessions,type AttendanceReport } from './attendance';
 import { jsPDF } from "jspdf";
 import { brandedTable as autoTable,setReportTableBrand,setProfessionalReportTheme } from './report-table-theme';
-import type { ReportBrand,ReportPrivacy } from './report-brand';
+import { neutralBrand, type ReportBrand, type ReportPrivacy } from './report-brand';
 import { formatTime, eventLabel, ageAtDec31, ageGroup } from "./swim";
 import { exportFilename } from "./file-delivery";
 import { buildTeamManagerRosterPdfData } from "./hytek/teamManagerRosterFormat";
@@ -30,36 +30,17 @@ export interface ReportRow {
   points: number | null;
 }
 
-function header(doc: jsPDF, title: string, subtitle: string) {
-  doc.setProperties({ title, author: "Swim Lane Coach", creator: "Swim Lane Coach" });
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.text(title, 14, 16);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(10);
-  doc.setTextColor(90);
-  doc.text(subtitle, 14, 23);
-  doc.setTextColor(0);
-}
-
-function brandedOutput(doc: jsPDF) {
-  for (let page = 1; page <= doc.getNumberOfPages(); page++) {
-    doc.setPage(page);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(90);
-    doc.textWithLink("Generado con Swim Lane Coach", 14, doc.internal.pageSize.getHeight() - 6, {url: "https://swimlanecoach.app/?utm_source=report&utm_medium=referral&utm_campaign=pdf"});
-  }
-  return doc.output("blob");
-}
-
 /** Official results sheet ("listado de marcas"). */
-export function resultsPdf(meetName: string, meta: string, rows: ReportRow[],brand?:ReportBrand) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc,brand);
-  header(doc, `Listado de marcas — ${meetName}`, meta);
+export function resultsPdf(meetName: string, meta: string, rows: ReportRow[], brand?: ReportBrand) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const identity = brand ?? neutralBrand();
+  setReportTableBrand(doc, identity);
+  setProfessionalReportTheme(doc);
+  const startY = reportHeading(doc, `Listado de marcas — ${meetName}`, meta, identity);
   autoTable(doc, {
-    startY: 28,
+    startY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     head: [["#", "Atleta", "Categoría", "G", "Prueba", "Tiempo", "Puesto", "Puntos AQUA", "Representó a (Evento)", "Club Base"]],
     body: rows.map((r, i) => [
       i + 1,
@@ -73,10 +54,17 @@ export function resultsPdf(meetName: string, meta: string, rows: ReportRow[],bra
       r.representedEntity ?? r.club,
       r.baseClub ?? r.club,
     ]),
-    styles: { fontSize: 8 },
-    headStyles: { fillColor: [12, 74, 110] },
+    styles: { fontSize: 7.8 },
+    columnStyles: {
+      0: { halign: "right", cellWidth: 11 },
+      3: { halign: "center", cellWidth: 10 },
+      5: { halign: "right", cellWidth: 22, fontStyle: "bold" },
+      6: { halign: "right", cellWidth: 15 },
+      7: { halign: "right", cellWidth: 20, fontStyle: "bold" },
+    },
   });
-  return new File([brandedOutput(doc)], exportFilename(meetName, "_marcas.pdf"), { type: "application/pdf" });
+  finishReport(doc, identity);
+  return new File([doc.output("blob")], exportFilename(meetName, "_marcas.pdf"), { type: "application/pdf" });
 }
 
 /** Pre-entry sheet ("pre-inscripciones") with seed times, ready to send. */
@@ -86,11 +74,15 @@ type ExtendedReportRow = ReportRow & {
 };
 
 export function entriesPdf(meetName: string, meta: string, rows: ExtendedReportRow[], brand?: ReportBrand) {
-  const doc = new jsPDF({ orientation: "landscape" });
-  setReportTableBrand(doc, brand);
-  header(doc, `Pre-inscripción — ${meetName}`, meta);
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const identity = brand ?? neutralBrand();
+  setReportTableBrand(doc, identity);
+  setProfessionalReportTheme(doc);
+  const startY = reportHeading(doc, `Pre-inscripción — ${meetName}`, meta, identity);
   autoTable(doc, {
-    startY: 28,
+    startY,
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     head: [["#", "Atleta", "ID", "Género", "Edad", "F. Nac.", "Club", "Prueba", "Tiempo"]],
     body: rows.map((r, i) => [
       i + 1,
@@ -103,10 +95,18 @@ export function entriesPdf(meetName: string, meta: string, rows: ExtendedReportR
       r.event,
       formatTime(r.seedMs),
     ]),
-    styles: { fontSize: 8 },
-    headStyles: { fillColor: [12, 74, 110] },
+    styles: { fontSize: 7.8 },
+    columnStyles: {
+      0: { halign: "right", cellWidth: 11 },
+      2: { halign: "right", cellWidth: 24 },
+      3: { halign: "center", cellWidth: 14 },
+      4: { halign: "right", cellWidth: 13 },
+      5: { halign: "center", cellWidth: 24 },
+      8: { halign: "right", cellWidth: 24, fontStyle: "bold" },
+    },
   });
-  return new File([brandedOutput(doc)], exportFilename(meetName, "_preinscripcion.pdf"), { type: "application/pdf" });
+  finishReport(doc, identity);
+  return new File([doc.output("blob")], exportFilename(meetName, "_preinscripcion.pdf"), { type: "application/pdf" });
 }
 
 export interface AthleteReportResult {
@@ -140,7 +140,7 @@ export function renderAttendanceSummaryBox(doc: jsPDF, athleteName: string, atte
     brand
   );
 
-  const primaryFill = brand?.primary ? (brand.primary as any) : [12, 74, 110];
+  const primaryFill = brand?.primary ? (brand.primary as any) : reportPrint.navy;
   const pctStr = summary.percentage == null ? "—" : `${summary.percentage}%`;
   const pctColor: [number, number, number] = (summary.percentage ?? 0) >= 80 ? [16, 120, 60] : (summary.percentage ?? 0) >= 60 ? [180, 100, 10] : [185, 28, 28];
 
@@ -222,10 +222,10 @@ export function renderAttendanceSummaryBox(doc: jsPDF, athleteName: string, atte
         }
       ],
       [
-        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-        { content: "Fecha", styles: { halign: 'center', cellWidth: 32, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-        { content: "Sesión", styles: { halign: 'center', cellWidth: 38, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-        { content: "Estado de Asistencia", styles: { halign: 'center', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } }
+        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+        { content: "Fecha", styles: { halign: 'center', cellWidth: 32, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+        { content: "Sesión", styles: { halign: 'center', cellWidth: 38, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+        { content: "Estado de Asistencia", styles: { halign: 'center', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } }
       ]
     ],
     body: attendance.rows.length > 0 ? attendance.rows.map((r, i) => [
@@ -304,11 +304,11 @@ export function renderAttendanceSummaryBox(doc: jsPDF, athleteName: string, atte
         }
       ],
       [
-        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Fecha", styles: { halign: 'center', cellWidth: 32, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Sesión", styles: { halign: 'center', cellWidth: 38, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Estado", styles: { halign: 'center', cellWidth: 42, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Detalle de la Incidencia / Observación", styles: { halign: 'left', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } }
+        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Fecha", styles: { halign: 'center', cellWidth: 32, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Sesión", styles: { halign: 'center', cellWidth: 38, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Estado", styles: { halign: 'center', cellWidth: 42, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Detalle de la Incidencia / Observación", styles: { halign: 'left', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } }
       ]
     ],
     body: incidentsBody as any,
@@ -362,7 +362,7 @@ export function dailyAttendancePdf(options: {
   const percentage = total ? Math.round((attended / total) * 100) : null;
   const pctStr = percentage == null ? "—" : `${percentage}%`;
 
-  const primaryFill = options.brand?.primary ? (options.brand.primary as any) : [12, 74, 110];
+  const primaryFill = options.brand?.primary ? (options.brand.primary as any) : reportPrint.navy;
   const pctColor: [number, number, number] = (percentage ?? 0) >= 80 ? [16, 120, 60] : (percentage ?? 0) >= 60 ? [180, 100, 10] : [185, 28, 28];
 
   const statusLabel = (st: string) => {
@@ -426,9 +426,9 @@ export function dailyAttendancePdf(options: {
         }
       ],
       [
-        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-        { content: "Atleta / Nadador", styles: { halign: 'left', cellWidth: 110, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } },
-        { content: "Estado de Asistencia", styles: { halign: 'center', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 8 } }
+        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+        { content: "Atleta / Nadador", styles: { halign: 'left', cellWidth: 110, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } },
+        { content: "Estado de Asistencia", styles: { halign: 'center', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 8 } }
       ]
     ],
     body: options.rows.length > 0 ? options.rows.map((r, i) => [
@@ -501,10 +501,10 @@ export function dailyAttendancePdf(options: {
         }
       ],
       [
-        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Atleta / Nadador", styles: { cellWidth: 70, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Estado", styles: { halign: 'center', cellWidth: 42, fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
-        { content: "Detalle de la Incidencia / Observación", styles: { halign: 'left', fillColor: [30, 41, 59], textColor: 255, fontStyle: 'bold', fontSize: 7.5 } }
+        { content: "#", styles: { halign: 'center', cellWidth: 14, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Atleta / Nadador", styles: { cellWidth: 70, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Estado", styles: { halign: 'center', cellWidth: 42, fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } },
+        { content: "Detalle de la Incidencia / Observación", styles: { halign: 'left', fillColor: reportPrint.navy, textColor: 255, fontStyle: 'bold', fontSize: 7.5 } }
       ]
     ],
     body: sessionIncidentsBody as any,
@@ -543,7 +543,7 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
     {label: 'Puntos de competencia', value: String(ranked.reduce((sum,r)=>sum+(r.points_scored??0),0))},
   ], headingY, brand);
 
-  const primaryFill = brand?.primary ? (brand.primary as any) : [12, 74, 110];
+  const primaryFill = brand?.primary ? (brand.primary as any) : reportPrint.navy;
 
   autoTable(doc, {
     startY: contentY,
@@ -631,6 +631,11 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
       head: [["Puntos por competencia", "Fecha", "Pruebas", "Puntos"]],
       body: [...meetPoints.map((m) => [m.name, m.date ?? "—", m.swims, m.points]), ["Total del periodo", "", meetPoints.reduce((n, m) => n + m.swims, 0), meetPoints.reduce((n, m) => n + m.points, 0)]],
       headStyles: { fillColor: primaryFill, fontStyle: "bold" },
+      columnStyles: {
+        1: { halign: "center", cellWidth: 28 },
+        2: { halign: "right", cellWidth: 24 },
+        3: { halign: "right", cellWidth: 26, fontStyle: "bold" },
+      },
       styles: { fontSize: 8, cellPadding: 2 }
     });
     doc.setFontSize(7.5);
@@ -645,6 +650,17 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
     head: [["Fecha", "Competencia", "Prueba", "Piscina", "Ronda", "Sembrado", "Final", "Puesto", "AQUA", "Puntos", "Anterior (fecha)", "Variación", "Mejora %", "Mínima", "Diferencia con mínima"]],
     body: sorted.map((r) => [r.meets?.start_date ?? "—", r.meets?.name ?? "—", r.events ? eventLabel(r.events.distance,r.events.stroke) : "—", r.course ?? "—", r.round ?? "F", formatTime(r.seed_time_ms), r.is_dq ? "DQ" : formatTime(r.final_time_ms), r.place ?? "—", r.aqua_points ?? "—", r.points_scored ?? "—", ...comparisonCells(r), ...minimumCells(r)]),
     headStyles: { fillColor: primaryFill, fontStyle: "bold" },
+    columnStyles: {
+      3: { halign: "center" },
+      4: { halign: "center" },
+      5: { halign: "right" },
+      6: { halign: "right", fontStyle: "bold" },
+      7: { halign: "right" },
+      8: { halign: "right" },
+      9: { halign: "right" },
+      12: { halign: "right" },
+      13: { halign: "right" },
+    },
     styles: { fontSize: 6.8, cellPadding: 1.5 }
   });
 
@@ -655,6 +671,12 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
     head: [["Fecha", "Prueba", "Distancia", "Acumulado", "Parcial"]],
     body: splits,
     headStyles: { fillColor: primaryFill, fontStyle: "bold" },
+    columnStyles: {
+      0: { halign: "center", cellWidth: 28 },
+      2: { halign: "right", cellWidth: 26 },
+      3: { halign: "right", cellWidth: 28, fontStyle: "bold" },
+      4: { halign: "right", cellWidth: 28 },
+    },
     styles: { fontSize: 8, cellPadding: 2 }
   });
   if (attendance) {

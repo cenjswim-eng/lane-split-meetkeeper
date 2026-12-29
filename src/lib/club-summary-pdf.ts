@@ -109,6 +109,15 @@ export function buildClubSummaryDirectoryPdf(params: {
       categoryRows.length > 0
         ? categoryRows
         : [["—", "Sin atletas activos registrados en el club.", "—", "—", "—", "—", "—"]],
+    columnStyles: {
+      0: { cellWidth: 36, fontStyle: "bold" },
+      1: { cellWidth: "auto" },
+      2: { cellWidth: 16, halign: "center" },
+      3: { cellWidth: 24, halign: "right" },
+      4: { cellWidth: 36, halign: "right" },
+      5: { cellWidth: 30, halign: "right", fontStyle: "bold" },
+      6: { cellWidth: 22, halign: "right", fontStyle: "bold" },
+    },
   });
 
   // 2. Resumen de competencias del club
@@ -116,7 +125,7 @@ export function buildClubSummaryDirectoryPdf(params: {
   let meetsStartY = afterCatY + 10;
   if (meetsStartY > doc.internal.pageSize.getHeight() - 45) {
     doc.addPage();
-    meetsStartY = 22;
+    meetsStartY = 28;
   }
 
   brandedTable(doc, {
@@ -135,6 +144,14 @@ export function buildClubSummaryDirectoryPdf(params: {
             String(m.swimsCount ?? 0),
           ])
         : [["—", "Sin competencias registradas", "—", "—", "—", "0"]],
+    columnStyles: {
+      0: { cellWidth: 14, halign: "right" },
+      1: { cellWidth: "auto", fontStyle: "bold" },
+      2: { cellWidth: 28, halign: "center" },
+      3: { cellWidth: 55 },
+      4: { cellWidth: 22, halign: "center" },
+      5: { cellWidth: 34, halign: "right", fontStyle: "bold" },
+    },
   });
 
   finishReport(doc, identity);

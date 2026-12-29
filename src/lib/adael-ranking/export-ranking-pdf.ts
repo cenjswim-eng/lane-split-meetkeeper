@@ -36,12 +36,12 @@ export function generateAdaelRankingPdf({
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // 1. Encabezado Oficial ADAEL Lara
-  doc.setFillColor(30, 58, 138); // Azul institucional #1E3A8A
+  // 1. Encabezado Oficial ADAEL Lara (Azul Piscina Profundo + Azul Carril)
+  doc.setFillColor(6, 26, 51); // #061A33
   doc.rect(0, 0, pageWidth, 24, 'F');
 
-  // Acento dorado inferior
-  doc.setFillColor(217, 119, 6); // Ámbar dorado #D97706
+  // Acento Azul Carril inferior
+  doc.setFillColor(0, 87, 255); // #0057FF
   doc.rect(0, 24, pageWidth, 2, 'F');
 
   // Textos del encabezado
@@ -130,34 +130,36 @@ export function generateAdaelRankingPdf({
     body,
     startY,
     theme: 'grid',
+    showHead: 'everyPage',
+    rowPageBreak: 'avoid',
     margin: { left: 14, right: 14, bottom: 25 },
     styles: {
       font: 'helvetica',
       fontSize: 8.5,
       cellPadding: 2.2,
-      textColor: [31, 41, 55],
-      lineColor: [229, 231, 235],
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
       lineWidth: 0.1,
     },
     headStyles: {
-      fillColor: [30, 58, 138],
+      fillColor: [6, 26, 51],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
       halign: 'center',
     },
     alternateRowStyles: {
-      fillColor: [249, 250, 251],
+      fillColor: [248, 250, 252],
     },
     columnStyles: {
-      0: { halign: 'center', fontStyle: 'bold', cellWidth: 14 },
-      1: { halign: 'center', fontStyle: 'bold', cellWidth: 22 },
-      2: { halign: 'center', cellWidth: 22 },
+      0: { halign: 'right', fontStyle: 'bold', cellWidth: 14 },
+      1: { halign: 'right', fontStyle: 'bold', cellWidth: 22 },
+      2: { halign: 'right', cellWidth: 22 },
       3: { fontStyle: 'bold', cellWidth: 55 },
-      4: { halign: 'center', cellWidth: 18 },
+      4: { halign: 'right', cellWidth: 18 },
       5: { halign: 'center', fontStyle: 'bold', cellWidth: 20 },
       6: { cellWidth: 'auto' },
       7: { halign: 'center', cellWidth: 22 },
-      8: { halign: 'center', cellWidth: 28 },
+      8: { halign: 'right', cellWidth: 28 },
     },
     didParseCell: (data) => {
       // Estilo de podio para las 3 primeras filas del ranking
