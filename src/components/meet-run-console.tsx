@@ -424,18 +424,19 @@ export function MeetRunConsole(){
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 border-y py-4">
+          <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 py-4">
             <Button
               variant="outline"
               size="icon"
               aria-label="Serie anterior"
+              className="touch-target-pool min-h-[48px] min-w-[48px] lg:min-h-9 lg:min-w-9"
               disabled={heats.indexOf(heat) <= 0}
               onClick={() => navigate(() => setHeat(heats[heats.indexOf(heat) - 1] ?? 1))}
             >
               <ChevronLeft />
             </Button>
             <Select value={String(heat)} onValueChange={(v) => navigate(() => setHeat(Number(v)))}>
-              <SelectTrigger aria-label="Serie" className="w-32">
+              <SelectTrigger aria-label="Serie" className="min-h-[48px] w-32 bg-white font-semibold text-slate-950 lg:min-h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -450,13 +451,14 @@ export function MeetRunConsole(){
               variant="outline"
               size="icon"
               aria-label="Serie siguiente"
+              className="touch-target-pool min-h-[48px] min-w-[48px] lg:min-h-9 lg:min-w-9"
               disabled={heats.indexOf(heat) < 0 || heats.indexOf(heat) >= heats.length - 1}
               onClick={() => navigate(() => setHeat(heats[heats.indexOf(heat) + 1] ?? 1))}
             >
               <ChevronRight />
             </Button>
             <Select value={round} onValueChange={(v) => navigate(() => setRound(v))}>
-              <SelectTrigger aria-label="Ronda" className="w-40">
+              <SelectTrigger aria-label="Ronda" className="min-h-[48px] w-40 bg-white font-semibold text-slate-950 lg:min-h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -469,37 +471,39 @@ export function MeetRunConsole(){
                 )}
               </SelectContent>
             </Select>
-            <span className="time ml-auto text-3xl font-semibold">{formatTime(elapsed)}</span>
-            <Button
-              disabled={running || !entries.length}
-              onClick={() => {
-                start.current = performance.now();
-                setElapsed(0);
-                setRunning(true);
-              }}
-            >
-              <Play /> Iniciar
-            </Button>
-            <Button
-              variant="outline"
-              aria-label="Detener cronómetro"
-              disabled={!running}
-              onClick={() => {
-                setElapsed(clockMs());
-                setRunning(false);
-              }}
-            >
-              <Square />
-            </Button>
-            <Button variant="outline" aria-label="Reiniciar cronómetro" disabled={running} onClick={() => setElapsed(0)}>
-              <RotateCcw />
-            </Button>
+            <span className="time ml-auto text-3xl font-bold text-slate-950 lg:text-3xl">{formatTime(elapsed)}</span>
+            <div className="hidden items-center gap-2 lg:flex">
+              <Button
+                disabled={running || !entries.length}
+                onClick={() => {
+                  start.current = performance.now();
+                  setElapsed(0);
+                  setRunning(true);
+                }}
+              >
+                <Play /> Iniciar
+              </Button>
+              <Button
+                variant="outline"
+                aria-label="Detener cronómetro"
+                disabled={!running}
+                onClick={() => {
+                  setElapsed(clockMs());
+                  setRunning(false);
+                }}
+              >
+                <Square />
+              </Button>
+              <Button variant="outline" aria-label="Reiniciar cronómetro" disabled={running} onClick={() => setElapsed(0)}>
+                <RotateCcw />
+              </Button>
+            </div>
           </div>
 
-          {dirty && <p className="text-sm text-primary">Tiempos sin guardar</p>}
-          {!entries.length && <p className="py-8 text-muted-foreground">Esta serie no tiene inscripciones sembradas.</p>}
+          {dirty && <p className="text-sm font-semibold text-[#0057FF]">Tiempos pendientes por guardar</p>}
+          {!entries.length && <p className="py-8 text-slate-600">Esta serie no tiene inscripciones sembradas.</p>}
 
-          <div className="grid gap-3 xl:grid-cols-2">
+          <div className="grid gap-3.5 pb-40 xl:grid-cols-2 lg:pb-0">
             {entries.map((e) => {
               const v = laneValue(e.id);
               let ms: number | null = null;
@@ -521,18 +525,24 @@ export function MeetRunConsole(){
                 ).at(0)?.final_time_ms ?? null;
               const delta = v.status === 'OK' ? personalBestDelta(ms, pb) : null;
               return (
-                <section key={e.id} className="rounded-lg border bg-card p-4">
+                <section key={e.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
                   <div className="flex items-start gap-3">
-                    <span className="time text-3xl text-primary">{e.savedLane}</span>
+                    <span className="time flex size-11 shrink-0 items-center justify-center rounded-lg border border-[#0EA5E9]/40 bg-[#E8F3FC] text-2xl font-bold text-[#0057FF]">
+                      {e.savedLane}
+                    </span>
                     <div className="min-w-0 flex-1">
-                      <h2 className="break-words font-semibold">{e.name}</h2>
-                      <p className="text-xs text-muted-foreground">
+                      <h2 className="break-words text-base font-bold text-slate-950">{e.name}</h2>
+                      <p className="time mt-0.5 text-xs font-medium text-slate-600">
                         {e.club} · {e.age ?? '—'} años · Siembra {formatTime(e.savedTimeMs ?? e.seedTimeMs)}
                       </p>
                     </div>
-                    {delta && <span className="text-xs font-semibold text-primary">{delta}</span>}
+                    {delta && (
+                      <span className="time rounded-md bg-[#E8F3FC] px-2 py-1 text-xs font-bold text-[#0057FF]">
+                        {delta}
+                      </span>
+                    )}
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className="mt-4 grid gap-2 sm:flex sm:flex-wrap">
                     <Input
                       aria-label={`Tiempo carril ${e.savedLane}`}
                       inputMode="decimal"
@@ -547,21 +557,29 @@ export function MeetRunConsole(){
                           toast.error((x as Error).message);
                         }
                       }}
-                      className="time min-w-0 flex-1 text-lg"
+                      className="time min-h-[52px] min-w-0 flex-1 border-slate-300 bg-slate-50 text-xl font-bold text-slate-950 lg:min-h-[40px] lg:text-lg"
                     />
-                    <Button
-                      variant="outline"
-                      disabled={!running || busy}
-                      aria-label={`Final carril ${e.savedLane}`}
-                      onClick={() => update(e.id, { text: formatTime(clockMs()) })}
-                    >
-                      <Flag /> Final
-                    </Button>
-                    {
+                    <div className="grid grid-cols-2 gap-2 sm:flex">
                       <Button
+                        type="button"
+                        variant={running ? 'default' : 'outline'}
+                        disabled={!running || busy}
+                        aria-label={`Final carril ${e.savedLane}`}
+                        className="touch-target-pool min-h-[52px] px-4 text-sm font-bold active:scale-95 lg:min-h-9"
+                        onClick={() => update(e.id, { text: formatTime(clockMs()) })}
+                      >
+                        <Flag className="size-4" /> Final
+                      </Button>
+                      <Button
+                        type="button"
                         variant="outline"
                         disabled={!running || busy || (v.splits.at(-1)?.distance ?? 0) >= (event?.distance ?? 0)}
                         aria-label={`Parcial carril ${e.savedLane}`}
+                        className={`touch-target-pool min-h-[52px] px-4 text-sm font-bold active:scale-95 lg:min-h-9 ${
+                          running
+                            ? 'border-[#0057FF] bg-[#E8F3FC] text-[#0057FF] hover:bg-[#0057FF] hover:text-white'
+                            : ''
+                        }`}
                         onClick={() => {
                           const distance =
                             (v.splits.at(-1)?.distance ?? 0) +
@@ -570,17 +588,24 @@ export function MeetRunConsole(){
                             update(e.id, { splits: [...v.splits, { distance, timeMs: clockMs() }] });
                         }}
                       >
-                        <Timer /> Parcial
+                        <Timer className="size-4" /> Parcial
                       </Button>
-                    }
+                    </div>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {(['OK', 'DQ', 'NS', 'EXH'] as const).map((s) => (
                       <Button
                         key={s}
                         size="sm"
-                        variant={v.status === s ? 'secondary' : 'ghost'}
+                        variant={v.status === s ? 'default' : 'outline'}
                         disabled={busy}
+                        className={`touch-target-pool min-h-[48px] min-w-[54px] font-bold active:scale-95 lg:min-h-8 ${
+                          v.status === s
+                            ? s === 'DQ' || s === 'NS'
+                              ? 'bg-red-600 text-white hover:bg-red-700'
+                              : 'bg-[#061A33] text-white hover:bg-[#0B2A52]'
+                            : 'border-slate-300 bg-white text-slate-950'
+                        }`}
                         onClick={() => update(e.id, { status: s })}
                       >
                         {s}
@@ -589,7 +614,7 @@ export function MeetRunConsole(){
                     <Button
                       size="sm"
                       variant="outline"
-                      className="text-xs h-8 text-rose-600 hover:bg-rose-50 border-rose-200"
+                      className="touch-target-pool min-h-[48px] border-red-200 bg-red-50/70 text-xs font-semibold text-red-700 hover:bg-red-100 active:scale-95 lg:min-h-8"
                       disabled={busy}
                       onClick={() => handleQuickScratch(e.id, e.name)}
                     >
@@ -602,7 +627,7 @@ export function MeetRunConsole(){
                         value={dqReasons.some((r) => r.code === v.dqCode) ? v.dqCode : 'OTHER'}
                         onValueChange={(code) => update(e.id, { dqCode: code })}
                       >
-                        <SelectTrigger aria-label={`Infracción carril ${e.savedLane}`}>
+                        <SelectTrigger aria-label={`Infracción carril ${e.savedLane}`} className="min-h-[48px]">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -618,33 +643,107 @@ export function MeetRunConsole(){
                       <Input
                         aria-label={`Código juez carril ${e.savedLane}`}
                         placeholder="Código oficial del juez"
+                        className="min-h-[48px]"
                         value={v.dqCode}
                         onChange={(x) => update(e.id, { dqCode: x.target.value })}
                       />
                     </div>
                   )}
-                  {v.splits.map((s, i) => (
-                    <div key={i} className="mt-2 flex items-center justify-between gap-2 text-xs">
-                      <span>
-                        {s.distance} m · {formatTime(s.timeMs)}
-                      </span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => update(e.id, { splits: v.splits.filter((_, j) => j !== i) })}
-                      >
-                        Quitar
-                      </Button>
+                  {v.splits.length > 0 && (
+                    <div className="mt-3 max-h-32 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200/80 bg-slate-50 p-2">
+                      {v.splits.map((s, i) => (
+                        <div key={i} className="flex items-center justify-between gap-2 text-xs text-slate-900">
+                          <span className="time font-bold">
+                            {s.distance} m · {formatTime(s.timeMs)}
+                          </span>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="touch-target-pool min-h-[36px] text-xs text-slate-600"
+                            onClick={() => update(e.id, { splits: v.splits.filter((_, j) => j !== i) })}
+                          >
+                            Quitar
+                          </Button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </section>
               );
             })}
           </div>
-          <Button disabled={busy || !entries.length || running} onClick={() => void save()}>
+
+          <Button className="hidden lg:inline-flex" disabled={busy || !entries.length || running} onClick={() => void save()}>
             <Save />
             {busy ? 'Guardando…' : 'Guardar serie y clasificar'}
           </Button>
+
+          {/* Panel fijo inferior en zona del pulgar para operación móvil en piscina */}
+          <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-3 shadow-lg backdrop-blur lg:hidden">
+            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-block size-2.5 rounded-full ${running ? 'animate-pulse bg-[#0057FF]' : 'bg-slate-400'}`}
+                  aria-hidden="true"
+                />
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                  {running ? 'Cronómetro activo' : `Serie ${heat}`}
+                </span>
+              </div>
+              <span className="time text-3xl font-bold tracking-tight text-slate-950">{formatTime(elapsed)}</span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-2">
+              <Button
+                type="button"
+                disabled={running || !entries.length}
+                className="touch-target-pool col-span-2 min-h-[54px] bg-[#0057FF] text-sm font-bold text-white hover:bg-[#0B63CE] active:scale-95"
+                onClick={() => {
+                  start.current = performance.now();
+                  setElapsed(0);
+                  setRunning(true);
+                }}
+              >
+                <Play className="size-4" /> Iniciar
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Detener cronómetro móvil"
+                disabled={!running}
+                className={`touch-target-pool min-h-[54px] text-xs font-bold active:scale-95 ${
+                  running ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'border-slate-300 text-slate-950'
+                }`}
+                onClick={() => {
+                  setElapsed(clockMs());
+                  setRunning(false);
+                }}
+              >
+                <Square className="size-4" />
+                <span className="sr-only sm:not-sr-only">Detener</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label="Reiniciar cronómetro móvil"
+                disabled={running}
+                className="touch-target-pool min-h-[54px] border-slate-300 text-xs font-bold text-slate-950 active:scale-95"
+                onClick={() => setElapsed(0)}
+              >
+                <RotateCcw className="size-4" />
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              disabled={busy || !entries.length || running}
+              onClick={() => void save()}
+              className="touch-target-pool mt-2 min-h-[50px] w-full bg-[#061A33] text-sm font-bold text-white hover:bg-[#0B2A52] active:scale-95"
+            >
+              <Save className="size-4" />
+              {busy ? 'Guardando…' : 'Guardar serie y clasificar'}
+            </Button>
+          </div>
         </TabsContent>
 
         <TabsContent value="tech_desk">

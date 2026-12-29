@@ -312,7 +312,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         {items
           .filter((i) => ["/dashboard", "/athletes", "/attendance", "/rankings"].includes(i.to))
           .map(({ to, label, icon: Icon }) => (
-            <Button key={to} asChild variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-[#475569]">
+            <Button key={to} asChild variant="ghost" className="touch-target-pool min-h-[50px] flex-col gap-1 px-1 text-[10px] font-medium text-[#475569] active:scale-95">
               <Link to={to} activeProps={{ className: "bg-[#E8F3FC] font-semibold text-[#0057FF]" }}>
                 <Icon className="size-5 shrink-0" />
                 <span className="max-w-full truncate">
@@ -329,7 +329,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           ))}
         <Dialog open={more} onOpenChange={setMore}>
           <DialogTrigger asChild>
-            <Button variant="ghost" className="min-h-[48px] flex-col gap-1 px-1 text-[10px] text-muted-foreground">
+            <Button variant="ghost" className="touch-target-pool min-h-[50px] flex-col gap-1 px-1 text-[10px] font-medium text-[#475569] active:scale-95">
               <MoreHorizontal className="size-5" />
               Más
             </Button>

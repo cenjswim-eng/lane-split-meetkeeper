@@ -6,6 +6,10 @@ import {
   ArrowRight,
   CalendarCheck,
   CalendarDays,
+  Check,
+  CheckCheck,
+  Clock,
+  FileCheck2,
   FileText,
   LayoutDashboard,
   LockKeyhole,
@@ -18,6 +22,7 @@ import {
   Trash2,
   Users,
   Waves,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -71,13 +76,6 @@ const ATTENDANCE_LABELS: Record<DemoAttendanceStatus, string> = {
   late: "Tarde",
   absent: "Ausente",
   excused: "Justif.",
-};
-
-const ATTENDANCE_SHORT: Record<DemoAttendanceStatus, string> = {
-  present: "P",
-  late: "T",
-  absent: "A",
-  excused: "J",
 };
 
 const plansUrl = `https://wa.me/584128503939?text=${encodeURIComponent(
@@ -212,7 +210,7 @@ function PublicDemo() {
         onClick={() => selectView(id)}
         className={
           mobile
-            ? `min-h-[48px] min-w-0 flex-col gap-1 px-1 text-[10px] ${
+            ? `touch-target-pool min-h-[50px] min-w-0 flex-col gap-1 px-1 text-[10px] active:scale-95 ${
                 view === id ? "bg-[#E8F3FC] font-semibold text-[#0057FF]" : "text-[#475569]"
               }`
             : `h-10 w-full justify-start gap-3 px-3 text-xs ${
@@ -429,7 +427,7 @@ function PublicDemo() {
           )}
 
           {view === "attendance" && (
-            <section className="space-y-4">
+            <section className="space-y-4 pb-20 lg:pb-0">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   ["Presentes", attendanceCounts.present],
@@ -437,39 +435,68 @@ function PublicDemo() {
                   ["Ausentes", attendanceCounts.absent],
                   ["Justificados", attendanceCounts.excused],
                 ].map(([label, n]) => (
-                  <div key={label} className="rounded-lg border bg-card p-3">
-                    <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="font-mono text-2xl font-bold">{n}</p>
+                  <div key={label} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
+                    <p className="text-xs font-medium text-slate-600">{label}</p>
+                    <p className="time mt-1 text-2xl font-bold text-slate-950">{n}</p>
                   </div>
                 ))}
               </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  className="min-h-[44px]"
-                  onClick={() => simulateSaveAttempt("Guardar asistencia de prueba")}
-                >
-                  <Save className="size-4" />
-                  Guardar asistencia (Simulado)
-                </Button>
+
+              {/* Encabezado sticky móvil con contador tabular y acción rápida */}
+              <div className="sticky top-12 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xs backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+                <div className="flex items-center gap-3">
+                  <span className="time text-lg font-bold text-slate-950">
+                    {attendanceCounts.present + attendanceCounts.late} / {activeDemoAthletes.length}
+                  </span>
+                  <span className="text-xs font-medium text-slate-600">asistieron (Demo)</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="touch-target-pool min-h-[48px] font-semibold active:scale-95"
+                    onClick={() => {
+                      setAttendanceRows((prev) => prev.map((row) => ({ ...row, status: "present" })));
+                      toast.success("Todos marcados como Presentes (simulado en Demo)");
+                    }}
+                  >
+                    <CheckCheck className="size-4 text-[#0057FF]" />
+                    Todos presentes
+                  </Button>
+                  <Button
+                    className="hidden min-h-[48px] lg:inline-flex"
+                    onClick={() => simulateSaveAttempt("Guardar asistencia de prueba")}
+                  >
+                    <Save className="size-4" />
+                    Guardar asistencia (Simulado)
+                  </Button>
+                </div>
               </div>
-              <div className="space-y-2.5">
+
+              <div className="space-y-3">
                 {activeDemoAthletes.map((a) => {
                   const rec = attendanceRows.find((r) => r.athleteId === a.id);
                   const currentStatus = rec?.status ?? "present";
+                  const demoBtns = [
+                    { st: "present" as const, short: "Pres.", full: "Presente", icon: Check, activeCls: "border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700" },
+                    { st: "late" as const, short: "Tarde", full: "Tarde", icon: Clock, activeCls: "border-amber-600 bg-amber-500 text-slate-950 hover:bg-amber-600" },
+                    { st: "absent" as const, short: "Aus.", full: "Ausente", icon: X, activeCls: "border-red-700 bg-red-600 text-white hover:bg-red-700" },
+                    { st: "excused" as const, short: "Just.", full: "Justif.", icon: FileCheck2, activeCls: "border-[#0057FF] bg-[#0057FF] text-white hover:bg-[#0B63CE]" },
+                  ];
                   return (
                     <div
                       key={a.id}
-                      className="rounded-xl border bg-card p-3.5 space-y-2.5 md:flex md:items-center md:justify-between md:space-y-0"
+                      className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs md:flex md:items-center md:justify-between md:space-y-0"
                     >
                       <div>
-                        <p className="font-semibold">{a.name}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-base font-bold text-slate-950">{a.name}</p>
+                        <p className="mt-0.5 text-xs font-medium text-slate-600">
                           Estado actual: {ATTENDANCE_LABELS[currentStatus]}
                           {rec?.notes ? ` · ${rec.notes}` : ""}
                         </p>
                       </div>
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {(["present", "late", "absent", "excused"] as const).map((st) => {
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                        {demoBtns.map(({ st, short, full, icon: Icon, activeCls }) => {
                           const active = currentStatus === st;
                           return (
                             <Button
@@ -477,10 +504,13 @@ function PublicDemo() {
                               type="button"
                               variant={active ? "default" : "outline"}
                               onClick={() => updateDemoAttendance(a.id, st)}
-                              className="min-h-[44px] min-w-[44px] px-2 text-xs font-semibold"
+                              className={`touch-target-pool min-h-[52px] min-w-[48px] px-2.5 text-xs font-bold transition-transform active:scale-95 ${
+                                active ? activeCls : "border-slate-300 bg-slate-50 text-slate-950 hover:bg-[#E8F3FC]"
+                              }`}
                             >
-                              <span className="sm:hidden">{ATTENDANCE_SHORT[st]}</span>
-                              <span className="hidden sm:inline">{ATTENDANCE_LABELS[st]}</span>
+                              <Icon className="size-4 shrink-0" />
+                              <span className="sm:hidden">{short}</span>
+                              <span className="hidden sm:inline">{full}</span>
                             </Button>
                           );
                         })}
@@ -488,6 +518,17 @@ function PublicDemo() {
                     </div>
                   );
                 })}
+              </div>
+
+              {/* Barra inferior fija móvil en /demo */}
+              <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-2.5 shadow-md backdrop-blur lg:hidden">
+                <Button
+                  className="touch-target-pool min-h-[52px] w-full bg-[#061A33] text-sm font-bold text-white hover:bg-[#0B2A52] active:scale-95"
+                  onClick={() => simulateSaveAttempt("Guardar asistencia de prueba")}
+                >
+                  <Save className="size-4" />
+                  Guardar lista (Modo Demo)
+                </Button>
               </div>
             </section>
           )}

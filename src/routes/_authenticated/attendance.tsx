@@ -2,7 +2,7 @@ import { AttendanceExport } from '@/components/attendance-export';
 import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Save, CheckCheck } from 'lucide-react';
+import { Save, CheckCheck, Check, Clock, X, FileCheck2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -39,12 +39,13 @@ const STATUS_BUTTONS: ReadonlyArray<{
   key: AttendanceRow['status'];
   shortLabel: string;
   fullLabel: string;
+  icon: typeof Check;
   activeClass: string;
 }> = [
-  { key: 'present', shortLabel: 'P', fullLabel: 'Presente', activeClass: 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700' },
-  { key: 'late', shortLabel: 'T', fullLabel: 'Tarde', activeClass: 'border-amber-500 bg-amber-500 text-white hover:bg-amber-600' },
-  { key: 'absent', shortLabel: 'A', fullLabel: 'Ausente', activeClass: 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90' },
-  { key: 'excused', shortLabel: 'J', fullLabel: 'Justif.', activeClass: 'border-sky-600 bg-sky-600 text-white hover:bg-sky-700' },
+  { key: 'present', shortLabel: 'Pres.', fullLabel: 'Presente', icon: Check, activeClass: 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700' },
+  { key: 'late', shortLabel: 'Tarde', fullLabel: 'Tarde', icon: Clock, activeClass: 'border-amber-600 bg-amber-500 text-slate-950 hover:bg-amber-600' },
+  { key: 'absent', shortLabel: 'Aus.', fullLabel: 'Ausente', icon: X, activeClass: 'border-red-700 bg-red-600 text-white hover:bg-red-700' },
+  { key: 'excused', shortLabel: 'Just.', fullLabel: 'Justif.', icon: FileCheck2, activeClass: 'border-[#0057FF] bg-[#0057FF] text-white hover:bg-[#0B63CE]' },
 ];
 
 function Attendance() {
@@ -126,7 +127,7 @@ function Attendance() {
           />
         </label>
       </div>
-      <AttendanceSheet key={`${date}-${session}`} date={date} session={session} club={club} search={search} />
+      <AttendanceSheet key={`${date}-${session}`} date={date} session={session} onSessionChange={setSession} club={club} search={search} />
     </div>
   );
 }
@@ -134,11 +135,13 @@ function Attendance() {
 function AttendanceSheet({
   date,
   session,
+  onSessionChange,
   club,
   search,
 }: {
   date: string;
   session: AttendanceRow['session'];
+  onSessionChange: (next: AttendanceRow['session']) => void;
   club: string;
   search: string;
 }) {
@@ -259,33 +262,80 @@ function AttendanceSheet({
         </span>
       </div>
 
-      {/* Lista responsiva de tarjetas táctiles (botones >= 44x44px para borde de piscina) */}
-      <div className="space-y-2.5">
+      {/* Encabezado compacto sticky en móvil: selector rápido, contador tabular y Todos Presentes */}
+      <div className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xs backdrop-blur lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            {Object.entries(trainingSessions).map(([key, label]) => (
+              <Button
+                key={key}
+                type="button"
+                size="sm"
+                variant={session === key ? 'default' : 'outline'}
+                onClick={() => onSessionChange(key as AttendanceRow['session'])}
+                className="touch-target-pool min-h-[48px] px-3 text-xs font-semibold active:scale-95"
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <div className="text-right">
+            <span className="time block text-lg font-bold text-slate-950">
+              {summary.total} / {rows.length}
+            </span>
+            <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-600">
+              registrados
+            </span>
+          </div>
+        </div>
+        {canEdit && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={busy || !rows.length}
+            onClick={() => {
+              setChanges((prev) => ({
+                ...prev,
+                ...Object.fromEntries(rows.map((a) => [a.id, { ...value(a.id), status: 'present' as const }])),
+              }));
+              toast.info(`${rows.length} nadadores marcados como Presentes. Pulsa Guardar abajo.`);
+            }}
+            className="touch-target-pool mt-2.5 min-h-[48px] w-full text-xs font-semibold active:scale-95"
+          >
+            <CheckCheck className="size-4 text-[#0057FF]" />
+            Marcar todos presentes ({rows.length})
+          </Button>
+        )}
+      </div>
+
+      {/* Lista responsiva de tarjetas táctiles (>= 52px para uso bajo sol y con una mano) */}
+      <div className="space-y-3 pb-20 lg:pb-0">
         {rows.map((a) => {
           const v = value(a.id);
           return (
             <div
               key={a.id}
-              className="rounded-xl border bg-card p-3.5 space-y-3 md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center md:gap-4 md:space-y-0"
+              className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center md:gap-4 md:space-y-0"
             >
               <div className="min-w-0">
-                <p className="break-words font-semibold text-foreground">
+                <p className="break-words text-base font-bold text-slate-950">
                   {a.last_name}, {a.first_name}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs font-medium text-slate-600">
                   {roster.clubs.find((c) => c.id === a.club_id)?.name ?? 'Sin club'}
                   {!a.is_active ? ' · Inactivo' : ''}
-                  {v.status ? ` · ${attendanceStatus[v.status]}` : ' · Sin registrar'}
+                  {v.status ? ` · ${attendanceStatus[v.status]}` : ' · Pendiente'}
                 </p>
               </div>
 
               <div
                 role="group"
                 aria-label={`Asistencia de ${a.first_name} ${a.last_name}`}
-                className="grid grid-cols-4 gap-1.5"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
               >
                 {STATUS_BUTTONS.map((btn) => {
                   const selected = v.status === btn.key;
+                  const Icon = btn.icon;
                   return (
                     <Button
                       key={btn.key}
@@ -299,12 +349,13 @@ function AttendanceSheet({
                           ...prev,
                           [a.id]: { ...v, status: btn.key },
                         }));
-                        toast.success(`${a.first_name}: ${btn.fullLabel}`, { duration: 1400 });
+                        toast.success(`${a.first_name}: ${btn.fullLabel}`, { duration: 1200 });
                       }}
-                      className={`min-h-[44px] min-w-[44px] px-2 text-xs font-semibold ${
-                        selected ? btn.activeClass : ''
+                      className={`touch-target-pool min-h-[52px] min-w-[48px] px-2.5 text-xs font-bold transition-transform active:scale-95 ${
+                        selected ? btn.activeClass : 'border-slate-300 bg-slate-50 text-slate-950 hover:bg-[#E8F3FC]'
                       }`}
                     >
+                      <Icon className="size-4 shrink-0" />
                       <span className="sm:hidden">{btn.shortLabel}</span>
                       <span className="hidden sm:inline">{btn.fullLabel}</span>
                     </Button>
@@ -317,7 +368,7 @@ function AttendanceSheet({
                 aria-label={`Observación de ${a.first_name} ${a.last_name}`}
                 maxLength={500}
                 placeholder="Observación"
-                className="min-h-[44px]"
+                className="min-h-[48px] bg-slate-50/70 text-slate-950"
                 value={v.notes}
                 onChange={(e) =>
                   setChanges((prev) => ({
@@ -330,22 +381,26 @@ function AttendanceSheet({
           );
         })}
         {!rows.length && (
-          <p className="rounded-lg border border-dashed py-10 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-sm text-slate-600">
             No hay nadadores con estos filtros.
           </p>
         )}
       </div>
 
-      {/* Barra flotante rápida en móvil cuando hay cambios pendientes */}
-      {canEdit && pending.length > 0 && (
-        <div className="sticky bottom-20 z-20 rounded-xl border border-primary/40 bg-background/95 p-3 shadow-lg backdrop-blur lg:hidden">
+      {/* Barra fija inferior ergonómica para guardar en móvil (encima del Bottom Nav y Safe Area) */}
+      {canEdit && (
+        <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-2.5 shadow-md backdrop-blur lg:hidden">
           <Button
-            className="min-h-[46px] w-full font-semibold"
-            disabled={busy}
+            className="touch-target-pool min-h-[52px] w-full bg-[#061A33] text-sm font-bold text-white hover:bg-[#0B2A52] active:scale-95"
+            disabled={busy || !pending.length}
             onClick={() => void persistChanges()}
           >
             <Save className="size-4" />
-            {busy ? 'Guardando asistencia…' : `Guardar ${pending.length} cambio(s) de asistencia`}
+            {busy
+              ? 'Guardando asistencia…'
+              : pending.length > 0
+              ? `Guardar ${pending.length} cambio(s)`
+              : 'Asistencia al día'}
           </Button>
         </div>
       )}

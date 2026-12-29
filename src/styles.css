@@ -135,6 +135,12 @@
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
+@utility touch-target-pool {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 
 /* Shared workspace surfaces, scoped brand accents: private account colors stay private. */
 .landing {
