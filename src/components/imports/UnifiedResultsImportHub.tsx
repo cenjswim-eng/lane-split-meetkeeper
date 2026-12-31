@@ -10,7 +10,8 @@
  * - Circuito Oficial ADAEL / FEVEDA 2026
  */
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { isTrustedExtractorMessage } from "@/lib/link-safety";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -340,10 +341,23 @@ export function UnifiedResultsImportHub({
   };
 
   // Recepción automática vía postMessage cuando el usuario ejecuta el extractor en la pestaña oficial
+  // Solo se acepta el paquete que envía la pestaña que esta pantalla abrió, y desde ese mismo sitio.
+  const extractorTab = useRef<{ win: Window | null; url: string } | null>(null);
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const payload = event.data;
       if (!payload || payload.type !== "SWIMLANE_HYTEK_BUNDLE" || !Array.isArray(payload.pages)) {
+        return;
+      }
+      const opened = extractorTab.current;
+      if (
+        !isTrustedExtractorMessage({
+          origin: event.origin,
+          fromOpenedTab: !!opened?.win && event.source === opened.win,
+          openedUrl: opened?.url,
+          meetUrl: payload.meetUrl,
+        })
+      ) {
         return;
       }
       try {
@@ -1924,7 +1938,12 @@ export function UnifiedResultsImportHub({
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => window.open(blockedHostError.targetUrl, "_blank")}
+                          onClick={() => {
+                            extractorTab.current = {
+                              win: window.open(blockedHostError.targetUrl, "_blank"),
+                              url: blockedHostError.targetUrl,
+                            };
+                          }}
                           className="gap-1.5 font-semibold text-xs"
                         >
                           1. Abrir {blockedHostError.hostname} <ExternalLink className="h-3.5 w-3.5" />

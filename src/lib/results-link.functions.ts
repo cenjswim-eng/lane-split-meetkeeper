@@ -2,10 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { normalizeResultsUrl } from "@/lib/feveda";
 import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
+import { fetchPublicUrl, publicHttpUrl, signBatchId, verifyBatchToken, UnsafeRedirectError } from "@/lib/link-safety";
+import { requireApprovedAccount } from "@/lib/approved-account.server";
 
 const MAX_BYTES = 8_000_000;
 const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
-const PRIVATE_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[?::1\]?$|.*\.local$|.*\.internal$)/i;
 
 const BROWSER_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
@@ -26,28 +27,25 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { url: string; allowBrowser?: boolean }) => {
     const clean = normalizeResultsUrl(String(input?.url ?? ""));
-    let u: URL;
     try {
-      u = new URL(clean);
+      new URL(clean);
     } catch {
       throw new Error("Escribe un enlace válido (https://…).");
     }
-    if (!/^https?:$/.test(u.protocol) || PRIVATE_HOST.test(u.hostname)) {
-      throw new Error("Escribe un enlace público http o https.");
-    }
-    return { url: u.toString(), allowBrowser: input.allowBrowser === true };
+    const url = publicHttpUrl(clean);
+    if (!url) throw new Error("Escribe un enlace público http o https.");
+    return { url, allowBrowser: input.allowBrowser === true };
   })
   .handler(async ({ data, context }) => {
-    if (!context.userId) {
-      throw new Error("Debes iniciar sesión para importar resultados.");
-    }
+    // Solo cuentas aprobadas: una cuenta suspendida conserva la sesión pero no el permiso.
+    await requireApprovedAccount(context);
 
     const doFetch = async (targetUrl: string): Promise<Response> => {
       let last: unknown;
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const r = await fetch(targetUrl, {
-            redirect: "follow",
+          // Cada salto de redirección se valida de nuevo: nunca se sigue hacia una dirección privada.
+          const r = await fetchPublicUrl(targetUrl, {
             signal: AbortSignal.timeout(20_000),
             headers: BROWSER_HEADERS,
           });
@@ -58,6 +56,7 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
           }
           return r;
         } catch (e) {
+          if (e instanceof UnsafeRedirectError) throw e;
           last = e;
           if (attempt === 0) await new Promise((ok) => setTimeout(ok, 800));
         }
@@ -290,20 +289,16 @@ async function gatewayJson(path: string, init?: RequestInit) {
   return JSON.parse(body);
 }
 
-async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unknown }; userId: string }) {
-  if (!context?.userId) throw new Error("Debes iniciar sesión para importar resultados.");
-  // Intentar verificar rol admin, pero permitir a entrenadores autenticados si no existe rol admin estricto
-  try {
-    const role = (await (context.supabase.rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)("has_role", { _user_id: context.userId, _role: "admin" }));
-    if (role?.data) return;
-  } catch {}
+function batchSecret() {
+  const secret = process.env["LOVABLE_API_KEY"];
+  if (!secret) throw new Error("El lector con navegador no está configurado.");
+  return secret;
 }
 
 const publicUrl = (u: unknown) => {
-  let url: URL;
-  try { url = new URL(String(u)); } catch { throw new Error("Enlace no válido."); }
-  if (!/^https?:$/.test(url.protocol) || PRIVATE_HOST.test(url.hostname)) throw new Error("Enlace no válido.");
-  return url.toString();
+  const url = publicHttpUrl(u);
+  if (!url) throw new Error("Enlace no válido.");
+  return url;
 };
 
 /** Starts one browser batch for many protected event pages (avoids per-request rate limits). */
@@ -314,11 +309,12 @@ export const startBrowserBatch = createServerFn({ method: "POST" })
     return { urls: input.urls.map(publicUrl) };
   })
   .handler(async ({ data, context }) => {
+    await requireApprovedAccount(context);
     try {
-      await requireAdmin(context as never);
       const j = await gatewayJson("/v2/batch/scrape", { method: "POST", body: JSON.stringify({ urls: data.urls, formats: ["rawHtml"], onlyMainContent: false, ignoreInvalidURLs: true }) });
       if (!j?.id) return { id: "" };
-      return { id: String(j.id) };
+      // El identificador queda ligado a esta cuenta: nadie más puede leer el lote.
+      return { id: await signBatchId(batchSecret(), context.userId, String(j.id)) };
     } catch {
       // Si el lector remoto no tiene créditos o falla, retornar id vacío para activar descarga directa sin fallar
       return { id: "" };
@@ -328,13 +324,15 @@ export const startBrowserBatch = createServerFn({ method: "POST" })
 export const browserBatchStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; next?: string }) => {
-    if (!/^[\w-]{8,80}$/.test(String(input?.id))) throw new Error("Lectura no válida.");
+    if (!/^[\w-]{8,80}\.[a-f0-9]{64}$/.test(String(input?.id))) throw new Error("Lectura no válida.");
     if (input.next && !/^\d{1,6}$/.test(input.next)) throw new Error("Lectura no válida.");
     return { id: String(input.id), next: input.next };
   })
   .handler(async ({ data, context }) => {
-    await requireAdmin(context as never);
-    const j = await gatewayJson(`/v2/batch/scrape/${data.id}${data.next ? `?skip=${data.next}` : ""}`);
+    await requireApprovedAccount(context);
+    const batchId = await verifyBatchToken(batchSecret(), context.userId, data.id);
+    if (!batchId) throw new Error("Lectura no válida.");
+    const j = await gatewayJson(`/v2/batch/scrape/${batchId}${data.next ? `?skip=${data.next}` : ""}`);
     const pages = ((j.data ?? []) as { rawHtml?: string; metadata?: { sourceURL?: string; url?: string; statusCode?: number } }[])
       .map((d) => ({ url: d.metadata?.sourceURL ?? d.metadata?.url ?? "", html: d.metadata?.statusCode && d.metadata.statusCode >= 400 ? "" : d.rawHtml ?? "" }));
     const next = typeof j.next === "string" ? new URL(j.next).searchParams.get("skip") ?? undefined : undefined;
