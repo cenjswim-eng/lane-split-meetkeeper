@@ -66,10 +66,10 @@ const requestsQuery = queryOptions({
       };
     }
 
-    const rich = await supabase.rpc('owner_list_managed_accounts');
+    const rich = await supabase.rpc('owner_list_managed_accounts' as any);
     if (!rich.error && Array.isArray(rich.data)) {
       const auditRes = await supabase
-        .from('access_audit_log')
+        .from('access_audit_log' as any)
         .select('*')
         .order('created_at', { ascending: false })
         .limit(40);
@@ -99,7 +99,7 @@ const requestsQuery = queryOptions({
         documents_count: Number(r.documents_count ?? 0),
       }));
 
-      const auditLogs: AccessAuditEntry[] = (auditRes.data ?? []).map((l) => {
+      const auditLogs: AccessAuditEntry[] = ((auditRes.data ?? []) as any[]).map((l) => {
         const snap = (l.preserved_snapshot && typeof l.preserved_snapshot === 'object'
           ? l.preserved_snapshot
           : {}) as Record<string, unknown>;
@@ -133,7 +133,7 @@ const requestsQuery = queryOptions({
       .order('created_at', { ascending: false });
     if (result.error) throw result.error;
 
-    const accounts: ManagedAccountProfile[] = result.data.map((r) => ({
+    const accounts: ManagedAccountProfile[] = ((result.data ?? []) as any[]).map((r) => ({
       id: r.id,
       user_id: r.user_id,
       email: r.email,

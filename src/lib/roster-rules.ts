@@ -15,6 +15,8 @@ export {
   findAthletesNeedingRosterNormalization,
 };
 
+export type { RosterNormalizationInput } from "./hytek/teamManagerRosterFormat";
+
 export const formatTeamCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
 export const clubSchema = z.object({
   team_code: z.string().regex(/^[A-Z0-9]{2,5}$/, "Código: 2–5 letras o números."),

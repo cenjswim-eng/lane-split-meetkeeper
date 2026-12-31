@@ -67,7 +67,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
       }
 
       // Intentar RPC unificado de Multi-Tenant (migración 0054)
-      const { data: rpcData, error: rpcErr } = await supabase.rpc("get_my_tenant_context");
+      const { data: rpcData, error: rpcErr } = await supabase.rpc("get_my_tenant_context" as any);
       if (!rpcErr && rpcData && typeof rpcData === "object") {
         const d = rpcData as Record<string, unknown>;
         if (d.authenticated !== false) {
@@ -204,7 +204,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
 
   const switchActiveClub = useCallback(
     async (clubId: string) => {
-      const { error } = await supabase.rpc("super_admin_switch_club", { p_club_id: clubId });
+      const { error } = await supabase.rpc("super_admin_switch_club" as any, { p_club_id: clubId });
       if (error) throw new Error(error.message);
       await loadContext();
       await qc.invalidateQueries();

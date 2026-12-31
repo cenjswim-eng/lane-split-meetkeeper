@@ -32,6 +32,7 @@ export interface ParsedAthlete {
   federationId: string | null;
   firstName: string;
   lastName: string;
+  middleInitial?: string | null;
   birthDate: string | null; // ISO yyyy-mm-dd
   gender: string | null;
   teamCode: string | null;

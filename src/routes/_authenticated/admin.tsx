@@ -38,7 +38,7 @@ const adminOverviewQuery = queryOptions({
 
     const rawClubs = clubsRes.data ?? [];
     const rawAthletes = athRes.data ?? [];
-    const rawRequests = reqRes.data ?? [];
+    const rawRequests = (reqRes.data ?? []) as any[];
 
     const fallbackClubs: AdminClubOverviewRow[] = rawClubs.map((c: any) => {
       const req = rawRequests.find((r) => r.user_id === c.owner_id);
@@ -84,7 +84,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
     try {
       const [ownerRes, roleRes] = await Promise.all([
         supabase.rpc("is_app_owner"),
-        supabase.rpc("get_user_role"),
+        supabase.rpc("get_user_role" as any),
       ]);
       isOwner = Boolean(ownerRes.data);
       tenantRole = !roleRes.error ? (roleRes.data as string | null) : null;
