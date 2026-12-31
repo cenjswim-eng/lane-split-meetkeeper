@@ -14,48 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      access_audit_log: {
-        Row: {
-          access_request_id: string | null
-          action: string
-          created_at: string
-          email: string
-          expires_at: string | null
-          id: string
-          performed_by: string | null
-          plan_name: string | null
-          preserved_snapshot: Json
-          reason: string | null
-          user_id: string
-        }
-        Insert: {
-          access_request_id?: string | null
-          action: string
-          created_at?: string
-          email: string
-          expires_at?: string | null
-          id?: string
-          performed_by?: string | null
-          plan_name?: string | null
-          preserved_snapshot?: Json
-          reason?: string | null
-          user_id: string
-        }
-        Update: {
-          access_request_id?: string | null
-          action?: string
-          created_at?: string
-          email?: string
-          expires_at?: string | null
-          id?: string
-          performed_by?: string | null
-          plan_name?: string | null
-          preserved_snapshot?: Json
-          reason?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       access_requests: {
         Row: {
           created_at: string
@@ -63,13 +21,7 @@ export type Database = {
           decided_by: string | null
           email: string
           id: string
-          owner_notes: string | null
-          plan_name: string
-          reactivated_at: string | null
           status: string
-          subscription_expires_at: string | null
-          suspended_at: string | null
-          suspension_reason: string | null
           user_id: string
         }
         ComputedFields: never
@@ -79,13 +31,7 @@ export type Database = {
           decided_by?: string | null
           email: string
           id?: string
-          owner_notes?: string | null
-          plan_name?: string
-          reactivated_at?: string | null
           status?: string
-          subscription_expires_at?: string | null
-          suspended_at?: string | null
-          suspension_reason?: string | null
           user_id: string
         }
         Update: {
@@ -94,13 +40,7 @@ export type Database = {
           decided_by?: string | null
           email?: string
           id?: string
-          owner_notes?: string | null
-          plan_name?: string
-          reactivated_at?: string | null
           status?: string
-          subscription_expires_at?: string | null
-          suspended_at?: string | null
-          suspension_reason?: string | null
           user_id?: string
         }
         Relationships: []
@@ -498,80 +438,62 @@ export type Database = {
       }
       clubs: {
         Row: {
-          association: string | null
           contact_email: string | null
           contact_phone: string | null
           country_code: string
           created_at: string
-          default_course: string
           division: string | null
-          federation_code: string | null
           full_name: string | null
           head_coach: string | null
           id: string
           is_unattached: boolean
           logo_path: string | null
-          logo_url: string | null
           name: string
-          onboarding_completed: boolean
           owner_id: string | null
           region: string | null
           region_lsc: string | null
           short_name: string | null
-          status: string
           team_code: string | null
           team_color: string | null
           team_type: string
         }
         ComputedFields: never
         Insert: {
-          association?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country_code?: string
           created_at?: string
-          default_course?: string
           division?: string | null
-          federation_code?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
-          logo_url?: string | null
           name: string
-          onboarding_completed?: boolean
           owner_id?: string | null
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
-          status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
         }
         Update: {
-          association?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country_code?: string
           created_at?: string
-          default_course?: string
           division?: string | null
-          federation_code?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
-          logo_url?: string | null
           name?: string
-          onboarding_completed?: boolean
           owner_id?: string | null
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
-          status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
@@ -1044,8 +966,6 @@ export type Database = {
       profile_settings: {
         Row: {
           accent_color: string
-          active_club_id: string | null
-          club_id: string | null
           display_name: string
           primary_color: string
           updated_at: string
@@ -1054,8 +974,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accent_color?: string
-          active_club_id?: string | null
-          club_id?: string | null
           display_name?: string
           primary_color?: string
           updated_at?: string
@@ -1063,37 +981,10 @@ export type Database = {
         }
         Update: {
           accent_color?: string
-          active_club_id?: string | null
-          club_id?: string | null
           display_name?: string
           primary_color?: string
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          club_id: string
-          created_at: string
-          full_name: string
-          id: string
-          role: string
-        }
-        ComputedFields: never
-        Insert: {
-          club_id: string
-          created_at?: string
-          full_name?: string
-          id: string
-          role?: string
-        }
-        Update: {
-          club_id?: string
-          created_at?: string
-          full_name?: string
-          id?: string
-          role?: string
         }
         Relationships: []
       }
@@ -1814,45 +1705,6 @@ export type Database = {
     Functions: {
       activate_standard_version: { Args: { p_id: string }; Returns: undefined }
       commit_entry_assistant: { Args: { p_draft: string }; Returns: number }
-      complete_club_onboarding: {
-        Args: {
-          p_association?: string
-          p_default_course?: string
-          p_federation_code?: string
-          p_logo_path?: string | null
-          p_logo_url?: string | null
-          p_name: string
-        }
-        Returns: Json
-      }
-      get_my_tenant_context: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      get_user_club_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_user_role: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      is_club_active: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
-      super_admin_set_club_status: {
-        Args: { p_club_id: string; p_status: string }
-        Returns: undefined
-      }
-      super_admin_set_profile_role: {
-        Args: { p_club_id?: string | null; p_role: string; p_user_id: string }
-        Returns: undefined
-      }
-      super_admin_switch_club: {
-        Args: { p_club_id: string }
-        Returns: Json
-      }
       compute_athlete_achievements: {
         Args: { p_owner: string }
         Returns: {
@@ -2038,63 +1890,9 @@ export type Database = {
         Args: { p_date: string; p_rows: Json; p_session: string }
         Returns: number
       }
-      get_my_access_status: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      manage_account_access: {
-        Args: {
-          p_action: string
-          p_expires_at?: string | null
-          p_id: string
-          p_notes?: string | null
-          p_plan_name?: string | null
-          p_reason?: string | null
-        }
-        Returns: Json
-      }
-      owner_account_data_snapshot: {
-        Args: { p_user_id: string }
-        Returns: Json
-      }
-      owner_list_managed_accounts: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          athletes_count: number
-          club_code: string
-          club_name: string
-          clubs_count: number
-          created_at: string
-          decided_at: string | null
-          display_name: string
-          documents_count: number
-          email: string
-          has_admin_role: boolean
-          id: string
-          is_owner: boolean
-          meets_count: number
-          owner_notes: string | null
-          plan_name: string
-          reactivated_at: string | null
-          results_count: number
-          status: string
-          subscription_expires_at: string | null
-          suspended_at: string | null
-          suspension_reason: string | null
-          user_id: string
-        }[]
-      }
-      owner_sync_profiles_to_access_requests: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
       set_app_access_suspended: {
         Args: { p_id: string; p_suspend: boolean }
         Returns: undefined
-      }
-      suspend_expired_accounts: {
-        Args: Record<PropertyKey, never>
-        Returns: number
       }
       swim_name_key: { Args: { _t: string }; Returns: string }
       swimmer_slug: {
