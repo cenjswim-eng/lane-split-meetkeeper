@@ -404,7 +404,7 @@ function Index() {
           <section id="flujo" className="border-b swim-rule bg-[#FFFFFF]">
             <div className="mx-auto grid max-w-[1360px] lg:grid-cols-12">
               {/* Columna fotográfica (5/12) */}
-              <div className="flex flex-col justify-between bg-[#E8F3FC] lg:col-span-5 lg:border-r lg:swim-rule">
+              <div className="min-w-0 flex flex-col justify-between bg-[#E8F3FC] lg:col-span-5 lg:border-r lg:swim-rule">
                 <figure className="relative flex-1 overflow-hidden">
                   <img
                     src="/images/hero-competition-lanes.webp"
@@ -449,7 +449,7 @@ function Index() {
               </div>
 
               {/* Columna de flujo y tabla de resultados (7/12) */}
-              <div className="px-5 py-14 sm:px-8 lg:col-span-7 lg:px-12 lg:py-16">
+              <div className="min-w-0 px-5 py-14 sm:px-8 lg:col-span-7 lg:px-12 lg:py-16">
                 <p className="swim-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
                   DE ARCHIVO HY-TEK A ANÁLISIS REAL
                 </p>

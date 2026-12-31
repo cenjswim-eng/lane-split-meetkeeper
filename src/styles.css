@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Space Grotesk", "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Space Grotesk", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -167,7 +167,7 @@
   .landing-reveal { opacity: 1; transform: none; transition: none; }
 }
 .landing h1, .landing h2, .landing h3 {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   letter-spacing: 0;
 }
 .landing-preview { box-shadow: var(--landing-shadow); }
@@ -302,7 +302,8 @@
   --swim-white: #FFFFFF;
   --swim-slate: #475569;
   --swim-rule: rgba(6, 26, 51, 0.14);
-  --swim-font-sans: "Space Grotesk", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --swim-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --swim-font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
   --swim-font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
   --background: var(--swim-white);
   --foreground: var(--swim-navy);
@@ -324,7 +325,7 @@
 .swim-blue-landing h1,
 .swim-blue-landing h2,
 .swim-blue-landing h3 {
-  font-family: var(--swim-font-sans);
+  font-family: var(--swim-font-display);
   letter-spacing: -0.03em;
 }
 
