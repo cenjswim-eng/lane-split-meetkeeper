@@ -6,6 +6,7 @@ import { checkSessionClubAccess } from "@/lib/tenant-server-access";
 import { normalizeResultsUrl } from "@/lib/feveda";
 import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
 import { fetchPublicUrl, publicHttpUrl, readResponseBytesLimited, signBatchId, verifyBatchToken, UnsafeRedirectError } from "@/lib/link-safety";
+import { requireApprovedAccount } from "@/lib/approved-account.server";
 
 const MAX_BYTES = 8_000_000;
 const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
