@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useQueryClient } from "@tanstack/react-query";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { setSentryUserContext } from "@/lib/sentry";
 import type {
   ClubCourse,
   ClubStatus,
@@ -58,6 +59,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
       setUser(authUser);
 
       if (!authUser) {
+        setSentryUserContext(null, null);
         setProfile(null);
         setRole(null);
         setClub(null);
@@ -89,6 +91,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
           setEnhancedMultiTenant(true);
           setProfile(profRaw);
           setRole(resolvedRole);
+          setSentryUserContext(authUser.id, clubRaw?.id ?? null);
           setClub(
             clubRaw
               ? {
@@ -165,6 +168,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
 
       setRole(fallbackRole);
       setClub(fallbackClub);
+      setSentryUserContext(authUser.id, fallbackClub?.id ?? null);
       setProfile(
         fallbackRole && fallbackClub
           ? {

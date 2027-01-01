@@ -84,6 +84,6 @@ export function buildDemoAttendanceSeed(date = "2026-12-26"): DemoAttendanceReco
     date,
     session: "afternoon",
     status: pattern[idx % pattern.length]!,
-    notes: idx % 8 === 6 ? "Reposo médico de ejemplo" : "",
+    notes: idx % 8 === 6 ? "Ausencia justificada" : "",
   }));
 }

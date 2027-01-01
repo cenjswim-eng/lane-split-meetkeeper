@@ -115,14 +115,35 @@ export function InstallPWABanner() {
     return null;
   }
 
-  // En rutas con barra inferior móvil (/demo o rutas internas) elevar sobre el Bottom Nav
-  const hasMobileBottomNav =
-    pathname.startsWith("/demo") ||
-    pathname.startsWith("/dashboard") ||
-    pathname.startsWith("/athletes") ||
-    pathname.startsWith("/meets") ||
-    pathname.startsWith("/rankings") ||
-    pathname.startsWith("/import");
+  // En rutas con barra inferior móvil (/demo o rutas internas autenticadas) elevar sobre el Bottom Nav
+  const MOBILE_BOTTOM_NAV_PREFIXES = [
+    "/demo",
+    "/dashboard",
+    "/clubs",
+    "/club",
+    "/athletes",
+    "/meets",
+    "/import",
+    "/entries",
+    "/relays",
+    "/seeding",
+    "/run",
+    "/attendance",
+    "/rankings",
+    "/general-ranking",
+    "/adael-2026",
+    "/standards",
+    "/achievements",
+    "/reports",
+    "/brand",
+    "/categories",
+    "/profile",
+    "/access",
+    "/admin",
+  ];
+  const hasMobileBottomNav = MOBILE_BOTTOM_NAV_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
 
   return (
     <aside
@@ -134,7 +155,7 @@ export function InstallPWABanner() {
           : "bottom-[max(0.75rem,env(safe-area-inset-bottom))]"
       }`}
     >
-      <div className="overflow-hidden rounded-xl border border-[#061A33]/20 bg-white/95 p-3.5 text-[#061A33] shadow-lg backdrop-blur">
+      <div className="overflow-hidden rounded-xl border border-border bg-card/95 p-3.5 text-foreground shadow-lg backdrop-blur">
         <div className="flex items-start gap-3">
           <img
             src="/icons/icon-192.png"
@@ -146,23 +167,23 @@ export function InstallPWABanner() {
 
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-bold text-[#061A33]">
+              <p className="text-xs font-bold text-foreground">
                 Instalar Swim Lane Coach
               </p>
               <button
                 type="button"
                 aria-label="Cerrar aviso de instalación"
                 onClick={dismissFor14Days}
-                className="-mr-1 -mt-1 rounded p-1 text-[#475569] hover:bg-[#E8F3FC] hover:text-[#061A33]"
+                className="-mr-1 -mt-1 rounded p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <X className="size-4" />
               </button>
             </div>
 
             {iosGuide ? (
-              <div className="mt-1 space-y-1.5 text-[11px] leading-snug text-[#475569]">
+              <div className="mt-1 space-y-1.5 text-[11px] leading-snug text-muted-foreground">
                 <p>Úsala a pantalla completa desde el borde de piscina:</p>
-                <p className="flex flex-wrap items-center gap-1 font-semibold text-[#061A33]">
+                <p className="flex flex-wrap items-center gap-1 font-semibold text-foreground">
                   <span>1. Toca</span>
                   <Share className="inline size-3.5 text-[#0057FF]" aria-hidden="true" />
                   <span>Compartir → 2.</span>
@@ -175,7 +196,7 @@ export function InstallPWABanner() {
                     size="sm"
                     variant="ghost"
                     onClick={dismissFor14Days}
-                    className="h-7 px-2 text-[11px] text-[#475569]"
+                    className="h-7 px-2 text-[11px] text-muted-foreground"
                   >
                     Ahora no
                   </Button>
@@ -183,7 +204,7 @@ export function InstallPWABanner() {
               </div>
             ) : (
               <div className="mt-1 space-y-2.5">
-                <p className="text-[11px] leading-snug text-[#475569]">
+                <p className="text-[11px] leading-snug text-muted-foreground">
                   Acceso directo instantáneo en tu teléfono para cronometraje y asistencia.
                 </p>
                 <div className="flex items-center gap-2">
@@ -201,7 +222,7 @@ export function InstallPWABanner() {
                     size="sm"
                     variant="ghost"
                     onClick={dismissFor14Days}
-                    className="h-8 px-2.5 text-xs text-[#475569]"
+                    className="h-8 px-2.5 text-xs text-muted-foreground"
                   >
                     Ahora no
                   </Button>

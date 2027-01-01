@@ -1,5 +1,5 @@
 // @ts-nocheck -- references Hy-Tek columns not present in the current database schema; runtime falls back.
-import JSZip from "jszip";
+import { extractAllSwimFilesFromZip, MAX_HYTEK_UPLOAD_BYTES } from "@/lib/swim-io/encodingAndTime";
 import { parse as parseSpecialized } from "swimparse";
 import type { Tables } from "@/integrations/supabase/types";
 import { readHytekFile } from "@/lib/hytek";
@@ -78,56 +78,34 @@ const VALID_SWIM_EXT_RE = /\.(ev3|hyv|hy3|cl2|sd3|std)$/i;
  * Usa JSZip, decodifica en ISO-8859-1 / Windows-1252 para preservar tildes y ñ,
  * detecta .ev3/.hyv/.hy3/.cl2/.sd3/.std y genera vista previa + validación.
  */
+async function readFileAsArrayBuffer(file: Blob): Promise<ArrayBuffer> {
+  if (typeof file.arrayBuffer === "function") return file.arrayBuffer();
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error ?? new Error("No se pudo leer el archivo."));
+    reader.readAsArrayBuffer(file);
+  });
+}
+
 export async function parseUniversalHytekPackage(file: File): Promise<HyTekUniversalArchiveResult> {
   if (file.size > 25 * 1024 * 1024) {
     throw new Error("El archivo supera el límite de 25 MB.");
   }
 
-  const rawBuffer = await file.arrayBuffer();
+  const rawBuffer = await readFileAsArrayBuffer(file);
   const isZip = /\.zip$/i.test(file.name);
   const ignoredFiles: string[] = [];
   const rawEntries: { fileName: string; bytes: Uint8Array }[] = [];
 
   if (isZip) {
-    const zip = await JSZip.loadAsync(rawBuffer);
-    const paths = Object.keys(zip.files);
-    for (const fullPath of paths) {
-      const zipObj = zip.files[fullPath];
-      if (!zipObj || zipObj.dir) continue;
-      const base = fullPath.split("/").pop() || fullPath;
-      if (/(^|\/)__MACOSX(\/|$)/i.test(fullPath) || base.startsWith(".")) {
-        ignoredFiles.push(fullPath);
-        continue;
+    const extracted = extractAllSwimFilesFromZip(rawBuffer, 3);
+    for (const item of extracted) {
+      if (VALID_SWIM_EXT_RE.test(item.fileName)) {
+        rawEntries.push({ fileName: item.fileName, bytes: item.bytes });
+      } else {
+        ignoredFiles.push(item.fileName);
       }
-      if (/\.zip$/i.test(base)) {
-        // Descomprimir ZIP anidado (nivel 1)
-        const nestedBytes = await zipObj.async("uint8array");
-        try {
-          const innerZip = await JSZip.loadAsync(nestedBytes);
-          for (const innerPath of Object.keys(innerZip.files)) {
-            const innerObj = innerZip.files[innerPath];
-            if (!innerObj || innerObj.dir) continue;
-            const innerBase = innerPath.split("/").pop() || innerPath;
-            if (/(^|\/)__MACOSX(\/|$)/i.test(innerPath) || innerBase.startsWith(".")) {
-              ignoredFiles.push(innerPath);
-              continue;
-            }
-            if (VALID_SWIM_EXT_RE.test(innerBase)) {
-              rawEntries.push({ fileName: innerBase, bytes: await innerObj.async("uint8array") });
-            } else {
-              ignoredFiles.push(innerPath);
-            }
-          }
-        } catch {
-          ignoredFiles.push(fullPath);
-        }
-        continue;
-      }
-      if (!VALID_SWIM_EXT_RE.test(base)) {
-        ignoredFiles.push(fullPath);
-        continue;
-      }
-      rawEntries.push({ fileName: base, bytes: await zipObj.async("uint8array") });
     }
   } else {
     rawEntries.push({ fileName: file.name, bytes: new Uint8Array(rawBuffer) });

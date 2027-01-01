@@ -6,6 +6,7 @@ import {
   formatRosterTitleCase,
   normalizeRosterPersonData,
   findAthletesNeedingRosterNormalization,
+  type RosterNormalizationInput,
 } from "./hytek/teamManagerRosterFormat";
 
 export {
@@ -13,6 +14,7 @@ export {
   formatRosterTitleCase,
   normalizeRosterPersonData,
   findAthletesNeedingRosterNormalization,
+  type RosterNormalizationInput,
 };
 
 export const formatTeamCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
@@ -26,11 +28,57 @@ export const clubSchema = z.object({
   is_unattached: z.boolean(),
   team_type: z.enum(['AGE_GROUP','MASTERS','HIGH_SCHOOL','COLLEGE','OPEN']), division: z.string().max(10).regex(/^[A-Z0-9 ]*$/, "Usa mayúsculas."), region: z.string().max(10).regex(/^[A-Z0-9 ]*$/, "Usa mayúsculas."),
 });
+export const PARENTAL_CONSENT_DECLARATION =
+  "Declaro que cuento con la autorización expresa del padre, madre o representante legal para registrar los datos de este menor en la plataforma (incluyendo datos de clasificación deportiva, si aplican).";
+
+export const ATTENDANCE_NOTES_PLACEHOLDER =
+  "Solo notas administrativas breves (ej. Ausencia justificada). No ingreses diagnósticos médicos ni datos clínicos sensibles.";
+
+/** Determina por fecha calendario exacta si la persona es menor de 18 años a la fecha dada. */
+export function isMinorBirthDate(
+  birthDate: string | null | undefined,
+  at: Date = new Date()
+): boolean {
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false;
+  const [byStr, bmStr, bdStr] = birthDate.split("-");
+  const by = Number(byStr);
+  const bm = Number(bmStr);
+  const bd = Number(bdStr);
+  const parsed = new Date(Date.UTC(by, bm - 1, bd));
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.getUTCFullYear() !== by ||
+    parsed.getUTCMonth() !== bm - 1 ||
+    parsed.getUTCDate() !== bd
+  ) {
+    return false;
+  }
+
+  const ay = at.getFullYear();
+  const am = at.getMonth() + 1;
+  const ad = at.getDate();
+  let age = ay - by;
+  if (am < bm || (am === bm && ad < bd)) {
+    age--;
+  }
+  return age >= 0 && age < 18;
+}
+
 export const athleteSchema = z.object({
   last_name: z.string().trim().min(1, "Indica el apellido.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."), first_name: z.string().trim().min(1, "Indica el nombre.").max(20, "Máximo 20 caracteres (límite de Hy-Tek)."),
   middle_initial: z.string().max(1), preferred_name: z.string().max(40), gender: z.enum(["M", "F"], "Indica el sexo: M o F."),
   birth_date: z.string().refine(s => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s && s <= new Date().toISOString().slice(0,10), "Fecha de nacimiento inválida."),
   federation_id: z.string().max(14, "Máximo 14 caracteres.").regex(/^[A-Za-z0-9.]*$/, "Solo letras, números o puntos, sin espacios."), para_classification: z.string().max(40), is_active: z.boolean(), club_id: z.string(),
+  parental_consent_confirmed: z.boolean().optional(),
+});
+export const athleteFormWithConsentSchema = athleteSchema.superRefine((data, ctx) => {
+  if (isMinorBirthDate(data.birth_date) && !data.parental_consent_confirmed) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["parental_consent_confirmed"],
+      message: "Debes confirmar la autorización expresa del padre, madre o representante legal para menores de 18 años.",
+    });
+  }
 });
 export type ClubFormValues = z.infer<typeof clubSchema>;
 export type AthleteFormValues = z.infer<typeof athleteSchema>;
@@ -92,7 +140,17 @@ export function athleteIdentityError(v: { first_name: string; last_name: string;
 }
 
 /** Datos que se copian a la ficha existente; los opcionales vacíos no borran lo que ya tenía. */
-export function duplicateUpdatePayload(v: { first_name: string; last_name: string; gender: "M" | "F"; birth_date: string; middle_initial?: string | null; preferred_name?: string | null; federation_id?: string | null }) {
+export function duplicateUpdatePayload(v: {
+  first_name: string;
+  last_name: string;
+  gender: "M" | "F";
+  birth_date: string;
+  middle_initial?: string | null;
+  preferred_name?: string | null;
+  federation_id?: string | null;
+  parental_consent_confirmed?: boolean;
+  parental_consent_at?: string | null;
+}) {
   const norm = normalizeRosterPersonData({
     first_name: v.first_name,
     last_name: v.last_name,
@@ -109,5 +167,11 @@ export function duplicateUpdatePayload(v: { first_name: string; last_name: strin
     ...(norm.middle_initial ? { middle_initial: norm.middle_initial } : {}),
     ...(norm.preferred_name ? { preferred_name: norm.preferred_name } : {}),
     ...(norm.federation_id ? { federation_id: norm.federation_id } : {}),
+    ...(v.parental_consent_confirmed
+      ? {
+          parental_consent_confirmed: true,
+          parental_consent_at: v.parental_consent_at ?? new Date().toISOString(),
+        }
+      : {}),
   };
 }

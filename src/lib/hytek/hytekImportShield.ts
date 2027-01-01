@@ -448,7 +448,7 @@ export function analyzeParsedHytekForPreflight(params: {
     const arr = resultsByAthleteKey.get(r.athleteKey) ?? [];
     arr.push(r);
     resultsByAthleteKey.set(r.athleteKey, arr);
-    if (r.finalMs != null || r.isDq || ["DQ", "NS", "SCR", "DNF"].includes(r.status)) {
+    if (r.finalMs != null || r.isDq || ["DQ", "NS", "SCR", "DNF"].includes(r.status ?? "")) {
       e2ResultsCount++;
     } else {
       e1EntriesCount++;
@@ -538,11 +538,18 @@ export function analyzeParsedHytekForPreflight(params: {
     );
   }
 
+  const normalizedCourse: "LCM" | "SCM" | "SCY" =
+    parsed.meet.course === "SCM"
+      ? "SCM"
+      : parsed.meet.course === "SCY"
+        ? "SCY"
+        : "LCM";
+
   return {
     meetName: parsed.meet.name?.trim() || "Torneo sin nombre",
     startDate: parsed.meet.startDate,
     endDate: parsed.meet.endDate,
-    course: parsed.meet.course,
+    course: normalizedCourse,
     totalAthletes: parsed.athletes.length,
     newAthletesCount,
     matchedAthletesCount,

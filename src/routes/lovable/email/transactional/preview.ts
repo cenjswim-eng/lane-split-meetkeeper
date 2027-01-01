@@ -19,10 +19,12 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
           )
         }
 
-        // Verify the caller is authorized with LOVABLE_API_KEY
+        // Verify the caller is authorized with LOVABLE_API_KEY in constant time
         const authHeader = request.headers.get('Authorization')
-        const token = authHeader?.replace(/^Bearer\s+/i, '')
-        if (token !== apiKey) {
+        const token = authHeader?.replace(/^Bearer\s+/i, '') ?? ''
+        const { createHash, timingSafeEqual } = await import('node:crypto')
+        const digest = (v: string) => createHash('sha256').update(v, 'utf8').digest()
+        if (!token || !timingSafeEqual(digest(token), digest(apiKey))) {
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
 
@@ -65,10 +67,9 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
               html,
               status: 'ready',
             })
-          } catch (err) {
+          } catch {
             console.error('Failed to render template for preview', {
               template: name,
-              error: err,
             })
             results.push({
               templateName: name,
@@ -76,7 +77,7 @@ export const Route = createFileRoute("/lovable/email/transactional/preview")({
               subject: '',
               html: '',
               status: 'render_failed',
-              errorMessage: err instanceof Error ? err.message : String(err),
+              errorMessage: 'Template render failed',
             })
           }
         }

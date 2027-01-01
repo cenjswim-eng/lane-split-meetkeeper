@@ -14,6 +14,7 @@ export interface OfflineHeatCapturePayload {
   capturedAt: string; // ISO
   capturedBy: string;
   rows: {
+    entryId?: string;
     laneNumber: number;
     timeMs: number | null;
     status: 'OK' | 'DQ' | 'NS' | 'SCR' | 'EXH';

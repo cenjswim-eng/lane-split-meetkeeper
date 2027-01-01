@@ -456,7 +456,7 @@ export function parseRelaySwimmers(line: string): HyTekWebRelaySwimmer[] {
       const splitted = splitFullName(rawName);
       swimmers.push({
         order,
-        name: rawName,
+        name: age !== null ? `${rawName} ${age}` : rawName,
         lastName: splitted.last,
         firstName: splitted.first,
         age,

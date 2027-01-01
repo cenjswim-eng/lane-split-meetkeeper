@@ -252,9 +252,11 @@ export function parseHy3File(input: string | Uint8Array | ArrayBuffer): ParsedHy
       }
       case 'E2': {
         if (!currentEntry) break;
-        const round = (col(padded, 3, 3) || 'F') as 'P' | 'F' | 'S';
-        const rawTime = col(padded, 4, 11);
-        const statusLetter = col(padded, 13, 15).toUpperCase();
+        const roundCol3 = col(padded, 3, 3);
+        const shiftedRound = !roundCol3 && ['P', 'F', 'S'].includes(col(padded, 4, 4).toUpperCase());
+        const round = ((roundCol3 || (shiftedRound ? col(padded, 4, 4) : 'F')) || 'F').toUpperCase() as 'P' | 'F' | 'S';
+        const rawTime = shiftedRound ? col(padded, 5, 14) : col(padded, 4, 11);
+        const statusLetter = col(padded, 13, 18).toUpperCase();
         const normFinal = normalizeSwimTimeToMs(rawTime);
         const place = Number(col(padded, 30, 33)) || null;
 

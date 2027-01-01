@@ -10,7 +10,7 @@
  * - Auditoría detallada: Rastreo de advertencias con número de línea y contenido.
  */
 
-import JSZip from 'jszip';
+import { extractAllSwimFilesFromZip, MAX_HYTEK_UPLOAD_BYTES } from '@/lib/swim-io/encodingAndTime';
 import { readPdfLines } from '@/lib/club-document';
 import { readAccessFile, type AccessDatabase } from '@/lib/access';
 import { parseSwimTime, parseTime } from '@/lib/swim';
@@ -95,32 +95,32 @@ const SDIF_STROKE_MAP: Record<number, string> = {
   5: 'C.I.',
 };
 
+const MAX_ADAEL_FILES = 30;
+const MAX_ADAEL_FILE_BYTES = MAX_HYTEK_UPLOAD_BYTES; // 10 MB por archivo
+
 /**
- * Desempaqueta archivos .zip recursivamente en memoria
+ * Desempaqueta archivos .zip recursivamente en memoria con límites anti-ZIP-bomb
  */
 export async function extractFilesRecursively(files: File[]): Promise<Array<{ name: string; bytes: Uint8Array }>> {
+  if (files.length > MAX_ADAEL_FILES) {
+    throw new Error(`Máximo ${MAX_ADAEL_FILES} archivos por lote.`);
+  }
   const extracted: Array<{ name: string; bytes: Uint8Array }> = [];
 
   for (const f of files) {
+    if (f.size > MAX_ADAEL_FILE_BYTES) {
+      throw new Error(`El archivo ${f.name} supera el límite de 10 MB.`);
+    }
     const lowerName = f.name.toLowerCase();
     if (lowerName.endsWith('.zip')) {
       try {
-        const zip = new JSZip();
-        const zipContent = await zip.loadAsync(await f.arrayBuffer());
-        for (const [relativePath, zipEntry] of Object.entries(zipContent.files)) {
-          if (zipEntry.dir) continue;
-          const entryBytes = await zipEntry.async('uint8array');
-          if (relativePath.toLowerCase().endsWith('.zip')) {
-            // Nested zip
-            const nestedBlob = new File([entryBytes as BlobPart], relativePath);
-            const nestedRes = await extractFilesRecursively([nestedBlob]);
-            extracted.push(...nestedRes);
-          } else {
-            extracted.push({ name: relativePath, bytes: entryBytes });
-          }
+        const inner = extractAllSwimFilesFromZip(await f.arrayBuffer(), 3);
+        for (const item of inner) {
+          extracted.push({ name: item.fileName, bytes: item.bytes });
         }
       } catch (err) {
         console.warn(`[Zero-Skip] No se pudo descomprimir ${f.name}:`, err);
+        throw err instanceof Error ? err : new Error(`No se pudo descomprimir ${f.name}`);
       }
     } else {
       const bytes = new Uint8Array(await f.arrayBuffer());

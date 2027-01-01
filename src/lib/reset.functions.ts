@@ -1,14 +1,19 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { checkSessionClubAccess } from "@/lib/tenant-server-access";
 import { requireResetAdmin, validateResetConfirmation } from "./reset-policy";
 
 export const resetManagementData = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: { confirmation: string }) => ({ confirmation: validateResetConfirmation(input.confirmation) }))
   .handler(async ({ data, context }) => {
-    const role = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (role.error) throw new Error("No se pudieron verificar los permisos.");
-    requireResetAdmin(role.data);
+    const access = await checkSessionClubAccess(context.supabase, context.userId, [
+      "club_admin",
+      "superadmin",
+      "super_admin",
+      "admin",
+    ]);
+    requireResetAdmin(access.allowed);
     const clubs = await context.supabase.from('clubs').select('id');
     if (clubs.error) throw new Error('No se pudieron verificar tus documentos. No se borró ningún dato.');
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

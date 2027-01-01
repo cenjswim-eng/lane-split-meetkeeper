@@ -27,16 +27,6 @@ export function stripBomBytes(bytes: Uint8Array): Uint8Array {
 
 export function decodeSwimBytes(bytes: Uint8Array, fileName?: string): { text: string; encoding: string } {
   const cleanBytes = stripBomBytes(bytes);
-  // Para archivos .hy3, .sd3 y .cl2 de natación, la especificación de ancho fijo
-  // exige decodificación Windows-1252 para preservar acentos y letra Ñ (1 byte = 1 columna)
-  // sin desplazar los anchos fijos (130 columnas en HY3, 160 en SD3/CL2).
-  if (!fileName || /\.(hy3|sd3|cl2)$/i.test(fileName)) {
-    try {
-      return { text: new TextDecoder('windows-1252').decode(cleanBytes), encoding: 'windows-1252' };
-    } catch {
-      return { text: new TextDecoder('iso-8859-1').decode(cleanBytes), encoding: 'iso-8859-1' };
-    }
-  }
   try {
     return { text: new TextDecoder('utf-8', { fatal: true }).decode(cleanBytes), encoding: 'utf-8' };
   } catch {
@@ -59,6 +49,7 @@ export function decodeHytekFileBytes(bytes: Uint8Array | ArrayBuffer): string {
 
 export interface ExtractedSwimFile {
   fileName: string;
+  name?: string;
   bytes: Uint8Array;
 }
 
@@ -161,7 +152,7 @@ export function extractAllSwimFilesFromZip(
         if (totalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
           throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 25 MB.');
         }
-        results.push({ fileName: cleanEntryName, bytes: entryBytes });
+        results.push({ fileName: cleanEntryName, name: cleanEntryName, bytes: entryBytes });
       }
     }
   }

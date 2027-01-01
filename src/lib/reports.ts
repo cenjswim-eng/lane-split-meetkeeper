@@ -606,7 +606,7 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
     body: [...best].map(([key,r]) => [key, formatTime(r.final_time_ms), r.aqua_points ?? "—", r.meets?.name ?? "—", ...comparisonCells(r), ...minimumCells(r)]),
     headStyles: { fillColor: primaryFill, fontStyle: "bold" },
     columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 36 },
+      0: { fontStyle: "bold", cellWidth: 34 },
       1: { fontStyle: "bold", halign: "right", cellWidth: 20 },
       2: { halign: "center", cellWidth: 14 },
       3: { cellWidth: "auto" },
@@ -614,7 +614,7 @@ export function athleteProgressPdf(athlete: { first_name: string; last_name: str
       5: { cellWidth: 24 },
       6: { halign: "right", cellWidth: 16 },
       7: { cellWidth: 20, halign: "right" },
-      8: { cellWidth: 34 },
+      8: { cellWidth: 40 },
     },
     styles: { fontSize: 7.5, cellPadding: 2 }
   });

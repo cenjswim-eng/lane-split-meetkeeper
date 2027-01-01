@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Ban,
+  BellRing,
   Building2,
   CalendarClock,
   CheckCircle2,
@@ -11,6 +12,7 @@ import {
   Database,
   DollarSign,
   Mail,
+  MessageCircle,
   Plus,
   Search,
   Settings2,
@@ -39,11 +41,33 @@ import {
   type AdminClubOverviewRow,
   type AdminPaymentRow,
 } from "@/lib/subscription-quotas";
+import {
+  buildSuperAdminReminderMessage,
+  buildSuperAdminWhatsAppUrl,
+  computeDaysUntilEnd,
+  formatRenewalDate,
+  getRenewalCountdownLabel,
+  PREVENTIVE_REMINDER_DAYS,
+  selectExpiringClubsForReminders,
+} from "@/lib/subscription-reminders";
 import type { SubscriptionPlanType, SubscriptionStatusType } from "@/lib/tenant-rbac";
+
+export interface AdminAlertLogRow {
+  id: string;
+  club_id: string;
+  recipient_email: string;
+  alert_type: string;
+  days_remaining: number;
+  period_end_snapshot: string;
+  status: string;
+  error_message: string | null;
+  created_at: string;
+}
 
 interface AdminDashboardViewProps {
   clubs: AdminClubOverviewRow[];
   recentPayments: AdminPaymentRow[];
+  alertLogs?: AdminAlertLogRow[];
   totalAthletesPlatform: number;
   monthlyRevenueUsd: number;
   schemaReady?: boolean;
@@ -56,6 +80,7 @@ const PAYMENT_METHODS = ["Pago Móvil", "Zelle", "Transferencia Bancaria", "Bina
 export function AdminDashboardView({
   clubs,
   recentPayments,
+  alertLogs = [],
   totalAthletesPlatform,
   monthlyRevenueUsd,
   schemaReady = true,
@@ -75,6 +100,7 @@ export function AdminDashboardView({
   const [payRef, setPayRef] = useState("");
   const [payDays, setPayDays] = useState("30");
   const [payNotes, setPayNotes] = useState("");
+  const [payIdempotencyKey, setPayIdempotencyKey] = useState<string>("");
 
   const [editClub, setEditClub] = useState<AdminClubOverviewRow | null>(null);
   const [editPlan, setEditPlan] = useState<SubscriptionPlanType>("club");
@@ -97,10 +123,27 @@ export function AdminDashboardView({
     [clubs, totalAthletesPlatform, monthlyRevenueUsd]
   );
 
+  const expiringClubs = useMemo(
+    () => selectExpiringClubsForReminders(clubs, PREVENTIVE_REMINDER_DAYS),
+    [clubs]
+  );
+
+  const clubNameMap = useMemo(
+    () => new Map(clubs.map((c) => [c.id, c.name])),
+    [clubs]
+  );
+
   const filteredClubs = useMemo(() => {
     const q = query.trim().toLowerCase();
     return clubs.filter((c) => {
-      if (statusFilter !== "all" && c.subscription_status !== statusFilter) return false;
+      if (statusFilter === "expiring_soon") {
+        const d = computeDaysUntilEnd(c.current_period_end);
+        const matchesWindow =
+          (d !== null && d <= PREVENTIVE_REMINDER_DAYS) || c.subscription_status === "past_due";
+        if (!matchesWindow || c.subscription_status === "suspended") return false;
+      } else if (statusFilter !== "all" && c.subscription_status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return `${c.name} ${c.federation_code} ${c.association} ${c.admin_email ?? ""} ${c.invited_admin_email ?? ""}`
         .toLowerCase()
@@ -124,20 +167,27 @@ export function AdminDashboardView({
       if (!Number.isFinite(amount) || amount < 0) throw new Error("Monto USD inválido.");
       if (!Number.isFinite(days) || days <= 0) throw new Error("Los días del período deben ser mayores a 0.");
 
-      const { error } = await (supabase.rpc as any)("admin_record_subscription_payment", {
+      const { data, error } = await (supabase.rpc as any)("admin_record_subscription_payment", {
         p_club_id: payClub.id,
         p_amount_usd: amount,
         p_payment_method: payMethod,
         p_reference: payRef,
         p_period_days: days,
         p_notes: payNotes,
+        p_idempotency_key: payIdempotencyKey || null,
       });
       if (error) throw new Error(error.message);
+      return data as { idempotent_replay?: boolean } | null;
     },
-    onSuccess: async () => {
-      toast.success(`Pago registrado y suscripción de ${payClub?.name} renovada.`);
+    onSuccess: async (res) => {
+      toast.success(
+        res?.idempotent_replay
+          ? `Pago ya registrado previamente (idempotencia aplicada para ${payClub?.name}).`
+          : `Pago registrado y suscripción de ${payClub?.name} renovada.`
+      );
       setPayClub(null);
       setPayRef("");
+      setPayIdempotencyKey("");
       setPayNotes("");
       await invalidateAll();
     },
@@ -332,12 +382,79 @@ export function AdminDashboardView({
           className="h-[42px] rounded-md border bg-background px-3 text-sm"
         >
           <option value="all">Todos los estados</option>
+          <option value="expiring_soon">Por vencer (≤ 7 días)</option>
           <option value="active">Activos</option>
           <option value="trialing">En prueba (Trial)</option>
           <option value="past_due">Pago pendiente (Past Due)</option>
           <option value="suspended">Suspendidos</option>
         </select>
       </div>
+
+      {/* Recordatorios de vencimiento próximos */}
+      {expiringClubs.length > 0 && (
+        <section className="rounded-xl border border-amber-500/40 bg-amber-50/70 p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-8 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+                <BellRing className="size-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-[#061A33]">
+                  Recordatorios de plan próximos a vencer ({expiringClubs.length})
+                </h2>
+                <p className="text-xs text-[#475569]">
+                  El correo automático se envía diario (vent. ≤ 5 días · anti-spam 10 días); aquí puedes enviar o copiar aviso inmediato.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {expiringClubs.slice(0, 6).map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white px-3.5 py-2.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-[#061A33]">
+                    {c.federation_code ? `[${c.federation_code}] ` : ""}
+                    {c.name}
+                  </p>
+                  <p className="text-[11px] text-[#475569]">
+                    <span className="font-semibold text-amber-800">{getRenewalCountdownLabel(c.daysRemaining)}</span> · Vence{" "}
+                    {formatRenewalDate(c.current_period_end)} · Plan {c.plan_type.toUpperCase()}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-8 gap-1 text-[11px]"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(buildSuperAdminReminderMessage(c));
+                      toast.success(`Mensaje de recordatorio copiado para ${c.name}.`);
+                    }}
+                  >
+                    <Copy className="size-3" />
+                    Copiar
+                  </Button>
+                  <Button size="sm" asChild className="h-8 gap-1 bg-emerald-600 text-[11px] hover:bg-emerald-700">
+                    <a
+                      href={buildSuperAdminWhatsAppUrl(c)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <MessageCircle className="size-3" />
+                      WhatsApp
+                    </a>
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Tarjetas móvil + Tabla desktop */}
       <div className="grid gap-3 md:hidden">
@@ -380,6 +497,7 @@ export function AdminDashboardView({
                     setPayClub(c);
                     setPayAmount(String(PLAN_QUOTA_PRESETS[c.plan_type]?.suggestedUsdMonth ?? 39));
                     setPayDays("30");
+                    setPayIdempotencyKey(`pay_${c.id}_${crypto.randomUUID()}`);
                   }}
                 >
                   <CreditCard className="size-3.5" />
@@ -461,7 +579,20 @@ export function AdminDashboardView({
                       {SUBSCRIPTION_STATUS_LABELS[c.subscription_status] ?? c.subscription_status}
                     </Badge>
                   </td>
-                  <td className="p-3 font-mono">{expires}</td>
+                  <td className="p-3">
+                    <p className="font-mono">{expires}</p>
+                    {(() => {
+                      const d = computeDaysUntilEnd(c.current_period_end);
+                      if (d === null || c.subscription_status === "suspended" || d > PREVENTIVE_REMINDER_DAYS) {
+                        return null;
+                      }
+                      return (
+                        <p className={`text-[10px] font-semibold ${d <= 3 ? "text-amber-700" : "text-[#0057FF]"}`}>
+                          {getRenewalCountdownLabel(d)}
+                        </p>
+                      );
+                    })()}
+                  </td>
                   <td className="p-3 text-center font-mono">
                     {c.athletes_count} / {c.max_athletes}
                   </td>
@@ -479,6 +610,7 @@ export function AdminDashboardView({
                           setPayClub(c);
                           setPayAmount(String(PLAN_QUOTA_PRESETS[c.plan_type]?.suggestedUsdMonth ?? 39));
                           setPayDays("30");
+                          setPayIdempotencyKey(`pay_${c.id}_${crypto.randomUUID()}`);
                         }}
                       >
                         <CreditCard className="size-3.5" />
@@ -549,6 +681,44 @@ export function AdminDashboardView({
           </div>
         </section>
       )}
+
+      {/* Historial de recordatorios automáticos enviados */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold">Recordatorios automáticos enviados ({alertLogs.length})</h2>
+          <span className="text-xs text-muted-foreground">Edge Function diaria + Resend</span>
+        </div>
+        {alertLogs.length > 0 ? (
+          <div className="divide-y rounded-xl border bg-card">
+            {alertLogs.slice(0, 10).map((log) => (
+              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+                <div>
+                  <p className="font-semibold">
+                    {clubNameMap.get(log.club_id) ?? log.club_id}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {log.recipient_email || "Sin correo"} · Restaban {log.days_remaining} día(s) al{" "}
+                    {formatRenewalDate(log.period_end_snapshot)}
+                  </p>
+                  {log.error_message && (
+                    <p className="text-[11px] text-destructive">{log.error_message}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={log.status === "sent" ? "default" : "destructive"}>
+                    {log.status === "sent" ? "Enviado" : "Fallido"}
+                  </Badge>
+                  <span className="font-mono text-[11px] text-muted-foreground">{log.created_at.slice(0, 10)}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-xl border border-dashed bg-card p-4 text-xs text-muted-foreground">
+            Aún no hay correos de recordatorio registrados en <code>subscription_alerts_log</code>. Cuando el cron diario detecte clubes con vencimiento en ≤ 5 días aparecerán aquí.
+          </p>
+        )}
+      </section>
 
       {/* Modal A: Registrar Pago / Renovar */}
       <Dialog open={Boolean(payClub)} onOpenChange={(o) => !o && setPayClub(null)}>

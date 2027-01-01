@@ -16,6 +16,7 @@ export function parseSdif(text: string): ParsedFile {
     warningDetails: [],
   };
   let teamCode: string | null = null;
+  let fileCode = "";
   const seen = new Set<string>();
   let last: ParsedResult[] = [];
 
@@ -24,7 +25,9 @@ export function parseSdif(text: string): ParsedFile {
     const line = raw.padEnd(160, " ");
     const type = line.slice(0, 2);
     const warn = (message: string) => { out.warnings.push(`Línea ${index + 1} (${type}): ${message}`); out.warningDetails?.push({ lineNumber: index + 1, lineCode: type, message, rawLine: raw }); };
-    if (type === "B1") {
+    if (type === "A0") {
+      fileCode = col(line, 12, 13);
+    } else if (type === "B1") {
       out.meet.name = sanitizeImportedText(col(line, 12, 41), 120) || out.meet.name;
       out.meet.location = sanitizeImportedText([col(line, 86, 105), col(line, 106, 107)].filter(Boolean).join(", "), 120) || null;
       out.meet.startDate = mdyToIso(col(line, 122, 129));
@@ -47,14 +50,27 @@ export function parseSdif(text: string): ParsedFile {
       const uss = sanitizeImportedText(col(line, 40, 51), 20) || null;
       const birth = mdyToIso(col(line, 56, 63));
       const gender = col(line, 66, 66).toUpperCase() || null;
+      const distRaw = col(line, 68, 71);
+      const strokeRaw = col(line, 72, 72);
+      const isPureRosterRow = (fileCode === "02" || fileCode === "20") && !distRaw && !strokeRaw;
       last = [];
-      if (!firstName || !lastName || !["M", "F", "X"].includes(gender ?? "") || !Number.isInteger(Number(col(line, 68, 71))) || Number(col(line, 68, 71)) <= 0 || ![1,2,3,4,5,6,7].includes(Number(col(line, 72, 72)))) { warn("Atleta o prueba con campos no reconocidos; se omite este registro."); continue; }
+      if (
+        !firstName ||
+        !lastName ||
+        !["M", "F", "X"].includes(gender ?? "") ||
+        (!isPureRosterRow &&
+          (!Number.isInteger(Number(distRaw)) || Number(distRaw) <= 0 || ![1, 2, 3, 4, 5, 6, 7].includes(Number(strokeRaw))))
+      ) {
+        warn("Atleta o prueba con campos no reconocidos; se omite este registro.");
+        continue;
+      }
       if (col(line,56,63) && !birth) warn("Fecha de nacimiento inválida; requiere revisión.");
       const key = uss ? `SDIF:${uss}` : `SDIF:${lastName}|${firstName}|${birth ?? ""}`;
       if (!seen.has(key)) {
         seen.add(key);
         out.athletes.push({ key, tmId: null, federationId: uss, firstName, lastName, birthDate: birth, gender, teamCode });
       }
+      if (isPureRosterRow) continue;
       const ageCode = col(line, 77, 80);
       const lo = /^\d\d/.test(ageCode) ? Number(ageCode.slice(0, 2)) : null;
       const hiRaw = ageCode.slice(2, 4);

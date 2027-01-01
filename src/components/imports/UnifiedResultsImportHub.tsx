@@ -69,6 +69,7 @@ import { profileQuery } from "@/lib/profile";
 import { coachQuery } from "@/lib/coach-data";
 import type { DBSwimmer, ImportConflictRecord } from "@/lib/hytek-bridge";
 import { readHytekFile, type ParsedFile } from "@/lib/hytek";
+import { IMPORT_MAX_BYTES, validateImportFile } from "@/lib/import-file-guard";
 import { readAccessFile, normalizeAccess, type AccessDatabase, type AccessTimeUnit } from "@/lib/access";
 import { readPdfLines } from "@/lib/club-document";
 import { parseMeetManagerResults } from "@/lib/pdf-results";
@@ -90,6 +91,7 @@ import {
   filterToRoster,
   isFramesetHtml,
 } from "@/lib/results-link";
+import { captureModuleError } from "@/lib/sentry";
 import {
   parseMeet2WebUrl,
   meet2webAthletePath,
@@ -385,6 +387,12 @@ export function UnifiedResultsImportHub({
     const files = Array.from(fileList);
     const file = files[0];
     try {
+      for (const candidate of files) {
+        validateImportFile(candidate, {
+          allowedExtensions: [".hy3", ".cl2", ".sd3", ".ev3", ".zip", ".pdf", ".mdb", ".htm", ".html", ".json"],
+          maxBytes: IMPORT_MAX_BYTES.archiveOrDb,
+        });
+      }
       // Lote de múltiples archivos .htm / .html o un único .htm / .html / .json
       if (files.every((f) => /\.(html?|json)$/i.test(f.name))) {
         if (files.length === 1 && /\.json$/i.test(file.name)) {
@@ -469,6 +477,7 @@ export function UnifiedResultsImportHub({
       setPreflightOpen(true);
       toast.success(`Archivo analizado (${chosen.parsed.athletes.length} atletas). Revisa la vista previa antes de guardar.`);
     } catch (err: any) {
+      captureModuleError("hytek-parser", err, { action: "read_hytek_file" });
       const msg = err instanceof Error ? err.message : typeof err === "string" ? err : "";
       const safeMsg = msg
         ? msg.split(/\r?\n/)[0]!.replace(/[A-Za-z]:\\[^\s"']+/g, "[ruta]").replace(/\/(?:Users|home|var|tmp|srv|app)\/[^\s"']+/g, "[ruta]").slice(0, 260)
@@ -1154,6 +1163,7 @@ export function UnifiedResultsImportHub({
       toast.success("¡Importación completada con éxito!");
       if (onSuccess) onSuccess(result);
     } catch (err: any) {
+      captureModuleError("hytek-parser", err, { action: "confirm_import" });
       toast.error(err?.message || "Error al completar la importación.");
     } finally {
       setIsImporting(false);

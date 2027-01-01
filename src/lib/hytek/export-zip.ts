@@ -103,11 +103,27 @@ export async function verifyHyTekDeliverable(file: File): Promise<{ checked: boo
     return { checked: true, lines: result.lines };
   }
   if (!/\.zip$/i.test(file.name)) return { checked: false, lines: 0 };
+  if (file.size > 25 * 1024 * 1024) {
+    throw new HyTekExportError(file.name, [{ line: 0, reason: "el .zip supera el tamaño máximo permitido (25 MB)." }]);
+  }
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(await bytesOf(file));
   } catch {
     throw new HyTekExportError(file.name, [{ line: 0, reason: "el .zip está dañado y no se puede abrir." }]);
+  }
+  const entries = Object.values(zip.files).filter((e) => !e.dir);
+  if (entries.length > 50) {
+    throw new HyTekExportError(file.name, [{ line: 0, reason: "el .zip contiene demasiados archivos (máx. 50)." }]);
+  }
+  let declaredTotal = 0;
+  for (const entry of entries) {
+    const meta = (entry as unknown as { _data?: { uncompressedSize?: number } })._data;
+    const size = typeof meta?.uncompressedSize === "number" ? meta.uncompressedSize : 0;
+    declaredTotal += size;
+    if (size > 25 * 1024 * 1024 || declaredTotal > 50 * 1024 * 1024) {
+      throw new HyTekExportError(file.name, [{ line: 0, reason: "el .zip descomprimido supera el límite de seguridad." }]);
+    }
   }
   const inspection = await inspectHyTekZip(zip);
   if (inspection.errors.length) throw new HyTekExportError(file.name, inspection.errors);

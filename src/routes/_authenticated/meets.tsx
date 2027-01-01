@@ -47,13 +47,13 @@ function MeetsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
             Calendario y archivos Hy-Tek
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-foreground">
             Competencias
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-muted-foreground">
             Importa resultados, configura plantillas Hy-Tek MM/TM y exporta archivos .SD3 o PDFs oficiales.
           </p>
         </div>

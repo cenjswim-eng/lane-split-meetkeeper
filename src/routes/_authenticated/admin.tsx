@@ -2,15 +2,31 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { queryOptions, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { isSuperAdminRole } from "@/lib/tenant-rbac";
-import { AdminDashboardView } from "@/components/admin/AdminDashboardView";
+import { AdminDashboardView, type AdminAlertLogRow } from "@/components/admin/AdminDashboardView";
 import type { AdminClubOverviewRow, AdminPaymentRow } from "@/lib/subscription-quotas";
 
 const DEMO_CLUB_ID = "00000000-0000-0000-0000-00000000de00";
 
+async function loadRecentAlertLogs(): Promise<AdminAlertLogRow[]> {
+  try {
+    const { data, error } = await (supabase.from as any)("subscription_alerts_log")
+      .select("id, club_id, recipient_email, alert_type, days_remaining, period_end_snapshot, status, error_message, created_at")
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error || !Array.isArray(data)) return [];
+    return data as AdminAlertLogRow[];
+  } catch {
+    return [];
+  }
+}
+
 const adminOverviewQuery = queryOptions({
   queryKey: ["superadmin-overview"],
   queryFn: async () => {
-    const { data, error } = await (supabase.rpc as any)("admin_get_dashboard_overview");
+    const [{ data, error }, alertLogs] = await Promise.all([
+      (supabase.rpc as any)("admin_get_dashboard_overview"),
+      loadRecentAlertLogs(),
+    ]);
     if (!error && data && typeof data === "object") {
       const payload = data as Record<string, unknown>;
       return {
@@ -20,6 +36,7 @@ const adminOverviewQuery = queryOptions({
         recentPayments: Array.isArray(payload.recent_payments)
           ? (payload.recent_payments as AdminPaymentRow[])
           : [],
+        alertLogs,
         totalAthletes: Number(payload.total_athletes ?? 0),
         monthlyRevenueUsd: Number(payload.monthly_revenue_usd ?? 0),
       };
@@ -67,6 +84,7 @@ const adminOverviewQuery = queryOptions({
       schemaError: error?.message || "Las funciones RPC de la migración 0056 aún no existen en Supabase.",
       clubs: fallbackClubs,
       recentPayments: [] as AdminPaymentRow[],
+      alertLogs,
       totalAthletes: rawAthletes.length,
       monthlyRevenueUsd: 0,
     };
@@ -110,6 +128,7 @@ function AdminRoutePage() {
     <AdminDashboardView
       clubs={data.clubs}
       recentPayments={data.recentPayments}
+      alertLogs={data.alertLogs}
       totalAthletesPlatform={data.totalAthletes}
       monthlyRevenueUsd={data.monthlyRevenueUsd}
       schemaReady={data.schemaReady}

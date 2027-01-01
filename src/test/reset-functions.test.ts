@@ -13,22 +13,46 @@ const args = { data: { confirmation: "BORRAR TODO" }, context: { userId: "admin-
 beforeEach(() => { vi.resetAllMocks(); });
 describe("reset server authorization", () => {
   it("does not touch files or data for a non-admin", async () => {
-    mocks.rpc.mockResolvedValueOnce({ data: false, error: null });
+    mocks.rpc.mockImplementation(async (fn: string) => {
+      if (fn === "get_user_role") return { data: "coach", error: null };
+      if (fn === "is_club_active") return { data: true, error: null };
+      return { data: false, error: null };
+    });
     await expect(run(args)).rejects.toThrow("Solo el administrador");
     expect(mocks.remove).not.toHaveBeenCalled();
-    expect(mocks.rpc).toHaveBeenCalledTimes(1);
+    expect(mocks.rpc).not.toHaveBeenCalledWith("reset_management_data", expect.anything());
+  });
+  it("blocks reset when the club is suspended", async () => {
+    mocks.rpc.mockImplementation(async (fn: string) => {
+      if (fn === "get_user_role") return { data: "club_admin", error: null };
+      if (fn === "is_club_active") return { data: false, error: null };
+      return { data: false, error: null };
+    });
+    await expect(run(args)).rejects.toThrow("Solo el administrador");
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(mocks.rpc).not.toHaveBeenCalledWith("reset_management_data", expect.anything());
   });
   it("only resets management data and club originals after authorization", async () => {
-    mocks.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ error: null });
+    mocks.rpc.mockImplementation(async (fn: string) => {
+      if (fn === "get_user_role") return { data: "club_admin", error: null };
+      if (fn === "is_club_active") return { data: true, error: null };
+      if (fn === "reset_management_data") return { error: null };
+      return { data: false, error: null };
+    });
     mocks.clubs.mockResolvedValue({ data: [{ id: 'own-club' }], error: null });
     mocks.list.mockResolvedValueOnce({ data: [{ id: 'file-id', name: 'document.pdf' }], error: null }).mockResolvedValueOnce({ data: [], error: null });
     mocks.remove.mockResolvedValue({ error: null });
     await expect(run(args)).resolves.toEqual({ ok: true });
     expect(mocks.remove).toHaveBeenCalledWith(['own-club/document.pdf']);
-    expect(mocks.rpc).toHaveBeenNthCalledWith(2, "reset_management_data", { p_confirmation: "BORRAR TODO" });
+    expect(mocks.rpc).toHaveBeenCalledWith("reset_management_data", { p_confirmation: "BORRAR TODO" });
   });
   it('never deletes files if the database reset fails', async () => {
-    mocks.rpc.mockResolvedValueOnce({ data: true, error: null }).mockResolvedValueOnce({ error: { message: 'failed' } });
+    mocks.rpc.mockImplementation(async (fn: string) => {
+      if (fn === "get_user_role") return { data: null, error: { message: "legacy" } };
+      if (fn === "has_role") return { data: true, error: null };
+      if (fn === "reset_management_data") return { error: { message: 'failed' } };
+      return { data: null, error: null };
+    });
     mocks.clubs.mockResolvedValue({ data: [{ id: 'own-club' }], error: null });
     await expect(run(args)).rejects.toThrow('Tus documentos no fueron eliminados');
     expect(mocks.remove).not.toHaveBeenCalled();

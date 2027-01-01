@@ -14,6 +14,7 @@
  */
 
 import { useState, useMemo, useEffect, useRef } from "react";
+import { escapeXmlCell, sanitizeCsvCell } from "@/lib/spreadsheet-safety";
 import { Link } from "@tanstack/react-router";
 import {
   ShieldCheck,
@@ -393,15 +394,15 @@ export function AdaelModule2026View() {
     const rows = filteredAthletes.map((a) => {
       const club = clubMap.get(a.club_id);
       return [
-        `"${a.faveda_adael_id || ""}"`,
-        `"${a.full_name}"`,
-        `"${a.gender}"`,
-        a.birth_year,
-        `"${a.age_group_2026}"`,
-        `"${club?.club_code || ""}"`,
-        `"${club?.club_name || ""}"`,
-        `"${a.is_federated ? "Federado" : "Masificación"}"`,
-        `"${a.status}"`,
+        sanitizeCsvCell(a.faveda_adael_id || ""),
+        sanitizeCsvCell(a.full_name),
+        sanitizeCsvCell(a.gender),
+        sanitizeCsvCell(a.birth_year),
+        sanitizeCsvCell(a.age_group_2026),
+        sanitizeCsvCell(club?.club_code || ""),
+        sanitizeCsvCell(club?.club_name || ""),
+        sanitizeCsvCell(a.is_federated ? "Federado" : "Masificación"),
+        sanitizeCsvCell(a.status),
       ].join(",");
     });
 
@@ -421,15 +422,15 @@ export function AdaelModule2026View() {
       .map((a) => {
         const club = clubMap.get(a.club_id);
         return `<Row>
-          <Cell><Data ss:Type="String">${a.faveda_adael_id || ""}</Data></Cell>
-          <Cell><Data ss:Type="String">${a.full_name}</Data></Cell>
-          <Cell><Data ss:Type="String">${a.gender}</Data></Cell>
-          <Cell><Data ss:Type="Number">${a.birth_year}</Data></Cell>
-          <Cell><Data ss:Type="String">${a.age_group_2026}</Data></Cell>
-          <Cell><Data ss:Type="String">${club?.club_code || ""}</Data></Cell>
-          <Cell><Data ss:Type="String">${club?.club_name || ""}</Data></Cell>
-          <Cell><Data ss:Type="String">${a.is_federated ? "Federado" : "Masificación"}</Data></Cell>
-          <Cell><Data ss:Type="String">${a.status}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.faveda_adael_id || "")}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.full_name)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.gender)}</Data></Cell>
+          <Cell><Data ss:Type="Number">${Number(a.birth_year) || 0}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.age_group_2026)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(club?.club_code || "")}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(club?.club_name || "")}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.is_federated ? "Federado" : "Masificación")}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(a.status)}</Data></Cell>
         </Row>`;
       })
       .join("\n");

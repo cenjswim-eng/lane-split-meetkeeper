@@ -126,9 +126,9 @@ function RequestPage() {
   const status = info.status;
 
   return (
-    <main className="flex min-h-screen flex-col justify-between bg-[#F8FAFC] px-4 py-8 text-[#061A33] sm:px-6">
+    <main className="flex min-h-screen flex-col justify-between bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto flex w-full max-w-lg items-center justify-between">
-        <Link to="/" className="flex items-center gap-2 text-[#061A33] no-underline">
+        <Link to="/" className="flex items-center gap-2 text-foreground no-underline">
           <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
           <span className="text-base font-bold tracking-[-0.02em]">
             Swim Lane <span className="text-[#0057FF]">Coach</span>
@@ -139,33 +139,33 @@ function RequestPage() {
         </Link>
       </div>
 
-      <div className="mx-auto my-8 w-full max-w-lg overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-sm">
+      <div className="mx-auto my-8 w-full max-w-lg overflow-hidden rounded-xl border border-border bg-card shadow-sm">
         <div className="lane-line" aria-hidden="true" />
         <div className="flex flex-col gap-5 p-6 sm:p-8">
           <div>
             <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
               CONTROL DE ACCESO MULTICLUB
             </p>
-            <h1 className="mt-1.5 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+            <h1 className="mt-1.5 text-3xl font-bold tracking-[-0.02em] text-foreground">
               Acceso privado
             </h1>
-            <p className="mt-1.5 text-sm text-[#475569]">
+            <p className="mt-1.5 text-sm text-muted-foreground">
               Cada cuenta mantiene su información aislada y segura bajo autorización del dueño.
             </p>
           </div>
 
           {checking && !status ? (
-            <p className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-[#475569]">
+            <p className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-muted-foreground">
               Verificando estado de tu cuenta...
             </p>
           ) : status === 'approved' ? (
-            <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-50/70 p-5">
+            <div className="space-y-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
               <div className="flex items-center gap-2 font-semibold text-emerald-700">
                 <ShieldCheck className="size-5" />
                 <span>Tu cuenta tiene acceso activo</span>
               </div>
               {info.subscription_expires_at && (
-                <p className="time text-xs text-[#475569]">
+                <p className="time text-xs text-muted-foreground">
                   Plan {info.plan_name ?? 'Club'} · Vigencia hasta {info.subscription_expires_at}
                 </p>
               )}
@@ -180,25 +180,25 @@ function RequestPage() {
                   <ShieldAlert className="size-5 shrink-0" />
                   <span>Acceso suspendido temporalmente</span>
                 </div>
-                <Badge variant="outline" className="border-amber-500/40 bg-white text-[11px] text-amber-800">
+                <Badge variant="outline" className="border-amber-500/40 bg-card text-[11px] text-amber-800">
                   Suscripción pausada
                 </Badge>
               </div>
 
               {info.suspension_reason && (
-                <p className="text-xs text-[#475569]">Motivo: {info.suspension_reason}</p>
+                <p className="text-xs text-muted-foreground">Motivo: {info.suspension_reason}</p>
               )}
 
-              <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-50/70 p-3.5 text-xs">
-                <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+              <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
                   <Database className="size-4 shrink-0" />
                   <span>Toda tu información anterior está guardada e intacta</span>
                 </div>
-                <p className="leading-relaxed text-[#475569]">
+                <p className="leading-relaxed text-muted-foreground">
                   Tus atletas, clubes, torneos y marcas no se han borrado. En cuanto renueves el siguiente período, recuperarás tu perfil exactamente como lo dejaste.
                 </p>
                 {info.preserved_counts && (
-                  <p className="time pt-1 font-medium text-[#061A33]">
+                  <p className="time pt-1 font-medium text-foreground">
                     Respaldo actual: {formatPreservedDataSummary(info.preserved_counts)}
                   </p>
                 )}
@@ -219,7 +219,7 @@ function RequestPage() {
             </div>
           ) : status === 'pending' ? (
             <div className="space-y-3 rounded-xl border border-[#0EA5E9]/30 bg-[#E8F3FC]/60 p-5">
-              <p className="text-sm font-semibold text-[#061A33]">
+              <p className="text-sm font-semibold text-foreground">
                 Tu solicitud está pendiente de aprobación por el dueño.
               </p>
               <Button variant="outline" onClick={request} disabled={busy} className="h-11 w-full">
@@ -237,20 +237,20 @@ function RequestPage() {
           )}
 
           {notice && (
-            <p role="status" className="text-sm text-[#475569]">
+            <p role="status" className="text-sm text-muted-foreground">
               {notice}
             </p>
           )}
 
-          <div className="border-t border-slate-200/80 pt-4 text-center">
-            <Link to="/auth" className="text-xs font-medium text-[#475569] hover:text-[#061A33] hover:underline">
+          <div className="border-t border-border pt-4 text-center">
+            <Link to="/auth" className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline">
               Iniciar sesión con otra cuenta
             </Link>
           </div>
         </div>
       </div>
 
-      <p className="mx-auto text-center text-xs text-[#475569]">
+      <p className="mx-auto text-center text-xs text-muted-foreground">
         Swim Lane Coach · Meet Manager &amp; Team Manager
       </p>
     </main>

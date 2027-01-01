@@ -9,8 +9,6 @@ import {
   ArrowRight,
   Sparkles,
   HelpCircle,
-  FileDown,
-  Layers,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -70,27 +68,27 @@ export function EcosystemGuide() {
   const [open, setOpen] = useState(false);
 
   return (
-    <Card className="border-primary/30 bg-gradient-to-br from-card via-card to-primary/5 shadow-sm">
+    <Card className="border-slate-200/90 bg-white shadow-xs">
       <CardHeader className="cursor-pointer pb-3" onClick={() => setOpen(!open)}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="flex size-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Sparkles className="size-5" />
+          <div className="flex items-center gap-3">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-[#E8F3FC] text-[#0057FF]">
+              <Sparkles className="size-4.5" />
             </span>
             <div>
-              <CardTitle className="text-lg font-bold">
+              <CardTitle className="text-base font-bold text-[#061A33]">
                 Ecosistema Swim Lane Coach
               </CardTitle>
-              <CardDescription className="text-xs">
+              <CardDescription className="text-xs text-[#475569]">
                 Guía práctica de flujo de trabajo: de la plantilla del club a los resultados oficiales
               </CardDescription>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs text-primary border-primary/40">
+            <Badge variant="outline" className="border-[#0057FF]/30 bg-[#E8F3FC]/60 text-xs font-medium text-[#0057FF]">
               Compatible con Meet Manager & Team Manager
             </Badge>
-            <Button variant="ghost" size="sm" className="size-8 p-0" aria-label="Alternar guía del ecosistema">
+            <Button variant="ghost" size="sm" className="size-8 p-0 text-[#061A33]" aria-label="Alternar guía del ecosistema">
               {open ? <ChevronUp className="size-4" /> : <ChevronDown className="size-4" />}
             </Button>
           </div>
@@ -98,8 +96,8 @@ export function EcosystemGuide() {
       </CardHeader>
 
       {open && (
-        <CardContent className="space-y-5 pt-1">
-          <p className="text-xs text-muted-foreground leading-relaxed">
+        <CardContent className="space-y-5 border-t border-slate-200/70 pt-4">
+          <p className="text-xs leading-relaxed text-[#475569]">
             Este sistema está diseñado para integrarse con el ciclo completo de la natación competitiva. Sigue estos 5 pasos para gestionar tu equipo sin escribir datos dos veces:
           </p>
 
@@ -109,33 +107,33 @@ export function EcosystemGuide() {
               return (
                 <div
                   key={step.num}
-                  className="flex flex-col justify-between rounded-lg border bg-background p-3.5 shadow-xs transition-all hover:border-primary/50"
+                  className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-[#F8FAFC]/70 p-3.5 transition-all hover:border-[#0057FF]/40 hover:bg-white hover:shadow-xs"
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="flex size-6 items-center justify-center rounded-full bg-primary text-[11px] font-bold text-primary-foreground">
+                      <span className="time flex size-6 items-center justify-center rounded-full bg-[#0057FF] text-[11px] font-bold text-white">
                         {step.num}
                       </span>
-                      <span className="text-[10px] font-mono font-medium text-muted-foreground uppercase">
+                      <span className="time text-[10px] font-semibold uppercase tracking-wide text-[#475569]">
                         {step.badge}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 pt-1">
-                      <Icon className="size-4 text-primary shrink-0" />
-                      <h4 className="font-semibold text-xs leading-snug">{step.title}</h4>
+                      <Icon className="size-4 shrink-0 text-[#0057FF]" />
+                      <h4 className="text-xs font-semibold leading-snug text-[#061A33]">{step.title}</h4>
                     </div>
 
-                    <p className="text-[11px] text-muted-foreground leading-snug">
+                    <p className="text-[11px] leading-snug text-[#475569]">
                       {step.desc}
                     </p>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t space-y-2">
-                    <span className="block text-[10px] font-medium text-primary truncate">
+                  <div className="mt-3 space-y-2 border-t border-slate-200/80 pt-2">
+                    <span className="block truncate text-[10px] font-semibold text-[#0057FF]">
                       {step.tag}
                     </span>
-                    <Button asChild size="sm" variant="outline" className="w-full h-7 text-xs justify-between px-2">
+                    <Button asChild size="sm" variant="outline" className="h-8 w-full justify-between border-slate-200 bg-white px-2.5 text-xs text-[#061A33] hover:border-[#0057FF]/40 hover:bg-[#E8F3FC] hover:text-[#0057FF]">
                       <Link to={step.action.to}>
                         <span>{step.action.label}</span>
                         <ArrowRight className="size-3" />
@@ -147,14 +145,14 @@ export function EcosystemGuide() {
             })}
           </div>
 
-          <div className="rounded-md border bg-muted/50 p-3 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#0057FF]/15 bg-[#E8F3FC]/55 p-3 text-xs text-[#061A33]">
             <div className="flex items-center gap-2">
-              <HelpCircle className="size-4 text-primary shrink-0" />
+              <HelpCircle className="size-4 shrink-0 text-[#0057FF]" />
               <span>
                 <strong>¿Archivos Hy-Tek que puedes intercambiar?</strong> Exporta plantillas (.CL2, .HY3), exporta inscripciones (.SD3) e importa resultados oficiales (.HY3, .CL2, .ZIP, Access y PDF).
               </span>
             </div>
-            <Button asChild size="sm" variant="ghost" className="h-7 text-xs">
+            <Button asChild size="sm" variant="ghost" className="h-7 text-xs font-semibold text-[#0057FF] hover:bg-white">
               <Link to="/import">Ir al centro de importación &rarr;</Link>
             </Button>
           </div>

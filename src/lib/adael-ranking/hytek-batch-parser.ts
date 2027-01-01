@@ -143,8 +143,9 @@ export function parseAdaelHy3String(
         break;
       }
       case 'B2': {
+        const b2Tail = padded.slice(97).trim().toUpperCase();
         const cCode = col(padded, 99, 99).toUpperCase();
-        if (cCode === 'S') meetCourse = 'SCM';
+        if (cCode === 'S' || /\bS$/.test(b2Tail)) meetCourse = 'SCM';
         else meetCourse = 'LCM';
         break;
       }
@@ -176,7 +177,11 @@ export function parseAdaelHy3String(
         const firstName = col(padded, 29, 48);
         const middleInitial = col(padded, 49, 49) || null;
         const fedId = col(padded, 70, 83) || null;
-        const birthDate = normalizeIsoDate(col(padded, 89, 96));
+        const rawBirthDate = col(padded, 89, 96);
+        const dobCandidate = /^\d{8}$/.test(rawBirthDate)
+          ? rawBirthDate
+          : padded.slice(84, 100).match(/\d{8}/)?.[0] ?? rawBirthDate;
+        const birthDate = normalizeIsoDate(dobCandidate);
 
         currentAthleteId = `${currentTeamCode || 'UN'}:${tmId || lastName}`;
 
@@ -203,8 +208,16 @@ export function parseAdaelHy3String(
         const athlete = athletesMap.get(currentAthleteId);
         if (!athlete) break;
 
-        const distance = Number(col(padded, 16, 21)) || 50;
-        const strokeLetter = col(padded, 22, 22).toUpperCase();
+        const stdStroke = col(padded, 22, 22).toUpperCase();
+        let distance = Number(col(padded, 16, 21)) || 50;
+        let strokeLetter = stdStroke;
+        if (!HY3_STROKES[strokeLetter]) {
+          const compactMatch = padded.slice(4, 24).match(/\b(\d{2,4})([A-E])\b/i);
+          if (compactMatch) {
+            distance = Number(compactMatch[1]) || 50;
+            strokeLetter = compactMatch[2]!.toUpperCase();
+          }
+        }
         const stroke = HY3_STROKES[strokeLetter] || 'FREE';
         const eventNum = col(padded, 39, 42) || null;
 
@@ -221,9 +234,12 @@ export function parseAdaelHy3String(
         const athlete = athletesMap.get(currentAthleteId);
         if (!athlete || !athlete.birthDate) break;
 
-        const round = (col(padded, 3, 3).toUpperCase() || 'F') as RoundCode2026;
-        const rawFinalTime = col(padded, 4, 11);
-        const statusLetter = col(padded, 13, 15).toUpperCase();
+        const round = (col(padded, 3, 4).replace(/[^A-Z]/gi, '').slice(0, 1).toUpperCase() || 'F') as RoundCode2026;
+        const statusLetter = col(padded, 15, 24).toUpperCase();
+        const rawTimeWindow = padded.slice(3, 15);
+        const rawFinalTime = statusLetter.match(/\b(DQ|NS|DNS|SCR|DNF)\b/)
+          ? statusLetter
+          : rawTimeWindow.match(/[\d:.]+/)?.[0] ?? col(padded, 4, 14);
         const normTime = normalizeSwimTimeToMs(rawFinalTime);
 
         let finalStatus: ResultStatus2026 = 'OK';
@@ -287,9 +303,12 @@ export function parseAdaelHy3String(
       case 'F2': {
         // Relay result
         if (!currentRelay) break;
-        const round = (col(padded, 3, 3).toUpperCase() || 'F') as RoundCode2026;
-        const rawFinal = col(padded, 4, 11);
-        const statusLetter = col(padded, 13, 15).toUpperCase();
+        const round = (col(padded, 3, 4).replace(/[^A-Z]/gi, '').slice(0, 1).toUpperCase() || 'F') as RoundCode2026;
+        const statusLetter = col(padded, 15, 24).toUpperCase();
+        const rawTimeWindow = padded.slice(3, 15);
+        const rawFinal = statusLetter.match(/\b(DQ|NS|DNS|SCR|DNF)\b/)
+          ? statusLetter
+          : rawTimeWindow.match(/[\d:.]+/)?.[0] ?? col(padded, 4, 14);
         const normTime = normalizeSwimTimeToMs(rawFinal);
 
         currentRelay.round = round;
@@ -315,15 +334,34 @@ export function parseAdaelHy3String(
         // Split times (cumulative)
         if (currentRelay) {
           const legInterval = currentRelay.distance === 800 ? 200 : currentRelay.distance === 400 ? 100 : 50;
-          for (let i = 0; i < 10; i++) {
-            const startCol = 3 + i * 11;
-            const chunk = padded.slice(startCol - 1, startCol + 10);
-            const num = Number(chunk.slice(1, 3));
-            const normSplit = normalizeSwimTimeToMs(chunk.slice(3, 11));
+          const payload = padded.slice(2);
+          const tokenRegex = /(\d{1,2})\s+([\d:.]+)/g;
+          let match: RegExpExecArray | null;
+          let matchedAny = false;
+          while ((match = tokenRegex.exec(payload)) !== null) {
+            const num = Number(match[1]);
+            const normSplit = normalizeSwimTimeToMs(match[2]);
             if (num > 0 && normSplit.timeMs != null) {
-              const splitDist = num * (meetCourse === 'LCM' ? 50 : 25);
+              matchedAny = true;
+              const splitDist = num * legInterval <= currentRelay.distance && num <= 4
+                ? num * (meetCourse === 'LCM' ? 50 : 25)
+                : num * (meetCourse === 'LCM' ? 50 : 25);
               if (splitDist <= currentRelay.distance && !currentRelay.splits.some((s) => s.distance === splitDist)) {
                 currentRelay.splits.push({ distance: splitDist, cumulativeMs: normSplit.timeMs });
+              }
+            }
+          }
+          if (!matchedAny) {
+            for (let i = 0; i < 10; i++) {
+              const startCol = 3 + i * 11;
+              const chunk = padded.slice(startCol - 1, startCol + 10);
+              const num = Number(chunk.slice(1, 3));
+              const normSplit = normalizeSwimTimeToMs(chunk.slice(3, 11));
+              if (num > 0 && normSplit.timeMs != null) {
+                const splitDist = num * (meetCourse === 'LCM' ? 50 : 25);
+                if (splitDist <= currentRelay.distance && !currentRelay.splits.some((s) => s.distance === splitDist)) {
+                  currentRelay.splits.push({ distance: splitDist, cumulativeMs: normSplit.timeMs });
+                }
               }
             }
           }

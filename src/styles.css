@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-display: "Space Grotesk", "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Space Grotesk", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -48,63 +48,63 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* Unified Athletic Pool Blue Workspace System (single source of truth). */
+/* Unified Dark Navy Night-Pool Workspace System (single source of truth). */
 :root {
   --radius: 0.5rem;
-  --swim-navy: #061A33;
-  --swim-royal: #0057FF;
-  --swim-royal-hover: #0B63CE;
-  --swim-ice: #E8F3FC;
-  --swim-sky: #0EA5E9;
-  --workspace-background: #F8FAFC;
-  --workspace-foreground: #061A33;
-  --workspace-card: #FFFFFF;
-  --workspace-muted: #F1F5F9;
-  --workspace-muted-foreground: #475569;
-  --workspace-border: rgba(226, 232, 240, 0.9);
+  --swim-navy: #0B192C;
+  --swim-royal: #1D72FF;
+  --swim-royal-hover: #3B82F6;
+  --swim-ice: #17304F;
+  --swim-sky: #38BDF8;
+  --workspace-background: #0B192C;
+  --workspace-foreground: #F1F5F9;
+  --workspace-card: #11253E;
+  --workspace-muted: #17304F;
+  --workspace-muted-foreground: #94A3B8;
+  --workspace-border: rgba(148, 163, 184, 0.22);
   --background: var(--workspace-background);
   --foreground: var(--workspace-foreground);
   --card: var(--workspace-card);
   --card-foreground: var(--foreground);
-  --popover: #FFFFFF;
+  --popover: #132B47;
   --popover-foreground: var(--foreground);
-  --primary: #0057FF;
+  --primary: #1D72FF;
   --primary-foreground: #FFFFFF;
-  --secondary: #E8F3FC;
-  --secondary-foreground: #061A33;
+  --secondary: rgba(56, 189, 248, 0.14);
+  --secondary-foreground: #E0F2FE;
   --muted: var(--workspace-muted);
   --muted-foreground: var(--workspace-muted-foreground);
-  --accent: #0EA5E9;
-  --accent-foreground: #FFFFFF;
-  --destructive: #DC2626;
+  --accent: #38BDF8;
+  --accent-foreground: #061A33;
+  --destructive: #EF4444;
   --destructive-foreground: #FFFFFF;
-  --success: #059669;
-  --lane: #0057FF;
+  --success: #10B981;
+  --lane: #38BDF8;
   --border: var(--workspace-border);
-  --input: #CBD5E1;
-  --ring: #0EA5E9;
-  --chart-1: #0057FF;
-  --chart-2: #0EA5E9;
-  --chart-3: #059669;
-  --chart-4: #061A33;
-  --chart-5: #0284C7;
-  --sidebar: #061A33;
-  --sidebar-foreground: #E8F3FC;
-  --sidebar-primary: #0057FF;
+  --input: rgba(148, 163, 184, 0.28);
+  --ring: #38BDF8;
+  --chart-1: #3B82F6;
+  --chart-2: #38BDF8;
+  --chart-3: #10B981;
+  --chart-4: #60A5FA;
+  --chart-5: #0EA5E9;
+  --sidebar: #061529;
+  --sidebar-foreground: #E2E8F0;
+  --sidebar-primary: #1D72FF;
   --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: rgba(14, 165, 233, 0.16);
+  --sidebar-accent: rgba(56, 189, 248, 0.16);
   --sidebar-accent-foreground: #FFFFFF;
-  --sidebar-border: rgba(232, 243, 252, 0.14);
-  --sidebar-ring: #0EA5E9;
+  --sidebar-border: rgba(148, 163, 184, 0.14);
+  --sidebar-ring: #38BDF8;
   --gradient-pool: var(--background);
-  --shadow-panel: 0 1px 2px rgba(6, 26, 51, 0.04), 0 1px 3px rgba(6, 26, 51, 0.03);
-  --preset-pool-primary: #0057FF;
-  --preset-pool-accent: #0EA5E9;
-  --preset-forest-primary: #059669;
-  --preset-forest-accent: #0284C7;
-  --preset-coral-primary: #E11D48;
-  --preset-coral-accent: #0057FF;
-  --lane-stripe: repeating-linear-gradient(90deg, #0057FF 0 22px, #0EA5E9 22px 44px, #E8F3FC 44px 62px);
+  --shadow-panel: 0 2px 10px rgba(2, 6, 23, 0.35), 0 1px 2px rgba(2, 6, 23, 0.25);
+  --preset-pool-primary: #1D72FF;
+  --preset-pool-accent: #38BDF8;
+  --preset-forest-primary: #10B981;
+  --preset-forest-accent: #38BDF8;
+  --preset-coral-primary: #F43F5E;
+  --preset-coral-accent: #38BDF8;
+  --lane-stripe: repeating-linear-gradient(90deg, #1D72FF 0 22px, #38BDF8 22px 44px, rgba(56, 189, 248, 0.25) 44px 62px);
 }
 
 @layer base {
@@ -167,7 +167,7 @@
   .landing-reveal { opacity: 1; transform: none; transition: none; }
 }
 .landing h1, .landing h2, .landing h3 {
-  font-family: var(--font-sans);
+  font-family: var(--font-display);
   letter-spacing: 0;
 }
 .landing-preview { box-shadow: var(--landing-shadow); }
@@ -230,9 +230,10 @@
 .workspace-content th { font-weight: 600; color: var(--muted-foreground); text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em; }
 .workspace-content th, .workspace-content td { vertical-align: middle; }
 .workspace-content tbody tr { transition: background-color 140ms ease; }
-.workspace-content tbody tr:hover { background-color: rgba(232, 243, 252, 0.45); }
+.workspace-content tbody tr:hover { background-color: rgba(56, 189, 248, 0.1); }
 .workspace-content input:not([type="color"]), .workspace-content [data-slot="select-trigger"] { min-height: 40px; }
 .workspace-content .bg-card { box-shadow: var(--shadow-panel); border-color: var(--border); }
+.app-workspace { color-scheme: dark; }
 .theme-pool { --swatch-primary: var(--preset-pool-primary); --swatch-accent: var(--preset-pool-accent); }
 .theme-forest { --swatch-primary: var(--preset-forest-primary); --swatch-accent: var(--preset-forest-accent); }
 .theme-coral { --swatch-primary: var(--preset-coral-primary); --swatch-accent: var(--preset-coral-accent); }
@@ -302,7 +303,8 @@
   --swim-white: #FFFFFF;
   --swim-slate: #475569;
   --swim-rule: rgba(6, 26, 51, 0.14);
-  --swim-font-sans: "Space Grotesk", "Barlow", ui-sans-serif, system-ui, sans-serif;
+  --swim-font-display: "Urbanist", ui-sans-serif, system-ui, sans-serif;
+  --swim-font-sans: "Epilogue", ui-sans-serif, system-ui, sans-serif;
   --swim-font-mono: "IBM Plex Mono", "JetBrains Mono", ui-monospace, monospace;
   --background: var(--swim-white);
   --foreground: var(--swim-navy);
@@ -324,7 +326,7 @@
 .swim-blue-landing h1,
 .swim-blue-landing h2,
 .swim-blue-landing h3 {
-  font-family: var(--swim-font-sans);
+  font-family: var(--swim-font-display);
   letter-spacing: -0.03em;
 }
 

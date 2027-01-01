@@ -12,6 +12,7 @@ import type { ReportBrand } from "@/lib/report-brand";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/club";
 import { ageAtDec31, ageGroup } from "@/lib/swim";
 import { exportFilename, createZipFile, fileToArrayBuffer } from "@/lib/file-delivery";
+import { sanitizeCsvCell } from "@/lib/spreadsheet-safety";
 import {
   buildTeamManagerRosterPdfFile,
   exportClubRosterFile,
@@ -194,13 +195,7 @@ export function generateClubMembersCsv(
     "Nombre_Club",
   ];
 
-  const escapeCsv = (val: string | number | null | undefined) => {
-    const s = String(val ?? "").trim();
-    if (s.includes(",") || s.includes('"') || s.includes("\n")) {
-      return `"${s.replace(/"/g, '""')}"`;
-    }
-    return s;
-  };
+  const escapeCsv = (val: string | number | null | undefined) => sanitizeCsvCell(String(val ?? "").trim());
 
   const rows = items.map((item, idx) => [
     idx + 1,

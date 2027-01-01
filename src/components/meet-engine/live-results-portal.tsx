@@ -159,7 +159,7 @@ export function LiveResultsPortal({
 
   const handleShareWhatsApp = () => {
     const text = encodeURIComponent(`🏊‍♂️ Resultados en Vivo: ${meetName}\nSigue los tiempos al instante aquí:\n${shareUrl}`);
-    window.open(`https://wa.me/?text=${text}`, '_blank');
+    window.open(`https://wa.me/?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return (

@@ -100,7 +100,7 @@ export function appendAthleteProgressCharts(doc: jsPDF, name: string, results: A
       doc.text(change, 279, 37.6, { align: "right" });
 
       // Chart plotting area
-      const left = 36, top = 49, width = 242, height = 66;
+      const left = 36, top = 46, width = 242, height = 62;
 
       // Subtle background canvas for the chart
       doc.setFillColor("#FFFFFF");
@@ -191,13 +191,13 @@ export function appendAthleteProgressCharts(doc: jsPDF, name: string, results: A
       doc.setFontSize(7.5);
       doc.setFont("helvetica", "normal");
       if (group.records.length === 1) {
-        doc.text("Una sola marca disponible; aún no hay comparación entre competencias.", 14, 134);
+        doc.text("Una sola marca disponible; aún no hay comparación entre competencias.", 14, 126);
       } else {
-        doc.text("PB resaltado. Variación calculada entre el primer y el último nado de esta prueba y piscina.", 14, 134);
+        doc.text("PB resaltado. Variación calculada entre el primer y el último nado de esta prueba y piscina.", 14, 126);
       }
 
       autoTable(doc, {
-        startY: 138,
+        startY: 130,
         showHead: "everyPage",
         rowPageBreak: "avoid",
         head: [["Nado", "Fecha", "Competencia / Torneo", "Ronda", "Tiempo final"]],
@@ -208,8 +208,8 @@ export function appendAthleteProgressCharts(doc: jsPDF, name: string, results: A
           r.round === "P" ? "Eliminatoria" : r.round === "F" ? "Final" : r.round ?? "—",
           formatTime(r.final_time_ms),
         ]),
-        styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: brand?.primary ? (brand.primary as any) : print.navy, fontStyle: "bold" },
+        styles: { fontSize: 7.5, cellPadding: 1.5 },
+        headStyles: { fillColor: brand?.primary ? (brand.primary as any) : print.navy, fontStyle: "bold", cellPadding: 1.8 },
         columnStyles: {
           0: { cellWidth: 18, halign: "center", fontStyle: "bold" },
           1: { cellWidth: 28, halign: "center" },
@@ -217,7 +217,7 @@ export function appendAthleteProgressCharts(doc: jsPDF, name: string, results: A
           3: { cellWidth: 28, halign: "center" },
           4: { cellWidth: 32, halign: "right", fontStyle: "bold" },
         },
-        margin: { left: 14, right: 14, bottom: 18 },
+        margin: { left: 14, right: 14, bottom: 14 },
       });
     }
   }

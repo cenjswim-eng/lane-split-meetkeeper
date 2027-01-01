@@ -7,6 +7,7 @@
  */
 
 import { useState, useMemo } from 'react';
+import { escapeXmlCell, sanitizeCsvCell } from '@/lib/spreadsheet-safety';
 import {
   Users,
   Trophy,
@@ -263,16 +264,16 @@ export function LocalTeamRankingView({
     const rowsXml = filteredRankings
       .map(
         (r) => `<Row>
-          <Cell><Data ss:Type="Number">${r.rank}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.athleteName}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.ageGroup}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.eventCode}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.finalFormatted}</Data></Cell>
-          <Cell><Data ss:Type="Number">${r.aquaPoints}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.representedLabel}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.baseClubName}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.course}</Data></Cell>
-          <Cell><Data ss:Type="String">${r.meetName}</Data></Cell>
+          <Cell><Data ss:Type="Number">${Number(r.rank) || 0}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.athleteName)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.ageGroup)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.eventCode)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.finalFormatted)}</Data></Cell>
+          <Cell><Data ss:Type="Number">${Number(r.aquaPoints) || 0}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.representedLabel)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.baseClubName)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.course)}</Data></Cell>
+          <Cell><Data ss:Type="String">${escapeXmlCell(r.meetName)}</Data></Cell>
         </Row>`
       )
       .join('\n');
@@ -281,7 +282,7 @@ export function LocalTeamRankingView({
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
- <Worksheet ss:Name="Ranking ${clubCode}">
+ <Worksheet ss:Name="Ranking ${escapeXmlCell(clubCode)}">
   <Table>
    <Row>
     <Cell><Data ss:Type="String">Puesto</Data></Cell>
@@ -313,16 +314,16 @@ export function LocalTeamRankingView({
 
     const headers = ['Puesto', 'Atleta', 'Categoría', 'Prueba', 'Tiempo', 'Puntos AQUA', 'Representó a (Evento)', 'Club Base', 'Curso', 'Torneo'];
     const rows = filteredRankings.map((r) => [
-      r.rank,
-      `"${r.athleteName}"`,
-      `"${r.ageGroup}"`,
-      `"${r.eventCode}"`,
-      r.finalFormatted,
-      r.aquaPoints,
-      `"${r.representedLabel}"`,
-      `"${r.baseClubName}"`,
-      r.course,
-      `"${r.meetName}"`,
+      sanitizeCsvCell(r.rank),
+      sanitizeCsvCell(r.athleteName),
+      sanitizeCsvCell(r.ageGroup),
+      sanitizeCsvCell(r.eventCode),
+      sanitizeCsvCell(r.finalFormatted),
+      sanitizeCsvCell(r.aquaPoints),
+      sanitizeCsvCell(r.representedLabel),
+      sanitizeCsvCell(r.baseClubName),
+      sanitizeCsvCell(r.course),
+      sanitizeCsvCell(r.meetName),
     ]);
 
     const csv = '\uFEFF' + [headers.join(','), ...rows.map((row) => row.join(','))].join('\r\n');

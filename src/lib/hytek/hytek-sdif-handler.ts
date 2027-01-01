@@ -133,6 +133,7 @@ export class HyTekSDIFHandler {
       "    " +
       "  " +
       today +
+      "  " +
       (seedTime || "NT").padStart(8, " ") +
       courseCode;
 
@@ -207,7 +208,7 @@ export class HyTekSDIFHandler {
           gender: line.slice(65, 66).trim(),
           distance: parseInt(line.slice(67, 71).trim(), 10) || 0,
           stroke: line.slice(71, 72).trim(),
-          seed_time: line.slice(85, 93).trim(),
+          seed_time: line.slice(85, 96).trim(),
           finals_time: line.length >= 123 ? line.slice(115, 123).trim() : "",
         });
       }

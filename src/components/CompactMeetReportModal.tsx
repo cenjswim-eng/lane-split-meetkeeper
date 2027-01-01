@@ -20,6 +20,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PdfExport } from "@/components/pdf-export";
 import type { ReportBrand } from '@/lib/report-brand';
+import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
+import { captureModuleError } from "@/lib/sentry";
 
 export function CompactMeetReportModal() {
   const [open,setOpen]=useState(false);
@@ -27,7 +29,11 @@ export function CompactMeetReportModal() {
     <DialogTrigger asChild><Button variant="outline"><FileText className="size-4" />Reporte ejecutivo / resumido</Button></DialogTrigger>
     <DialogContent className="flex max-h-[94dvh] w-[calc(100%-1rem)] max-w-7xl flex-col overflow-hidden p-4 sm:p-6">
       <DialogHeader className="pr-6"><DialogTitle>Reporte Ejecutivo / Resumido por Competencia</DialogTitle><DialogDescription>Resultados seleccionados · Comparaciones y objetivos</DialogDescription></DialogHeader>
-      {open && <CompactReportBody />}
+      {open && (
+        <ModuleErrorBoundary module="pdf-export" title="Error en el reporte ejecutivo PDF">
+          <CompactReportBody />
+        </ModuleErrorBoundary>
+      )}
     </DialogContent>
   </Dialog>;
 }
@@ -60,12 +66,17 @@ function CompactReportBody() {
   async function prepare(brand?:ReportBrand) {
     if(!coach || !detail)throw new Error("Los resultados todavía no están disponibles.");
     if(invalidTargets)throw new Error("Corrige las marcas objetivo inválidas.");
-    const current=await loadStandardVersions();
-    queryClient.setQueryData(coachQuery.queryKey,{...coach,standards:current.data,versions:current.versions,activeVersion:current.activeVersion});
-    const freshRows=compactReportRows(detail.results,coach.athletes,meets,mode,current.data,coach.events,edits,scope==="athlete"?athleteId:"",clubId==="all"?"":clubId);
-    let logoUrl=clubId==="all"?profile?.logoUrl ?? null:null;
-    if(club?.logo_path){const signed=await supabase.storage.from("club-documents").createSignedUrl(club.logo_path,300);if(signed.error)throw signed.error;logoUrl=signed.data?.signedUrl ?? null;}
-    return compactMeetPdf({rows:freshRows,club:headerClub,coach:headerCoach,meets:coach.meets.filter(m=>meets.includes(m.id)).map(m=>`${m.name} (${courseLabel(m.course)})`),source:(mode==="national"?standardSourceNote(current.activeVersion):source)+(Object.keys(targetText).length?" · Incluye objetivos editados manualmente.":""),logo:await compactLogo(logoUrl),brand});
+    try {
+      const current=await loadStandardVersions();
+      queryClient.setQueryData(coachQuery.queryKey,{...coach,standards:current.data,versions:current.versions,activeVersion:current.activeVersion});
+      const freshRows=compactReportRows(detail.results,coach.athletes,meets,mode,current.data,coach.events,edits,scope==="athlete"?athleteId:"",clubId==="all"?"":clubId);
+      let logoUrl=clubId==="all"?profile?.logoUrl ?? null:null;
+      if(club?.logo_path){const signed=await supabase.storage.from("club-documents").createSignedUrl(club.logo_path,300);if(signed.error)throw signed.error;logoUrl=signed.data?.signedUrl ?? null;}
+      return compactMeetPdf({rows:freshRows,club:headerClub,coach:headerCoach,meets:coach.meets.filter(m=>meets.includes(m.id)).map(m=>`${m.name} (${courseLabel(m.course)})`),source:(mode==="national"?standardSourceNote(current.activeVersion):source)+(Object.keys(targetText).length?" · Incluye objetivos editados manualmente.":""),logo:await compactLogo(logoUrl),brand});
+    } catch (err) {
+      captureModuleError("pdf-export", err);
+      throw err;
+    }
   }
   return <div className="min-h-0 space-y-4 overflow-y-auto">
     <div className="grid gap-3 border-y py-4 sm:grid-cols-2 lg:grid-cols-4">

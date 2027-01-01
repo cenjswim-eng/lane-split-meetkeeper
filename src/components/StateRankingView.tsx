@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { sanitizeCsvCell } from "@/lib/spreadsheet-safety";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -248,19 +249,19 @@ export function StateRankingView({
       "Fecha",
     ];
     const rows = displayedList.map((r) => [
-      r.rank,
-      `"${r.athleteName}"`,
-      r.gender,
-      r.age,
-      r.clubCode,
-      `"${r.clubName}"`,
-      r.isMyClub ? "SÍ" : "NO",
-      r.timeFormatted,
-      r.diffFromLeader,
-      r.diffVsMyClub,
-      r.aquaPoints ?? "—",
-      `"${r.meetName}"`,
-      r.meetDate ?? "—",
+      sanitizeCsvCell(r.rank),
+      sanitizeCsvCell(r.athleteName),
+      sanitizeCsvCell(r.gender),
+      sanitizeCsvCell(r.age),
+      sanitizeCsvCell(r.clubCode),
+      sanitizeCsvCell(r.clubName),
+      sanitizeCsvCell(r.isMyClub ? "SÍ" : "NO"),
+      sanitizeCsvCell(r.timeFormatted),
+      sanitizeCsvCell(r.diffFromLeader),
+      sanitizeCsvCell(r.diffVsMyClub),
+      sanitizeCsvCell(r.aquaPoints ?? "—"),
+      sanitizeCsvCell(r.meetName),
+      sanitizeCsvCell(r.meetDate ?? "—"),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");

@@ -57,24 +57,40 @@ function CategoriesPage() {
     } catch (e) { toast.error(e instanceof Error ? e.message : "No se pudo guardar."); } finally { setBusy(false); }
   }
 
-  return <div className="max-w-3xl space-y-6">
-    <header><h1 className="text-4xl font-bold uppercase">Categorías</h1>
-      <p className="text-muted-foreground">Define las categorías de tu país. La edad se calcula al 31 de diciembre. Se usan en las mínimas, las inscripciones y la ficha de cada atleta. Deja «Hasta» vacío para «y más».</p></header>
-    <div className="space-y-3">
-      <div className="hidden grid-cols-[minmax(0,1fr)_6rem_6rem_2.5rem] gap-2 text-sm text-muted-foreground sm:grid"><span>Nombre</span><span>Desde (años)</span><span>Hasta (años)</span><span /></div>
-      {rows.map((r, i) => <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-2 rounded-lg border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_6rem_6rem_2.5rem] sm:border-0 sm:bg-transparent sm:p-0">
-        <Input className="col-span-3 sm:col-span-1" aria-label={`Nombre de la categoría ${i + 1}`} value={r.name} placeholder="Infantil A" onChange={(e) => patch(i, { name: e.target.value })} />
-        <Input aria-label={`Desde ${i + 1}`} type="number" inputMode="numeric" min={0} max={120} placeholder="Desde" value={r.min} onChange={(e) => patch(i, { min: e.target.value })} />
-        <Input aria-label={`Hasta ${i + 1}`} type="number" inputMode="numeric" min={0} max={120} placeholder="y más" value={r.max} onChange={(e) => patch(i, { max: e.target.value })} />
-        <Button variant="ghost" size="icon" title="Quitar categoría" aria-label={`Quitar categoría ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 /></Button>
-        {r.name.trim() && (r.min || r.max) && <p className="col-span-3 text-xs text-muted-foreground sm:col-span-4">{categoryLabel(r.name, num(r.min), num(r.max))}</p>}
-      </div>)}
+  return (
+    <div className="max-w-3xl space-y-6">
+      <header>
+        <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">Configuración · Edad al 31/12</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-[#061A33] sm:text-4xl">Categorías</h1>
+        <p className="mt-1.5 text-sm text-[#475569]">Define las categorías de tu país. La edad se calcula al 31 de diciembre y se aplica en mínimas, inscripciones y fichas. Deja «Hasta» vacío para «y más».</p>
+      </header>
+
+      <div className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs sm:p-6">
+        <div className="space-y-3">
+          <div className="hidden grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_2.5rem] gap-2 border-b border-slate-200/80 pb-2 text-[11px] font-semibold uppercase tracking-wider text-[#475569] sm:grid">
+            <span>Nombre</span><span>Desde (años)</span><span>Hasta (años)</span><span />
+          </div>
+          {rows.map((r, i) => (
+            <div key={i} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem] gap-2 rounded-lg border border-slate-200/80 bg-[#F8FAFC]/60 p-3 sm:grid-cols-[minmax(0,1fr)_6.5rem_6.5rem_2.5rem] sm:border-0 sm:bg-transparent sm:p-0">
+              <Input className="col-span-3 border-slate-200 bg-white sm:col-span-1" aria-label={`Nombre de la categoría ${i + 1}`} value={r.name} placeholder="Infantil A" onChange={(e) => patch(i, { name: e.target.value })} />
+              <Input className="time border-slate-200 bg-white" aria-label={`Desde ${i + 1}`} type="number" inputMode="numeric" min={0} max={120} placeholder="Desde" value={r.min} onChange={(e) => patch(i, { min: e.target.value })} />
+              <Input className="time border-slate-200 bg-white" aria-label={`Hasta ${i + 1}`} type="number" inputMode="numeric" min={0} max={120} placeholder="y más" value={r.max} onChange={(e) => patch(i, { max: e.target.value })} />
+              <Button variant="ghost" size="icon" className="text-[#64748B] hover:bg-red-50 hover:text-destructive" title="Quitar categoría" aria-label={`Quitar categoría ${i + 1}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
+              {r.name.trim() && (r.min || r.max) && <p className="col-span-3 text-xs font-medium text-[#0057FF] sm:col-span-4">{categoryLabel(r.name, num(r.min), num(r.max))}</p>}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-5">
+          <Button variant="outline" className="border-slate-200 bg-white text-[#061A33] hover:border-[#0057FF]/40 hover:bg-[#E8F3FC] hover:text-[#0057FF]" onClick={() => setRows([...rows, { name: "", min: "", max: "" }])}><Plus />Añadir categoría</Button>
+          <Button variant="ghost" className="text-[#475569] hover:text-[#061A33]" onClick={() => setRows(toRows(SWIM_CATEGORIES))}><RotateCcw />Restaurar Venezuela</Button>
+          <Button onClick={save} disabled={busy} className="ml-auto bg-[#0057FF] hover:bg-[#0B63CE]"><Save />{busy ? "Guardando…" : "Guardar categorías"}</Button>
+        </div>
+      </div>
+
+      <p className="rounded-xl border border-[#0057FF]/15 bg-[#E8F3FC]/55 p-4 text-xs leading-relaxed text-[#061A33]">
+        Las versiones de documentos oficiales conservan sus categorías y edades originales. Estos cambios no modifican las versiones importadas ni los PDF generados.
+      </p>
     </div>
-    <div className="flex flex-wrap gap-2">
-      <Button variant="outline" onClick={() => setRows([...rows, { name: "", min: "", max: "" }])}><Plus />Añadir categoría</Button>
-      <Button variant="ghost" onClick={() => setRows(toRows(SWIM_CATEGORIES))}><RotateCcw />Restaurar Venezuela</Button>
-      <Button onClick={save} disabled={busy}><Save />{busy ? "Guardando…" : "Guardar categorías"}</Button>
-    </div>
-    <p className="text-sm text-muted-foreground">Las versiones de documentos oficiales conservan sus categorías y edades originales. Estos cambios no modifican las versiones importadas ni los PDF generados.</p>
-  </div>;
+  );
 }

@@ -10,17 +10,17 @@ import { zipSync } from 'fflate';
 describe('Motor de Ingesta Masiva y Batch Parser · Ranking ADAEL 2026', () => {
   // Simulación de archivo .HY3 oficial con C1, D1, E1, E2, F1, F2, F3 y G1
   const sampleHy3Text = [
-    'B1CAMPEONATO ESTADAL APERTURA ADAEL 2026      COMPLEJO PISCINAS BOLIVARIANAS               0320202603222026',
+    'B1CAMPEONATO ESTADAL APERTURA ADAEL 2026       COMPLEJO PISCINAS BOLIVARIANAS               0320202603222026',
     'B2                                                                                              1       L',
     'C1PISBOPISCINAS BOLIVARIANAS DE LARA ',
     'D1M00001PEÑA                IKER                A                     12345678       12152010',
-    'D1M00002RODRÍGUEZ           CARLOS              B                     23456789       05102011',
-    'D1M00003SÁNCHEZ             MIGUEL              C                     34567890       08202010',
-    'D1M00004HERNÁNDEZ           GABRIEL             D                     45678901       11052010',
     'E1  M    50A  15 16          1   25.40L',
     'E2 F     25.40   OK',
     'E1  M   100B  15 16          2 1:02.30L',
     'E2 F   1:02.30   OK',
+    'D1M00002RODRÍGUEZ           CARLOS              B                     23456789       05102011',
+    'D1M00003SÁNCHEZ             MIGUEL              C                     34567890       08202010',
+    'D1M00004HERNÁNDEZ           GABRIEL             D                     45678901       11052010',
     // Relevo Válido 4x50m Combinado (F1 stroke 'E' => 1er tramo Espalda)
     'F1PISBOAM   200E  15 16          3 1:52.00L',
     'F2 F   1:52.00   OK',

@@ -1,8 +1,8 @@
 import { AttendanceExport } from '@/components/attendance-export';
 import { createFileRoute } from '@tanstack/react-router';
 import { useSuspenseQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Save, CheckCheck, Check, Clock, X, FileCheck2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Save, CheckCheck, Check, Clock, X, FileCheck2, CloudOff, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,18 @@ import { dailyAttendancePdf } from '@/lib/reports';
 import { useAuthClub } from '@/contexts/AuthClubContext';
 import { useClubSubscription } from '@/hooks/useClubSubscription';
 import { canEditAttendanceAndMeets } from '@/lib/tenant-rbac';
+import { ModuleErrorBoundary } from '@/components/ModuleErrorBoundary';
+import { captureModuleError } from '@/lib/sentry';
+import { ATTENDANCE_NOTES_PLACEHOLDER } from '@/lib/roster-rules';
+import {
+  clearAttendanceDraft,
+  drainOfflineAttendanceQueue,
+  enqueueOfflineAttendance,
+  getOfflineAttendanceQueue,
+  loadAttendanceDraft,
+  saveAttendanceDraft,
+  type AttendanceDraftMap,
+} from '@/lib/attendance-offline';
 
 export const Route = createFileRoute('/_authenticated/attendance')({
   staticData: { sitemap: false },
@@ -62,10 +74,10 @@ function Attendance() {
           <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
             Control diario en borde de piscina
           </p>
-          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-[#061A33]">
+          <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-foreground">
             Asistencia a entrenamientos
           </h1>
-          <p className="mt-1 text-sm text-[#475569]">
+          <p className="mt-1 text-sm text-muted-foreground">
             Marca presentes, tardanzas, ausencias o justificados por sesión y descarga el consolidado.
           </p>
         </div>
@@ -127,7 +139,9 @@ function Attendance() {
           />
         </label>
       </div>
-      <AttendanceSheet key={`${date}-${session}`} date={date} session={session} onSessionChange={setSession} club={club} search={search} />
+      <ModuleErrorBoundary module="attendance" title="Error en la planilla de asistencia">
+        <AttendanceSheet key={`${date}-${session}`} date={date} session={session} onSessionChange={setSession} club={club} search={search} />
+      </ModuleErrorBoundary>
     </div>
   );
 }
@@ -148,11 +162,64 @@ function AttendanceSheet({
   const { role, club: activeClub } = useAuthClub();
   const sub = useClubSubscription();
   const canEdit = (!role || canEditAttendanceAndMeets(role, activeClub?.status)) && !sub.isReadOnly;
+  const clubKey = club === 'all' || club === 'none' ? activeClub?.id ?? club : club;
   const { data: roster } = useSuspenseQuery(attendanceRosterQuery);
   const { data: stored } = useSuspenseQuery(attendanceDayQuery(date));
   const client = useQueryClient();
-  const [changes, setChanges] = useState<Record<string, { status: AttendanceRow['status'] | ''; notes: string }>>({});
+  const [changes, setChanges] = useState<AttendanceDraftMap>(() => loadAttendanceDraft(clubKey, date, session));
   const [busy, setBusy] = useState(false);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [offlineQueueCount, setOfflineQueueCount] = useState(() => getOfflineAttendanceQueue().length);
+
+  // Persistir borrador de asistencia en localStorage para sobrevivir recargas o cortes en piscina
+  useEffect(() => {
+    saveAttendanceDraft(clubKey, date, session, changes);
+  }, [clubKey, date, session, changes]);
+
+  const syncOfflineBatches = useCallback(async () => {
+    const queue = getOfflineAttendanceQueue();
+    if (!queue.length) return;
+    try {
+      const { syncedCount, remainingCount } = await drainOfflineAttendanceQueue(async (batch) => {
+        await saveAttendance({
+          date: batch.date,
+          session: batch.session,
+          rows: batch.rows,
+        });
+      });
+      setOfflineQueueCount(remainingCount);
+      if (syncedCount > 0) {
+        await Promise.all([
+          client.invalidateQueries({ queryKey: ['attendance'] }),
+          client.invalidateQueries({ queryKey: ['attendance-summary'] }),
+        ]);
+        toast.success(`Asistencia sincronizada: ${syncedCount} lote(s) pendiente(s) guardado(s).`);
+      }
+    } catch (e) {
+      captureModuleError('attendance', e, { action: 'drain_offline_attendance' });
+    }
+  }, [client]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setIsOnline(true);
+      void syncOfflineBatches();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      toast.warning('Sin señal: los registros se guardarán localmente en el dispositivo.');
+    };
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    if (navigator.onLine && getOfflineAttendanceQueue().length > 0) {
+      void syncOfflineBatches();
+    }
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, [syncOfflineBatches]);
 
   const rows = roster.athletes.filter(
     (a) =>
@@ -170,17 +237,35 @@ function AttendanceSheet({
       return v.status ? [{ ...v, status: v.status, athlete_id: a.id, training_date: date, session }] : [];
     })
   );
-  const pending = Object.entries(changes).filter(([, v]) => v.status);
+  const pending = Object.entries(changes).filter(
+    (entry): entry is [string, { status: AttendanceRow['status']; notes: string }] => Boolean(entry[1].status)
+  );
 
   async function persistChanges(rowsToSave = pending) {
     if (!canEdit || !rowsToSave.length) return;
+    const normalizedRows = rowsToSave.map(([athlete_id, v]) => ({
+      athlete_id,
+      status: v.status,
+      notes: v.notes,
+    }));
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      enqueueOfflineAttendance({ clubKey, date, session, rows: normalizedRows });
+      clearAttendanceDraft(clubKey, date, session);
+      setChanges({});
+      setOfflineQueueCount(getOfflineAttendanceQueue().length);
+      toast.info(`Modo Offline: ${normalizedRows.length} asistencia(s) guardadas en el dispositivo.`);
+      return;
+    }
+
     setBusy(true);
     try {
       await saveAttendance({
         date,
         session,
-        rows: rowsToSave.map(([athlete_id, v]) => ({ athlete_id, ...v })),
+        rows: normalizedRows,
       });
+      clearAttendanceDraft(clubKey, date, session);
       setChanges({});
       await Promise.all([
         client.invalidateQueries({ queryKey: ['attendance'] }),
@@ -188,7 +273,19 @@ function AttendanceSheet({
       ]);
       toast.success(`Asistencia guardada (${rowsToSave.length} registro${rowsToSave.length === 1 ? '' : 's'}).`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'No se pudo guardar.');
+      captureModuleError('attendance', e, { action: 'save_attendance' });
+      const message = e instanceof Error ? e.message : 'Error de red';
+      const looksLikeNetwork =
+        !navigator.onLine || /fetch|network|timeout|connection|load failed/i.test(message);
+      if (looksLikeNetwork) {
+        enqueueOfflineAttendance({ clubKey, date, session, rows: normalizedRows });
+        clearAttendanceDraft(clubKey, date, session);
+        setChanges({});
+        setOfflineQueueCount(getOfflineAttendanceQueue().length);
+        toast.warning('Corte de conexión: asistencia respaldada localmente para sincronizar luego.');
+      } else {
+        toast.error(message);
+      }
     } finally {
       setBusy(false);
     }
@@ -260,10 +357,25 @@ function AttendanceSheet({
           {rows.length} nadadores · {rows.length - summary.total} sin registrar
           {pending.length ? ` · ${pending.length} pendientes` : ''}
         </span>
+        {(!isOnline || offlineQueueCount > 0) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!isOnline}
+            onClick={() => void syncOfflineBatches()}
+            className="min-h-[40px] gap-1.5 border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+          >
+            {isOnline ? <RefreshCw className="size-3.5" /> : <CloudOff className="size-3.5" />}
+            {isOnline
+              ? `Sincronizar ${offlineQueueCount} lote(s) offline`
+              : `Modo Offline${offlineQueueCount ? ` · ${offlineQueueCount} en cola` : ''}`}
+          </Button>
+        )}
       </div>
 
       {/* Encabezado compacto sticky en móvil: selector rápido, contador tabular y Todos Presentes */}
-      <div className="sticky top-0 z-20 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xs backdrop-blur lg:hidden">
+      <div className="sticky top-0 z-20 rounded-xl border border-border bg-card/95 p-3 shadow-xs backdrop-blur lg:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {Object.entries(trainingSessions).map(([key, label]) => (
@@ -283,7 +395,7 @@ function AttendanceSheet({
             <span className="time block text-lg font-bold text-slate-950">
               {summary.total} / {rows.length}
             </span>
-            <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-600">
+            <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               registrados
             </span>
           </div>
@@ -315,13 +427,13 @@ function AttendanceSheet({
           return (
             <div
               key={a.id}
-              className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center md:gap-4 md:space-y-0"
+              className="space-y-3 rounded-xl border border-border bg-card p-3.5 shadow-xs md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center md:gap-4 md:space-y-0"
             >
               <div className="min-w-0">
                 <p className="break-words text-base font-bold text-slate-950">
                   {a.last_name}, {a.first_name}
                 </p>
-                <p className="mt-0.5 text-xs font-medium text-slate-600">
+                <p className="mt-0.5 text-xs font-medium text-muted-foreground">
                   {roster.clubs.find((c) => c.id === a.club_id)?.name ?? 'Sin club'}
                   {!a.is_active ? ' · Inactivo' : ''}
                   {v.status ? ` · ${attendanceStatus[v.status]}` : ' · Pendiente'}
@@ -352,7 +464,7 @@ function AttendanceSheet({
                         toast.success(`${a.first_name}: ${btn.fullLabel}`, { duration: 1200 });
                       }}
                       className={`touch-target-pool min-h-[52px] min-w-[48px] px-2.5 text-xs font-bold transition-transform active:scale-95 ${
-                        selected ? btn.activeClass : 'border-slate-300 bg-slate-50 text-slate-950 hover:bg-[#E8F3FC]'
+                        selected ? btn.activeClass : 'border-input bg-muted text-foreground hover:bg-secondary'
                       }`}
                     >
                       <Icon className="size-4 shrink-0" />
@@ -363,25 +475,30 @@ function AttendanceSheet({
                 })}
               </div>
 
-              <Input
-                disabled={busy || !canEdit}
-                aria-label={`Observación de ${a.first_name} ${a.last_name}`}
-                maxLength={500}
-                placeholder="Observación"
-                className="min-h-[48px] bg-slate-50/70 text-slate-950"
-                value={v.notes}
-                onChange={(e) =>
-                  setChanges((prev) => ({
-                    ...prev,
-                    [a.id]: { ...v, notes: e.target.value },
-                  }))
-                }
-              />
+              <div className="space-y-1">
+                <Input
+                  disabled={busy || !canEdit}
+                  aria-label={`Observación de ${a.first_name} ${a.last_name}`}
+                  maxLength={500}
+                  placeholder={ATTENDANCE_NOTES_PLACEHOLDER}
+                  className="min-h-[48px] bg-muted/60 text-foreground"
+                  value={v.notes}
+                  onChange={(e) =>
+                    setChanges((prev) => ({
+                      ...prev,
+                      [a.id]: { ...v, notes: e.target.value },
+                    }))
+                  }
+                />
+                <p className="text-[11px] leading-snug text-slate-500">
+                  {ATTENDANCE_NOTES_PLACEHOLDER}
+                </p>
+              </div>
             </div>
           );
         })}
         {!rows.length && (
-          <p className="rounded-xl border border-dashed border-slate-200 bg-slate-50 py-10 text-center text-sm text-slate-600">
+          <p className="rounded-xl border border-dashed border-border bg-muted/40 py-10 text-center text-sm text-muted-foreground">
             No hay nadadores con estos filtros.
           </p>
         )}
@@ -389,7 +506,7 @@ function AttendanceSheet({
 
       {/* Barra fija inferior ergonómica para guardar en móvil (encima del Bottom Nav y Safe Area) */}
       {canEdit && (
-        <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-2.5 shadow-md backdrop-blur lg:hidden">
+        <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-border bg-card/95 p-2.5 shadow-md backdrop-blur lg:hidden">
           <Button
             className="touch-target-pool min-h-[52px] w-full bg-[#061A33] text-sm font-bold text-white hover:bg-[#0B2A52] active:scale-95"
             disabled={busy || !pending.length}

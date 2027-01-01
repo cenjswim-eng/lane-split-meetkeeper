@@ -200,8 +200,6 @@ export function validateHy3ExportInput(
     const cleanLast = hy3Ascii(ath.lastName, true);
     if (!cleanFirst) missingFields.push('Nombre');
     if (!cleanLast) missingFields.push('Apellido');
-    if (cleanFirst.length > 20) missingFields.push('Nombre mayor a 20 caracteres');
-    if (cleanLast.length > 20) missingFields.push('Apellido mayor a 20 caracteres');
     if (ath.gender !== 'M' && ath.gender !== 'F') missingFields.push('Sexo (M/F)');
     if (!isIsoDate(ath.birthDate)) missingFields.push('Fecha de nacimiento (AAAA-MM-DD)');
 

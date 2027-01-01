@@ -19,10 +19,12 @@ import { initAnalytics, trackPublicPage } from "@/lib/marketing-analytics";
 import { isModuleLoadError } from "@/lib/module-load-error";
 import { AuthClubProvider } from "@/contexts/AuthClubContext";
 import { InstallPWABanner } from "@/components/pwa/InstallPWABanner";
+import { initSentry, SentryRootErrorBoundary } from "@/lib/sentry";
+import { registerAppServiceWorker } from "@/lib/pwa/register-sw";
 
 function NotFoundComponent() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-[#061A33]">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
         <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
@@ -44,7 +46,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#F8FAFC] px-4 text-[#061A33]">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
       <div className="max-w-md text-center">
         <h1 className="text-xl font-semibold text-foreground">Esta página no cargó</h1>
         <p className="mt-2 text-sm text-muted-foreground">{moduleLoadFailed
@@ -157,7 +159,7 @@ function RootShell({ children }: { children: ReactNode }) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-[#F8FAFC]">
+      <body className="bg-background text-foreground">
         <ColdStartSplash />
         {children}
         <Scripts />
@@ -169,7 +171,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
-  useEffect(() => { initAnalytics(); trackPublicPage(router.state.location.pathname); return router.subscribe("onResolved", () => trackPublicPage(router.state.location.pathname)); }, [router]);
+  useEffect(() => {
+    initSentry();
+    registerAppServiceWorker();
+    initAnalytics();
+    trackPublicPage(router.state.location.pathname);
+    return router.subscribe("onResolved", () => trackPublicPage(router.state.location.pathname));
+  }, [router]);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -180,12 +188,31 @@ function RootComponent() {
   }, [router, queryClient]);
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthClubProvider>
-        <Outlet />
-        <InstallPWABanner />
-        <Toaster />
-      </AuthClubProvider>
-    </QueryClientProvider>
+    <SentryRootErrorBoundary
+      fallback={({ resetError }) => (
+        <div className="flex min-h-screen items-center justify-center bg-background px-4 text-foreground">
+          <div className="max-w-md rounded-xl border border-border bg-card p-6 text-center shadow-xs">
+            <h1 className="text-xl font-bold text-foreground">Ocurrió un problema inesperado</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              El error fue reportado automáticamente. Recarga para continuar sin perder tus datos guardados.
+            </p>
+            <div className="mt-5 flex justify-center gap-2">
+              <Button onClick={() => resetError()} variant="outline">
+                Reintentar
+              </Button>
+              <Button onClick={() => window.location.reload()}>Recargar página</Button>
+            </div>
+          </div>
+        </div>
+      )}
+    >
+      <QueryClientProvider client={queryClient}>
+        <AuthClubProvider>
+          <Outlet />
+          <InstallPWABanner />
+          <Toaster />
+        </AuthClubProvider>
+      </QueryClientProvider>
+    </SentryRootErrorBoundary>
   );
 }

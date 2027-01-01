@@ -54,6 +54,8 @@ import { profileQuery } from "@/lib/profile";
 import { normalizeTeamCode } from "@/data/fevedaClubs";
 import { ageAtDec31, ageGroup } from "@/lib/swim";
 import { cleanFederationId, formatRosterCedula, normalizeRosterPersonData } from "@/lib/roster-rules";
+import { IMPORT_MAX_BYTES, validateImportFile } from "@/lib/import-file-guard";
+import { toSafeImportErrorMessage } from "@/lib/hytek/hytekImportShield";
 
 interface AthleteDocumentImporterProps {
   mode?: "inline" | "dialog";
@@ -116,6 +118,10 @@ export function AthleteDocumentImporter({
     setSourceName(file.name);
 
     try {
+      validateImportFile(file, {
+        allowedExtensions: [".zip", ".pdf"],
+        maxBytes: IMPORT_MAX_BYTES.archiveOrDb,
+      });
       const result = await parseAthletesFromDocument(file, myClubCode);
 
       // Comprobar atletas existentes en la base de datos para marcar coincidencias
@@ -167,7 +173,7 @@ export function AthleteDocumentImporter({
       setSelectedIds(new Set(annotated.map((a) => a.id)));
       toast.success(`Documento analizado: ${annotated.length} atletas detectados.`);
     } catch (err: any) {
-      toast.error(err?.message || "Error al leer el documento.");
+      toast.error(toSafeImportErrorMessage(err, "Error al leer el documento."));
       setExtractedAthletes([]);
     } finally {
       setIsReading(false);

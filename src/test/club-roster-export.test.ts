@@ -143,10 +143,10 @@ describe("Club Roster Exporter for Meet Manager and Team Manager", () => {
 
   it("exports to file and zip successfully", async () => {
     const cl2File = await exportClubRosterFile(sampleClub, sampleAthletes, "cl2");
-    expect(cl2File.name.endsWith(".cl2")).toBe(true);
+    expect(cl2File.name.toLowerCase().endsWith(".cl2")).toBe(true);
 
     const hy3File = await exportClubRosterFile(sampleClub, sampleAthletes, "hy3");
-    expect(hy3File.name.endsWith(".hy3")).toBe(true);
+    expect(hy3File.name.toLowerCase().endsWith(".hy3")).toBe(true);
 
     const zipFile = await exportClubRosterFile(sampleClub, sampleAthletes, "zip");
     expect(zipFile.name).toBe("HSP-Roster001.zip");

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { GatewayError, streamResponse } from "@lovable.dev/ai-gateway";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { checkSessionClubAccess } from "@/lib/tenant-server-access";
 import { clubAnalysisDigestSchema, clubAnalysisSchema, hasEnoughClubData, type ClubAnalysis } from "./club-analysis";
 
 const INSTRUCTIONS = `Eres un asesor técnico y de gestión para clubes de natación competitiva.
@@ -46,6 +47,21 @@ const OUTPUT_SCHEMA = {
 
 type AnalysisResult = { ok: true; analysis: ClubAnalysis } | { ok: false; error: string };
 
+const AI_WINDOW_MS = 10 * 60 * 1000;
+const MAX_AI_CALLS_PER_USER = 5;
+const aiRateBuckets = new Map<string, number[]>();
+
+function allowAnalysisRequest(userId: string, now = Date.now()): boolean {
+  const recent = (aiRateBuckets.get(userId) ?? []).filter((ts) => now - ts < AI_WINDOW_MS);
+  if (recent.length >= MAX_AI_CALLS_PER_USER) {
+    aiRateBuckets.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  aiRateBuckets.set(userId, recent);
+  return true;
+}
+
 /** Fits the model's free-length text into the stored limits instead of failing the whole analysis. */
 function fit(raw: Record<string, unknown>) {
   const cut = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : v);
@@ -74,9 +90,10 @@ export const analyzeClub = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => clubAnalysisDigestSchema.parse(input))
   .handler(async ({ context, data }): Promise<AnalysisResult> => {
-    // Only approved coach accounts may spend the workspace's AI usage.
-    const role = await context.supabase.rpc("has_role", { _user_id: context.userId, _role: "admin" });
-    if (role.error || !role.data) return { ok: false, error: "Tu cuenta no tiene permiso para generar el análisis." };
+    // Only approved active club members (club_admin / coach / superadmin) may spend the workspace's AI usage.
+    const access = await checkSessionClubAccess(context.supabase, context.userId);
+    if (!access.allowed) return { ok: false, error: "Tu cuenta no tiene permiso para generar el análisis." };
+    if (!allowAnalysisRequest(context.userId)) return { ok: false, error: "Alcanzaste el límite de análisis por ahora. Espera unos minutos antes de volver a intentarlo." };
     if (!hasEnoughClubData(data)) return { ok: false, error: "Aún no hay atletas ni resultados suficientes para analizar." };
 
     let output = "";

@@ -7,6 +7,7 @@
  */
 
 import { useState, useMemo } from "react";
+import { sanitizeCsvCell } from "@/lib/spreadsheet-safety";
 import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -322,16 +323,16 @@ export function TeamRosterDirectoryView({
       "Pruebas / Marcas",
     ];
     const rows = filteredAthletes.map((a) => [
-      a.clubCode,
-      `"${a.clubName}"`,
-      `"${a.lsc}"`,
-      `"${a.fullName}"`,
-      a.gender,
-      a.birthDate,
-      a.age,
-      `"${a.category}"`,
-      a.federationId,
-      `"${a.allEntries.join(" | ")}"`,
+      sanitizeCsvCell(a.clubCode),
+      sanitizeCsvCell(a.clubName),
+      sanitizeCsvCell(a.lsc),
+      sanitizeCsvCell(a.fullName),
+      sanitizeCsvCell(a.gender),
+      sanitizeCsvCell(a.birthDate),
+      sanitizeCsvCell(a.age),
+      sanitizeCsvCell(a.category),
+      sanitizeCsvCell(a.federationId),
+      sanitizeCsvCell(a.allEntries.join(" | ")),
     ]);
 
     const csvContent = [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");

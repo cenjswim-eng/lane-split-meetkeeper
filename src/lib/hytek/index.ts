@@ -58,9 +58,13 @@ export function decodeHytek(bytes: Uint8Array): string {
     clean = clean.subarray(3);
   }
   try {
-    return new TextDecoder("windows-1252").decode(clean);
+    return new TextDecoder("utf-8", { fatal: true }).decode(clean);
   } catch {
-    return new TextDecoder("iso-8859-1").decode(clean);
+    try {
+      return new TextDecoder("windows-1252").decode(clean);
+    } catch {
+      return new TextDecoder("iso-8859-1").decode(clean);
+    }
   }
 }
 

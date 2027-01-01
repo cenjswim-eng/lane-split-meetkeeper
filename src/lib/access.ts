@@ -2,6 +2,7 @@ import { Buffer } from "buffer";
 import { courseFromCode } from "./hytek/types";
 import type { ParsedFile, ParsedResult } from "./hytek/types";
 import { parseTime } from "./swim";
+import { IMPORT_MAX_BYTES, validateImportFile } from "./import-file-guard";
 
 export type AccessRow = Record<string, unknown>;
 export interface AccessTable { name: string; columns: string[]; rows: AccessRow[] }
@@ -10,6 +11,10 @@ export type AccessTimeUnit = "seconds" | "centiseconds" | "milliseconds";
 
 /** The reader is loaded only after file selection, never during SSR. */
 export async function readAccessFile(file: File): Promise<AccessDatabase> {
+  validateImportFile(file, {
+    allowedExtensions: [".mdb"],
+    maxBytes: IMPORT_MAX_BYTES.archiveOrDb,
+  });
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.length < 4096 || new TextDecoder().decode(bytes.slice(4, 19)) !== "Standard Jet DB" || bytes[20] !== 1) {
     throw new Error("El archivo no es una base Access Jet DB 4.0 válida (.mdb).");

@@ -29,9 +29,9 @@ import { Route as RequestAccessRouteImport } from './routes/request-access'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TerminosRouteImport } from './routes/terminos'
 import { Route as AuthenticatedAccessRouteImport } from './routes/_authenticated/access'
-import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAchievementsRouteImport } from './routes/_authenticated/achievements'
 import { Route as AuthenticatedAdael2026RouteImport } from './routes/_authenticated/adael-2026'
+import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAttendanceRouteImport } from './routes/_authenticated/attendance'
 import { Route as AuthenticatedBrandRouteImport } from './routes/_authenticated/brand'
 import { Route as AuthenticatedCategoriesRouteImport } from './routes/_authenticated/categories'
@@ -157,11 +157,6 @@ const AuthenticatedAccessRoute = AuthenticatedAccessRouteImport.update({
   path: '/access',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => AuthenticatedRouteRoute,
-} as any)
 const AuthenticatedAchievementsRoute =
   AuthenticatedAchievementsRouteImport.update({
     id: '/achievements',
@@ -171,6 +166,11 @@ const AuthenticatedAchievementsRoute =
 const AuthenticatedAdael2026Route = AuthenticatedAdael2026RouteImport.update({
   id: '/adael-2026',
   path: '/adael-2026',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedAttendanceRoute = AuthenticatedAttendanceRouteImport.update({
@@ -322,9 +322,9 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/access': typeof AuthenticatedAccessRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/achievements': typeof AuthenticatedAchievementsRoute
   '/adael-2026': typeof AuthenticatedAdael2026Route
+  '/admin': typeof AuthenticatedAdminRoute
   '/attendance': typeof AuthenticatedAttendanceRoute
   '/brand': typeof AuthenticatedBrandRoute
   '/categories': typeof AuthenticatedCategoriesRoute
@@ -370,9 +370,9 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/access': typeof AuthenticatedAccessRoute
-  '/admin': typeof AuthenticatedAdminRoute
   '/achievements': typeof AuthenticatedAchievementsRoute
   '/adael-2026': typeof AuthenticatedAdael2026Route
+  '/admin': typeof AuthenticatedAdminRoute
   '/attendance': typeof AuthenticatedAttendanceRoute
   '/brand': typeof AuthenticatedBrandRoute
   '/categories': typeof AuthenticatedCategoriesRoute
@@ -421,9 +421,9 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terminos': typeof TerminosRoute
   '/_authenticated/access': typeof AuthenticatedAccessRoute
-  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/achievements': typeof AuthenticatedAchievementsRoute
   '/_authenticated/adael-2026': typeof AuthenticatedAdael2026Route
+  '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/attendance': typeof AuthenticatedAttendanceRoute
   '/_authenticated/brand': typeof AuthenticatedBrandRoute
   '/_authenticated/categories': typeof AuthenticatedCategoriesRoute
@@ -472,9 +472,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/access'
-    | '/admin'
     | '/achievements'
     | '/adael-2026'
+    | '/admin'
     | '/attendance'
     | '/brand'
     | '/categories'
@@ -485,6 +485,7 @@ export interface FileRouteTypes {
     | '/general-ranking'
     | '/import'
     | '/meets'
+    | '/onboarding'
     | '/profile'
     | '/rankings'
     | '/relays'
@@ -519,9 +520,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/access'
-    | '/admin'
     | '/achievements'
     | '/adael-2026'
+    | '/admin'
     | '/attendance'
     | '/brand'
     | '/categories'
@@ -532,6 +533,7 @@ export interface FileRouteTypes {
     | '/general-ranking'
     | '/import'
     | '/meets'
+    | '/onboarding'
     | '/profile'
     | '/rankings'
     | '/relays'
@@ -568,9 +570,9 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/terminos'
     | '/_authenticated/access'
-    | '/_authenticated/admin'
     | '/_authenticated/achievements'
     | '/_authenticated/adael-2026'
+    | '/_authenticated/admin'
     | '/_authenticated/attendance'
     | '/_authenticated/brand'
     | '/_authenticated/categories'
@@ -581,6 +583,7 @@ export interface FileRouteTypes {
     | '/_authenticated/general-ranking'
     | '/_authenticated/import'
     | '/_authenticated/meets'
+    | '/_authenticated/onboarding'
     | '/_authenticated/profile'
     | '/_authenticated/rankings'
     | '/_authenticated/relays'
@@ -764,13 +767,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccessRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/admin': {
-      id: '/_authenticated/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AuthenticatedAdminRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/_authenticated/achievements': {
       id: '/_authenticated/achievements'
       path: '/achievements'
@@ -783,6 +779,13 @@ declare module '@tanstack/react-router' {
       path: '/adael-2026'
       fullPath: '/adael-2026'
       preLoaderRoute: typeof AuthenticatedAdael2026RouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/admin': {
+      id: '/_authenticated/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/attendance': {
@@ -965,9 +968,9 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAccessRoute: typeof AuthenticatedAccessRoute
-  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAchievementsRoute: typeof AuthenticatedAchievementsRoute
   AuthenticatedAdael2026Route: typeof AuthenticatedAdael2026Route
+  AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAttendanceRoute: typeof AuthenticatedAttendanceRoute
   AuthenticatedBrandRoute: typeof AuthenticatedBrandRoute
   AuthenticatedCategoriesRoute: typeof AuthenticatedCategoriesRoute
@@ -992,9 +995,9 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAccessRoute: AuthenticatedAccessRoute,
-  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAchievementsRoute: AuthenticatedAchievementsRoute,
   AuthenticatedAdael2026Route: AuthenticatedAdael2026Route,
+  AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAttendanceRoute: AuthenticatedAttendanceRoute,
   AuthenticatedBrandRoute: AuthenticatedBrandRoute,
   AuthenticatedCategoriesRoute: AuthenticatedCategoriesRoute,

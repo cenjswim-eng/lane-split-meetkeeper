@@ -226,6 +226,8 @@ export type Database = {
           normalized_slug: string | null
           owner_id: string | null
           para_classification: string | null
+          parental_consent_at: string | null
+          parental_consent_confirmed: boolean
           preferred_name: string | null
           registration_expires_on: string | null
           team_id: string | null
@@ -253,6 +255,8 @@ export type Database = {
           normalized_slug?: never
           owner_id?: string | null
           para_classification?: string | null
+          parental_consent_at?: string | null
+          parental_consent_confirmed?: boolean
           preferred_name?: string | null
           registration_expires_on?: string | null
           team_id?: string | null
@@ -279,6 +283,8 @@ export type Database = {
           normalized_slug?: never
           owner_id?: string | null
           para_classification?: string | null
+          parental_consent_at?: string | null
+          parental_consent_confirmed?: boolean
           preferred_name?: string | null
           registration_expires_on?: string | null
           team_id?: string | null
@@ -711,6 +717,7 @@ export type Database = {
       }
       events: {
         Row: {
+          club_id: string
           course: string | null
           distance: number
           event_fee: number | null
@@ -730,6 +737,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          club_id?: string
           course?: string | null
           distance: number
           event_fee?: number | null
@@ -748,6 +756,7 @@ export type Database = {
           stroke: number
         }
         Update: {
+          club_id?: string
           course?: string | null
           distance?: number
           event_fee?: number | null
@@ -825,9 +834,33 @@ export type Database = {
         }
         Relationships: []
       }
+      legal_acceptances: {
+        Row: {
+          accepted_at: string
+          club_id: string | null
+          document_type: string
+          document_version: string
+          id: string
+          user_agent: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          club_id?: string | null
+          document_type: string
+          document_version: string
+          id?: string
+          user_agent?: string
+          user_id: string
+        }
+        Update: never
+        Relationships: []
+      }
       meet_entries: {
         Row: {
           athlete_id: string
+          club_id: string
           created_at: string
           entry_origin: string
           event_id: string
@@ -850,6 +883,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           athlete_id: string
+          club_id?: string
           created_at?: string
           entry_origin?: string
           event_id: string
@@ -871,6 +905,7 @@ export type Database = {
         }
         Update: {
           athlete_id?: string
+          club_id?: string
           created_at?: string
           entry_origin?: string
           event_id?: string
@@ -968,6 +1003,7 @@ export type Database = {
           altitude: number | null
           athlete_surcharge: number
           city: string | null
+          club_id: string
           course: string
           created_at: string
           end_date: string | null
@@ -994,6 +1030,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
+          club_id?: string
           course?: string
           created_at?: string
           end_date?: string | null
@@ -1019,6 +1056,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
+          club_id?: string
           course?: string
           created_at?: string
           end_date?: string | null
@@ -1359,6 +1397,7 @@ export type Database = {
         Row: {
           aqua_points: number | null
           athlete_id: string
+          club_id: string
           course: string | null
           created_at: string
           dq_code: string | null
@@ -1394,6 +1433,7 @@ export type Database = {
         Insert: {
           aqua_points?: number | null
           athlete_id: string
+          club_id?: string
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1428,6 +1468,7 @@ export type Database = {
         Update: {
           aqua_points?: number | null
           athlete_id?: string
+          club_id?: string
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1674,6 +1715,7 @@ export type Database = {
       }
       teams: {
         Row: {
+          club_id: string
           code: string
           created_at: string
           id: string
@@ -1683,6 +1725,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          club_id?: string
           code: string
           created_at?: string
           id?: string
@@ -1691,6 +1734,7 @@ export type Database = {
           owner_id?: string | null
         }
         Update: {
+          club_id?: string
           code?: string
           created_at?: string
           id?: string
@@ -1823,6 +1867,10 @@ export type Database = {
           p_logo_url?: string | null
           p_name: string
         }
+        Returns: Json
+      }
+      forget_athlete_permanently: {
+        Args: { p_athlete_id: string }
         Returns: Json
       }
       get_my_tenant_context: {

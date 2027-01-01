@@ -11,6 +11,7 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import { toSafeImportErrorMessage } from "./hytek/hytekImportShield";
 import { rankingRowsFromParsed } from "./general-ranking";
 import { saveRankingSwims } from "./general-ranking-data";
 import { importParsed, type ImportSummary } from "@/lib/importer";
@@ -277,11 +278,11 @@ export async function saveToOfficialCircuit2026(
       count: officialPayload.length,
     };
   } catch (err: any) {
-    console.warn("Aviso al guardar en official_results_2026:", err);
+    console.warn("Aviso al guardar en official_results_2026:", toSafeImportErrorMessage(err));
     return {
       success: false,
       count: 0,
-      error: err?.message || "Error al sincronizar con official_results_2026",
+      error: toSafeImportErrorMessage(err, "Error al sincronizar con official_results_2026"),
     };
   }
 }
@@ -479,7 +480,7 @@ export async function syncTeamDatabasesFromEntries(
             athletesLinked++;
           }
         } catch (insertAthErr) {
-          console.warn("Aviso al registrar atleta de club:", insertAthErr);
+          console.warn("Aviso al registrar atleta de club:", toSafeImportErrorMessage(insertAthErr));
         }
       }
     }
@@ -491,13 +492,13 @@ export async function syncTeamDatabasesFromEntries(
       teamsProcessed,
     };
   } catch (err: any) {
-    console.warn("Error en syncTeamDatabasesFromEntries:", err);
+    console.warn("Error en syncTeamDatabasesFromEntries:", toSafeImportErrorMessage(err));
     return {
       success: false,
       clubsCreated: 0,
       athletesLinked: 0,
       teamsProcessed: 0,
-      error: err?.message || "Error al sincronizar base de datos de clubes",
+      error: toSafeImportErrorMessage(err, "Error al sincronizar base de datos de clubes"),
     };
   }
 }
@@ -560,7 +561,7 @@ export async function executeUnifiedImport({
       generalRankingSaved = await saveRankingSwims(rankingRowsFromParsed(targetParsed, rankingCatalog));
       await queryClient?.invalidateQueries({ queryKey: ["general-ranking"] });
     } catch (rankingError) {
-      console.warn("No se pudo guardar el ranking general:", rankingError);
+      console.warn("No se pudo guardar el ranking general:", toSafeImportErrorMessage(rankingError));
       generalRankingFailed = true;
     }
   }
@@ -732,7 +733,7 @@ export async function executeUnifiedImport({
     try {
       await syncFromParsedFileToAdael2026(readyParsed);
     } catch (adaelErr) {
-      console.warn("Sincronización con entidades ADAEL 2026 completada con advertencias:", adaelErr);
+      console.warn("Sincronización con entidades ADAEL 2026 completada con advertencias:", toSafeImportErrorMessage(adaelErr));
     }
   }
 

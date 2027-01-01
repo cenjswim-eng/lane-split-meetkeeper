@@ -10,8 +10,14 @@ import {
   type RepresentationType,
 } from '@/lib/hytek/representationFilter';
 import { normalizeRosterPersonData } from '@/lib/hytek/teamManagerRosterFormat';
+import { IMPORT_MAX_BYTES, validateImportFile } from '@/lib/import-file-guard';
 
 export async function parseSwimFile(file: File): Promise<ParseFileResult> {
+ const ext = validateImportFile(file, {
+   allowedExtensions: ['.hy3', '.sd3', '.cl2', '.zip'],
+   maxBytes: extMaxBytesForSwim(file.name),
+ });
+ void ext;
  const source = await readSwimFile(file);
  const format = /\.hy3$/i.test(source.name) ? 'HY3' : /\.cl2$/i.test(source.name) ? 'CL2' : 'SD3';
  if (!/^(A0|A1|B1)/.test(source.text.trimStart())) throw new Error('El archivo no contiene un encabezado HY-TEK reconocido.');
@@ -19,6 +25,10 @@ export async function parseSwimFile(file: File): Promise<ParseFileResult> {
  if (!parsed.athletes.length || !parsed.results.length) throw new Error('No se encontraron atletas y pruebas compatibles. Revisa el archivo exportado.');
  if (source.archiveNames.length > 1) parsed.warnings.push(`ZIP: se revisará ${source.name}. Otros archivos: ${source.archiveNames.slice(1).join(', ')}.`);
  return { name: source.name, hash: source.hash, encoding: source.encoding, format, parsed };
+}
+
+function extMaxBytesForSwim(name: string): number {
+ return /\.zip$/i.test(name) ? IMPORT_MAX_BYTES.archiveOrDb : IMPORT_MAX_BYTES.textSwim;
 }
 
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');

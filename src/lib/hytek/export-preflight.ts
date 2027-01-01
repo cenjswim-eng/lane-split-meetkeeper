@@ -151,6 +151,11 @@ export function validateHyTekExport(
   const lines = text.split("\r\n");
   if (lines.at(-1) === "") lines.pop();
 
+  const headerLine = lines[0] ?? "";
+  const isRosterOnlyFile =
+    (kind === "hy3" && headerLine.startsWith("A103")) ||
+    (kind !== "hy3" && headerLine.startsWith("A0") && (headerLine.slice(11, 13) === "20" || headerLine.slice(11, 13) === "02"));
+
   const seen = new Set<string>();
   let hasTeam = false, hasAthlete = false, hasEntry = false, hasRelay = false, hasMeetData = false;
 
@@ -164,7 +169,7 @@ export function validateHyTekExport(
       fail(n, `mide ${line.length} caracteres y debe medir exactamente ${width}.`);
       return;
     }
-    const bad = /[^\x20-\x7e]/.exec(line);
+    const bad = isRosterOnlyFile ? /[^\x20-\x7e\xa0-\xff]/.exec(line) : /[^\x20-\x7e]/.exec(line);
     if (bad) {
       const code = bad[0].charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
       fail(n, `carácter no admitido (0x${code}) en la columna ${bad.index + 1}; solo se permite ASCII imprimible.`);

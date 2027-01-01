@@ -1,7 +1,11 @@
 import { createServerFn } from "@tanstack/react-start";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { checkSessionClubAccess } from "@/lib/tenant-server-access";
 import { normalizeResultsUrl } from "@/lib/feveda";
 import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
+import { fetchPublicUrl, publicHttpUrl, readResponseBytesLimited, signBatchId, verifyBatchToken, UnsafeRedirectError } from "@/lib/link-safety";
 
 const MAX_BYTES = 8_000_000;
 const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
@@ -65,29 +69,6 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
       throw last ?? new Error("fetch failed");
     };
 
-    const fetchViaMirror = async (targetUrl: string): Promise<Response | null> => {
-      const mirrors = [
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
-      ];
-      for (const mUrl of mirrors) {
-        try {
-          const mr = await fetch(mUrl, {
-            signal: AbortSignal.timeout(12_000),
-            headers: {
-              Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,application/pdf,*/*;q=0.8",
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
-            },
-          });
-          if (!mr.ok) continue;
-          const ct = mr.headers.get("content-type") || "";
-          if (ct.includes("pdf")) return mr;
-          const cloneText = await mr.clone().text();
-          if (!isBotChallengeOrProxyError(cloneText)) return mr;
-        } catch {}
-      }
-      return null;
-    };
 
     let res: Response | null = null;
     let finalRequestUrl = data.url;
@@ -166,10 +147,7 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
         }
       }
     } catch {
-      const mirrorRes = await fetchViaMirror(finalRequestUrl);
-      if (mirrorRes && mirrorRes.ok) {
-        res = mirrorRes;
-      } else {
+      {
         if (!data.allowBrowser || /\.pdf(?:\?|$)/i.test(data.url)) {
           throw new Error(
             "No se pudo conectar con el servidor de resultados. Puedes descargar el archivo o copiar la tabla en tu navegador y pegarla directamente."
@@ -179,13 +157,7 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
       }
     }
 
-    // Si la conexión directa fue bloqueada (WAF, 403, 530), intentar rescate por espejo transparente
-    if (!res || !res.ok) {
-      const mirrorRes = await fetchViaMirror(finalRequestUrl);
-      if (mirrorRes && mirrorRes.ok) {
-        res = mirrorRes;
-      }
-    }
+    
 
     if (!res || !res.ok) {
       const status = res ? res.status : 0;
@@ -221,8 +193,7 @@ export const fetchResultsLink = createServerFn({ method: "POST" })
       );
     }
 
-    const buf = new Uint8Array(await res.arrayBuffer());
-    if (buf.byteLength > MAX_BYTES) throw new Error("El documento del enlace pesa más de 8 MB.");
+    const buf = await readResponseBytesLimited(res, MAX_BYTES, "El documento del enlace pesa más de 8 MB.");
     const isPdf =
       (res.headers.get("content-type") ?? "").includes("pdf") ||
       new TextDecoder().decode(buf.slice(0, 5)) === "%PDF-";
@@ -290,13 +261,15 @@ async function gatewayJson(path: string, init?: RequestInit) {
   return JSON.parse(body);
 }
 
-async function requireAdmin(context: { supabase: { rpc: (...a: never[]) => unknown }; userId: string }) {
+async function requireAdmin(context: { supabase: unknown; userId: string }) {
   if (!context?.userId) throw new Error("Debes iniciar sesión para importar resultados.");
-  // Intentar verificar rol admin, pero permitir a entrenadores autenticados si no existe rol admin estricto
-  try {
-    const role = (await (context.supabase.rpc as unknown as (f: string, a: object) => Promise<{ data: unknown; error: unknown }>)("has_role", { _user_id: context.userId, _role: "admin" }));
-    if (role?.data) return;
-  } catch {}
+  const access = await checkSessionClubAccess(
+    context.supabase as SupabaseClient<Database>,
+    context.userId
+  );
+  if (!access.allowed) {
+    throw new Error("Tu cuenta o club no tiene permisos activos para importar resultados.");
+  }
 }
 
 const publicUrl = (u: unknown) => {

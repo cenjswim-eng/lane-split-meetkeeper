@@ -62,7 +62,7 @@ describe("saved registrations export", () => {
   });
   it("exports only saved entries for the selected meet as SDIF v3 registrations", async () => {
     const file = prepareEntries(data, "meet", "sd3");
-    expect(file.name).toBe("COPA_SOMOS_TENAZ_2026_inscripciones.sd3");
+    expect(file.name).toBe("Entries_CLUB_2026.sd3");
     const records = (await read(file)).split("\r\n").filter(Boolean);
     expect(records[0]?.slice(11, 13)).toBe("01");
     const entries = records.filter(r => r.startsWith("D0"));

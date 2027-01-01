@@ -40,12 +40,22 @@ export function parseRosterLines(lines: string[]) {
   return [...new Map(members.map((m) => [m.source_key, m])).values()];
 }
 
+const MAX_PDF_BYTES = 20 * 1024 * 1024; // 20 MB
+const MAX_PDF_PAGES = 150;
+
 export async function readPdfLines(file: File) {
+  if (file.size > MAX_PDF_BYTES) {
+    throw new Error("El archivo PDF supera el límite máximo permitido (20 MB).");
+  }
   const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
   const worker = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
   const pdf = await task.promise;
+  if (pdf.numPages > MAX_PDF_PAGES) {
+    await task.destroy().catch(() => {});
+    throw new Error(`El PDF supera el límite máximo de ${MAX_PDF_PAGES} páginas.`);
+  }
   const lines: string[] = [];
   try {
     for (let i = 1; i <= pdf.numPages; i++) {

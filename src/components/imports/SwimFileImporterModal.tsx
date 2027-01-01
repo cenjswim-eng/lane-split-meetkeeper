@@ -18,6 +18,8 @@ import type { RepresentationType } from '@/lib/hytek/representationFilter';
 import { buildClubGeneralSummaryFromParsed } from '@/lib/hytek/clubSummary';
 import { ClubResultsSummaryPanel } from '@/components/results/ClubResultsSummaryPanel';
 import { toSafeImportErrorMessage } from '@/lib/hytek/hytekImportShield';
+import { ModuleErrorBoundary } from '@/components/ModuleErrorBoundary';
+import { captureModuleError } from '@/lib/sentry';
 
 export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React.ReactNode } = {}) {
  const { data } = useSuspenseQuery(coachQuery), { data: management } = useSuspenseQuery(clubManagementQuery), qc = useQueryClient();
@@ -34,8 +36,8 @@ export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React
  const mutation=useMutation({mutationFn:async()=>{
   if(!file) throw new Error('Selecciona un archivo.');
   return importParsed(file.name,file.parsed,setProgress,{hash:file.hash,...(clubId==='none'?{}:{clubId}),teamCode,links:resolved,representationType,mappings:data.entityMappings});
- },onSuccess:async summary=>{setStep(3);setProgress(100);toast.success(`${summary.results} marcas y ${summary.splits} parciales guardados.`);await Promise.all(['meets','athletes','athlete','results','achievements','coach-data','club-management','dashboard','import-logs'].map(k=>qc.invalidateQueries({queryKey:[k]})));},onError:e=>{setError(e.message);setStep(2);}});
- async function pick(f?:File){if(!f||reading||mutation.isPending)return;setReading(true);setError('');try{setFile(await parseSwimFile(f));setLinks({});setTeam('all');setRepresentationType('club');setStep(2);}catch(e){setError(toSafeImportErrorMessage(e,'No se pudo leer el archivo.'));}finally{setReading(false);}}
+ },onSuccess:async summary=>{setStep(3);setProgress(100);toast.success(`${summary.results} marcas y ${summary.splits} parciales guardados.`);await Promise.all(['meets','athletes','athlete','results','achievements','coach-data','club-management','dashboard','import-logs'].map(k=>qc.invalidateQueries({queryKey:[k]})));},onError:e=>{captureModuleError('hytek-parser',e);setError(e.message);setStep(2);}});
+ async function pick(f?:File){if(!f||reading||mutation.isPending)return;setReading(true);setError('');try{setFile(await parseSwimFile(f));setLinks({});setTeam('all');setRepresentationType('club');setStep(2);}catch(e){captureModuleError('hytek-parser',e);setError(toSafeImportErrorMessage(e,'No se pudo leer el archivo.'));}finally{setReading(false);}}
  function update(field:'name'|'startDate'|'course',value:string){setFile(f=>f?{...f,parsed:{...f.parsed,meet:{...f.parsed.meet,[field]:value}}}:f);}
  return <Dialog open={open} onOpenChange={v=>{if(mutation.isPending)return;setOpen(v);if(!v){setStep(1);setFile(null);setError('');mutation.reset();}}}>
  {triggerButton ? (
@@ -44,6 +46,7 @@ export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React
   <Button onClick={()=>setOpen(true)}><Upload/>Importar resultados</Button>
  )}
  <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-4xl"><DialogHeader><DialogTitle>Importar archivo de natación</DialogTitle><DialogDescription>Competencias · HY3 / SD3 / CL2 / ZIP</DialogDescription></DialogHeader>
+ <ModuleErrorBoundary module="hytek-parser" title="Error al procesar el archivo Hy-Tek">
  <ol className="grid grid-cols-3 gap-2 border-b pb-4 text-sm">{['Carga','Revisión','Confirmación'].map((t,i)=><li key={t} className={step===i+1?'font-semibold text-primary':'text-muted-foreground'}>{i+1}. {t}</li>)}</ol>
  {error&&<p role="alert" className="break-words text-sm text-destructive">{error}</p>}
  {step===1&&<label className={`flex min-h-52 cursor-pointer flex-col items-center justify-center gap-3 rounded-lg border-2 border-dashed p-6 ${drag?'border-primary bg-muted':'border-border'}`} onDragOver={e=>{e.preventDefault();setDrag(true);}} onDragLeave={()=>setDrag(false)} onDrop={e=>{e.preventDefault();setDrag(false);void pick(e.dataTransfer.files[0]);}}><Upload className="size-9 text-primary"/><span className="font-semibold">{reading?'Leyendo archivo…':'Arrastra o selecciona un archivo'}</span><span className="text-sm text-muted-foreground">HY3 · SD3 · CL2 · ZIP — hasta 10 MB</span><input type="file" accept=".hy3,.sd3,.cl2,.zip" aria-label="Archivo de natación" className="sr-only" disabled={reading} onChange={e=>{void pick(e.target.files?.[0]);e.target.value='';}}/></label>}
@@ -59,5 +62,6 @@ export function SwimFileImporterModal({ triggerButton }: { triggerButton?: React
  <div className="flex flex-wrap justify-between gap-2"><Button variant="outline" onClick={()=>setStep(1)} disabled={mutation.isPending}><ArrowLeft/>Cambiar archivo</Button><Button disabled={mutation.isPending||!athletes.length||unresolved||!file.parsed.meet.name.trim()||!file.parsed.meet.startDate} onClick={()=>{setStep(3);setProgress(5);mutation.mutate();}}><ArrowRight/>Confirmar e Importar</Button></div>
  </div>}
  {step===3&&<div className="space-y-5 py-6"><Progress value={progress}/>{mutation.isPending?<p role="status">Guardando la competencia y sus registros…</p>:<><Check className="size-12 text-success"/><h2 className="text-xl font-semibold">Importación completada</h2><p>{mutation.data?.athletesNew} atletas nuevos · {mutation.data?.athletesMatched} existentes · {mutation.data?.results} marcas · {mutation.data?.splits} parciales</p><p role="status">{mutation.data?.achievements}</p>{parsedClubSummary&&<ClubResultsSummaryPanel summary={parsedClubSummary} title="Resumen General del Club (Resultados Importados)" />}<Button onClick={()=>setOpen(false)}>Cerrar</Button></>}</div>}
+ </ModuleErrorBoundary>
  </DialogContent></Dialog>;
 }

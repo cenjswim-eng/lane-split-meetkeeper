@@ -22,6 +22,18 @@ import { validateEntrySdif } from "@/lib/hytek/entry-validation";
 import { extractAllSwimFilesFromZip } from "@/lib/swim-io/encodingAndTime";
 import { zipExport } from "@/lib/file-delivery";
 
+function fileToArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
+  if (typeof blob.arrayBuffer === "function") {
+    return blob.arrayBuffer();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as ArrayBuffer);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsArrayBuffer(blob);
+  });
+}
+
 describe("Hy-Tek Athlete Sheet Compatibility & Exporters", () => {
   it("sanitizes Latin diacritics, ñ, ü, smart quotes, emojis and commas for Hy-Tek ASCII", () => {
     expect(sanitizeForHyTek("Pérez Ñáñez, José María 🏊‍♂️\t\n")).toBe("Perez Nanez, Jose Maria");
@@ -153,7 +165,8 @@ describe("Hy-Tek Athlete Sheet Compatibility & Exporters", () => {
     ];
 
     const hy3Blob = exportToHy3(meet, club, rows as never, [club]);
-    const hy3Text = new TextDecoder("windows-1252").decode(await hy3Blob.arrayBuffer());
+    const hy3Buf = await fileToArrayBuffer(hy3Blob);
+    const hy3Text = new TextDecoder("windows-1252").decode(hy3Buf);
     const hy3Lines = hy3Text.split("\r\n").filter(Boolean);
     expect(hy3Lines.every((l) => l.length === 130)).toBe(true);
     expect(hy3Lines.every((l) => l.slice(128, 130) === calculateHy3Checksum(l.slice(0, 128)))).toBe(true);
@@ -179,7 +192,7 @@ describe("Hy-Tek Athlete Sheet Compatibility & Exporters", () => {
     const exportedFile = new File([`${rosterLine("A101Swim Lane Coach")}\r\n${rosterLine("C1JSWIMClub de prueba")}\r\n`], "folder/Entries JSWIM 2026.hy3", { type: "application/octet-stream" });
     const zipped = await zipExport(exportedFile);
     expect(zipped.name).toBe("Entries_JSWIM_2026.zip");
-    const parsedZip = await JSZip.loadAsync(await zipped.arrayBuffer());
+    const parsedZip = await JSZip.loadAsync(await fileToArrayBuffer(zipped));
     expect(Object.keys(parsedZip.files)).toEqual(["Entries_JSWIM_2026.hy3"]);
   });
 

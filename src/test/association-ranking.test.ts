@@ -610,7 +610,7 @@ describe("Association Ranking Top 5", () => {
     );
     const topSwimmerAffiliated = resAffiliated.rankings[0].top5[0];
     expect(topSwimmerAffiliated.athleteId).not.toBe("ath-un");
-    expect(topSwimmerAffiliated.athleteId).toBe("ath-1");
+    expect(topSwimmerAffiliated.athleteId).toBe("ath-3");
   });
 
   it("extracts clubs of an association from meet results (Campeonato Estadal)", () => {

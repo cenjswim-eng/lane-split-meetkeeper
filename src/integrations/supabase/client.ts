@@ -15,10 +15,64 @@ function serverSupabaseUrl(publicUrl: string, supabaseKey: string): string | und
   return serverUrl;
 }
 
+const DEFAULT_SUPABASE_FETCH_TIMEOUT_MS = 20_000;
+const LONG_SUPABASE_FETCH_TIMEOUT_MS = 60_000;
+
+function resolveTimeoutMs(targetUrl: string): number {
+  if (targetUrl.includes('/storage/v1/') || targetUrl.includes('/functions/v1/')) {
+    return LONG_SUPABASE_FETCH_TIMEOUT_MS;
+  }
+  return DEFAULT_SUPABASE_FETCH_TIMEOUT_MS;
+}
+
+function buildRequestSignal(
+  callerSignal: AbortSignal | null | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal | undefined; cleanup: () => void } {
+  const canUseTimeout =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function';
+
+  if (canUseTimeout) {
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    if (!callerSignal) {
+      return { signal: timeoutSignal, cleanup: () => {} };
+    }
+    if (typeof AbortSignal.any === 'function') {
+      return { signal: AbortSignal.any([callerSignal, timeoutSignal]), cleanup: () => {} };
+    }
+  }
+
+  if (typeof AbortController === 'undefined') {
+    return { signal: callerSignal ?? undefined, cleanup: () => {} };
+  }
+
+  const controller = new AbortController();
+  const onCallerAbort = () => controller.abort(callerSignal?.reason);
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort(callerSignal.reason);
+      return { signal: controller.signal, cleanup: () => {} };
+    }
+    callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+
+  const timer = setTimeout(() => {
+    controller.abort(new DOMException(`Supabase request timed out after ${timeoutMs}ms`, 'TimeoutError'));
+  }, timeoutMs);
+
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      if (callerSignal) callerSignal.removeEventListener('abort', onCallerAbort);
+    },
+  };
+}
+
 function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof fetch {
   const publicUrl = supabaseUrl.replace(/\/+$/, '');
   const serverUrl = serverSupabaseUrl(publicUrl, supabaseKey);
-  return (input, init) => {
+  return async (input, init) => {
     const headers = new Headers(
       typeof Request !== 'undefined' && input instanceof Request ? input.headers : undefined,
     );
@@ -33,15 +87,21 @@ function createSupabaseFetch(supabaseUrl: string, supabaseKey: string): typeof f
     }
 
     headers.set('apikey', supabaseKey);
-    if (serverUrl) {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (url.startsWith(`${publicUrl}/`)) {
-        const target = serverUrl + url.slice(publicUrl.length);
+    const rawUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const callerSignal =
+      init?.signal ?? (typeof Request !== 'undefined' && input instanceof Request ? input.signal : undefined);
+    const { signal, cleanup } = buildRequestSignal(callerSignal, resolveTimeoutMs(rawUrl));
+
+    try {
+      if (serverUrl && rawUrl.startsWith(`${publicUrl}/`)) {
+        const target = serverUrl + rawUrl.slice(publicUrl.length);
         const request = typeof input === 'string' || input instanceof URL ? target : new Request(target, input);
-        return fetch(request, { ...init, headers });
+        return await fetch(request, { ...init, headers, signal });
       }
+      return await fetch(input, { ...init, headers, signal });
+    } finally {
+      cleanup();
     }
-    return fetch(input, { ...init, headers });
   };
 }
 

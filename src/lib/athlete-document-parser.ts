@@ -6,7 +6,7 @@
  * (incluyendo reportes oficiales, plantillas Meet Manager .CL2/.HY3 y hojas CSV).
  */
 
-import JSZip from "jszip";
+import { extractAllSwimFilesFromZip, MAX_HYTEK_UPLOAD_BYTES } from "@/lib/swim-io/encodingAndTime";
 import { readPdfLines } from "@/lib/club-document";
 import { parseMeetManagerResults } from "@/lib/pdf-results";
 import { detectAndParse, decodeHytek } from "@/lib/hytek";
@@ -358,24 +358,24 @@ export async function parseAthletesFromDocument(
   const athletesMap = new Map<string, ExtractedAthlete>();
   const currentYear = new Date().getFullYear();
 
+  if (file.size > MAX_HYTEK_UPLOAD_BYTES * 2) {
+    throw new Error("El archivo supera el límite máximo permitido (20 MB).");
+  }
+
   // 1. CASO ARCHIVO ZIP (.zip)
   if (fileName.endsWith(".zip")) {
     const buffer = await file.arrayBuffer();
-    const zip = await JSZip.loadAsync(buffer);
-    const fileEntries = Object.keys(zip.files).filter((k) => !zip.files[k].dir);
-
-    if (!fileEntries.length) {
-      throw new Error("El archivo .ZIP está vacío.");
+    const extracted = extractAllSwimFilesFromZip(buffer, 3);
+    if (!extracted.length) {
+      throw new Error("El archivo .ZIP está vacío o no contiene archivos admitidos.");
     }
 
-    for (const entryName of fileEntries) {
+    for (const { fileName: entryName, bytes } of extracted) {
       const lower = entryName.toLowerCase();
-      const zipEntry = zip.files[entryName];
 
       try {
         // A. Archivo Hy-Tek (.cl2, .hy3, .sd3)
         if (lower.endsWith(".cl2") || lower.endsWith(".hy3") || lower.endsWith(".sd3")) {
-          const bytes = await zipEntry.async("uint8array");
           const text = decodeHytek(bytes);
           const parsed = detectAndParse(entryName, text);
 
@@ -411,7 +411,6 @@ export async function parseAthletesFromDocument(
         }
         // B. Archivo PDF dentro del ZIP (.pdf)
         else if (lower.endsWith(".pdf")) {
-          const bytes = await zipEntry.async("uint8array");
           const pdfBlob = new File([bytes as BlobPart], entryName, { type: "application/pdf" });
           const lines = await readPdfLines(pdfBlob);
 
@@ -450,7 +449,7 @@ export async function parseAthletesFromDocument(
         }
         // C. Archivo CSV o TXT dentro del ZIP
         else if (lower.endsWith(".csv") || lower.endsWith(".txt")) {
-          const text = await zipEntry.async("text");
+          const text = new TextDecoder("utf-8").decode(bytes);
           const csvAthletes = parseAthletesFromCsv(text, entryName, defaultTeamCode);
           for (const a of csvAthletes) {
             const key = `${a.lastName.toLowerCase()}|${a.firstName.toLowerCase()}|${a.birthDate || ""}`;

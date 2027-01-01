@@ -80,7 +80,15 @@ export const FEVEDA_MASTER_CLUBS: Record<string, FevedaClub> = {
     shortName: 'Piscinas Bolivarianas',
     lsc: 'ADAEL',
     state: 'Lara',
-    aliases: ['PIBO', 'PBOL', 'PIS', 'PISBO'],
+    aliases: ['PIBO', 'PBOL', 'PIS'],
+  },
+  PISBO: {
+    code: 'PISBO',
+    name: 'Piscinas Bolivarianas de Lara',
+    shortName: 'Piscinas Bolivarianas',
+    lsc: 'ADAEL',
+    state: 'Lara',
+    aliases: [],
   },
   LUSOL: {
     code: 'LUSOL',
@@ -128,7 +136,7 @@ export const FEVEDA_MASTER_CLUBS: Record<string, FevedaClub> = {
     shortName: 'Country Club',
     lsc: 'ADAEL',
     state: 'Lara',
-    aliases: ['CCTR', 'CBL', 'BARQ'],
+    aliases: ['CCTR', 'CBL'],
   },
   CAQC: {
     code: 'CAQC',

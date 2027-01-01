@@ -4,6 +4,7 @@
  */
 
 import { supabase } from '@/integrations/supabase/client';
+import { toSafeImportErrorMessage } from '@/lib/hytek/hytekImportShield';
 
 // The ADAEL 2026 tables are not part of the generated schema; queries fail softly and fall back to local storage.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -27,6 +28,19 @@ const STORAGE_KEYS = {
   ATHLETES: 'adael_athletes_2026_store',
   RESULTS: 'adael_results_2026_store',
 };
+
+async function fetchAllAdaelPages<T>(
+  loadPage: (from: number, to: number) => Promise<{ data: T[] | null; error: unknown }>
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await loadPage(offset, offset + 999);
+    if (error) throw error;
+    const rows = data ?? [];
+    all.push(...rows);
+    if (rows.length < 1000) return all;
+  }
+}
 
 // Generador de UUID v4 simple para offline / fallback
 export function generateUUID(): string {
@@ -208,18 +222,22 @@ export function resolveAdaelClub(
 export async function getAdaelClubs2026(): Promise<AdaelClub2026[]> {
   try {
     if (supabase) {
-      const { data, error } = await adaelDb
-        .from('adael_clubs_2026')
-        .select('*')
-        .eq('season', 2026)
-        .order('club_name');
+      const data = await fetchAllAdaelPages<AdaelClub2026>((from, to) =>
+        adaelDb
+          .from('adael_clubs_2026')
+          .select('id, club_code, club_name, aliases, season')
+          .eq('season', 2026)
+          .order('club_name')
+          .order('id')
+          .range(from, to)
+      );
 
-      if (!error && data && data.length > 0) {
-        return data as AdaelClub2026[];
+      if (data.length > 0) {
+        return data;
       }
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase getAdaelClubs2026 fallback to local storage', err);
+    console.warn('[ADAEL 2026] Supabase getAdaelClubs2026 fallback to local storage:', toSafeImportErrorMessage(err));
   }
 
   // Fallback local
@@ -264,7 +282,7 @@ export async function upsertAdaelClubs2026(clubs: AdaelClub2026[]): Promise<Adae
       await adaelDb.from('adael_clubs_2026').upsert(inserts, { onConflict: 'club_code' });
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase upsertAdaelClubs2026 error:', err);
+    console.warn('[ADAEL 2026] Supabase upsertAdaelClubs2026 error:', toSafeImportErrorMessage(err));
   }
 
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -286,25 +304,28 @@ export async function getAdaelAthletes2026(filters?: {
 
   try {
     if (supabase) {
-      let query = adaelDb.from('adael_athletes_2026').select('*, club:adael_clubs_2026(*)');
+      athletes = await fetchAllAdaelPages<AdaelAthlete2026>((from, to) => {
+        let query = adaelDb
+          .from('adael_athletes_2026')
+          .select(
+            'id, faveda_adael_id, full_name, normalized_name, gender, birth_date, birth_year, age_group_2026, club_id, is_federated, status, club:adael_clubs_2026(id, club_code, club_name, aliases, season)'
+          );
 
-      if (filters?.clubId && filters.clubId !== 'all') {
-        query = query.eq('club_id', filters.clubId);
-      }
-      if (filters?.ageGroup && filters.ageGroup !== 'all') {
-        query = query.eq('age_group_2026', filters.ageGroup);
-      }
-      if (filters?.gender && filters.gender !== 'all') {
-        query = query.eq('gender', filters.gender);
-      }
+        if (filters?.clubId && filters.clubId !== 'all') {
+          query = query.eq('club_id', filters.clubId);
+        }
+        if (filters?.ageGroup && filters.ageGroup !== 'all') {
+          query = query.eq('age_group_2026', filters.ageGroup);
+        }
+        if (filters?.gender && filters.gender !== 'all') {
+          query = query.eq('gender', filters.gender);
+        }
 
-      const { data, error } = await query.order('normalized_name');
-      if (!error && data) {
-        athletes = data as unknown as AdaelAthlete2026[];
-      }
+        return query.order('normalized_name').order('id').range(from, to);
+      });
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase getAdaelAthletes2026 fallback to local:', err);
+    console.warn('[ADAEL 2026] Supabase getAdaelAthletes2026 fallback to local:', toSafeImportErrorMessage(err));
   }
 
   if (athletes.length === 0 && typeof window !== 'undefined' && window.localStorage) {
@@ -400,7 +421,7 @@ export async function upsertAdaelAthletes2026(
       });
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase upsertAdaelAthletes2026 error:', err);
+    console.warn('[ADAEL 2026] Supabase upsertAdaelAthletes2026 error:', toSafeImportErrorMessage(err));
   }
 
   if (typeof window !== 'undefined' && window.localStorage) {
@@ -425,31 +446,34 @@ export async function getAdaelResults2026(filters?: {
 
   try {
     if (supabase) {
-      let query = adaelDb.from('adael_results_2026').select('*, athlete:adael_athletes_2026(*), club:adael_clubs_2026(*)');
+      results = await fetchAllAdaelPages<AdaelResult2026>((from, to) => {
+        let query = adaelDb
+          .from('adael_results_2026')
+          .select(
+            'id, meet_name, meet_date, pool_course, athlete_id, club_id, event_code, round, seed_time_ms, final_time_ms, final_time_formatted, splits, fina_points, rank, status, athlete:adael_athletes_2026(id, faveda_adael_id, full_name, normalized_name, gender, birth_date, birth_year, age_group_2026, club_id, is_federated, status), club:adael_clubs_2026(id, club_code, club_name, aliases, season)'
+          );
 
-      if (filters?.meetName && filters.meetName !== 'all') {
-        query = query.eq('meet_name', filters.meetName);
-      }
-      if (filters?.course && filters.course !== 'all') {
-        query = query.eq('pool_course', filters.course);
-      }
-      if (filters?.eventCode && filters.eventCode !== 'all') {
-        query = query.eq('event_code', filters.eventCode);
-      }
-      if (filters?.clubId && filters.clubId !== 'all') {
-        query = query.eq('club_id', filters.clubId);
-      }
-      if (filters?.athleteId) {
-        query = query.eq('athlete_id', filters.athleteId);
-      }
+        if (filters?.meetName && filters.meetName !== 'all') {
+          query = query.eq('meet_name', filters.meetName);
+        }
+        if (filters?.course && filters.course !== 'all') {
+          query = query.eq('pool_course', filters.course);
+        }
+        if (filters?.eventCode && filters.eventCode !== 'all') {
+          query = query.eq('event_code', filters.eventCode);
+        }
+        if (filters?.clubId && filters.clubId !== 'all') {
+          query = query.eq('club_id', filters.clubId);
+        }
+        if (filters?.athleteId) {
+          query = query.eq('athlete_id', filters.athleteId);
+        }
 
-      const { data, error } = await query.order('final_time_ms', { ascending: true });
-      if (!error && data) {
-        results = data as unknown as AdaelResult2026[];
-      }
+        return query.order('final_time_ms', { ascending: true }).order('id').range(from, to);
+      });
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase getAdaelResults2026 fallback to local:', err);
+    console.warn('[ADAEL 2026] Supabase getAdaelResults2026 fallback to local:', toSafeImportErrorMessage(err));
   }
 
   if (results.length === 0 && typeof window !== 'undefined' && window.localStorage) {
@@ -544,7 +568,7 @@ export async function upsertAdaelResults2026(
       });
     }
   } catch (err) {
-    console.warn('[ADAEL 2026] Supabase upsertAdaelResults2026 error:', err);
+    console.warn('[ADAEL 2026] Supabase upsertAdaelResults2026 error:', toSafeImportErrorMessage(err));
   }
 
   if (typeof window !== 'undefined' && window.localStorage) {

@@ -20,6 +20,7 @@ import {
   Sparkles,
   Timer,
   Trash2,
+  Upload,
   Users,
   Waves,
   X,
@@ -45,6 +46,7 @@ import { demoAchievements } from "@/lib/demo-achievements";
 import { AchievementList } from "@/components/achievement-list";
 import { publicHead } from "@/lib/public-seo";
 import { DemoBrandedReport } from "@/components/demo-branded-report";
+import { DemoHytekDryRunImporter, DemoMultiLaneStopwatch } from "@/components/demo-pool-tools";
 
 export const Route = createFileRoute("/demo")({
   staticData: { sitemap: true },
@@ -63,7 +65,9 @@ const views = [
   { id: "panel", label: "Inicio", icon: LayoutDashboard },
   { id: "athletes", label: "Atletas", icon: Users },
   { id: "attendance", label: "Asistencia", icon: CalendarCheck },
-  { id: "meets", label: "Tiempos", icon: Timer },
+  { id: "stopwatch", label: "Cronómetro", icon: Timer },
+  { id: "importer", label: "Importar Hy-Tek", icon: Upload },
+  { id: "meets", label: "Tiempos", icon: CalendarDays },
   { id: "entries", label: "Inscripciones", icon: FileText },
   { id: "reports", label: "Reportes", icon: FileText },
   { id: "achievements", label: "Logros", icon: Medal },
@@ -91,12 +95,12 @@ const tooltipStyle = {
 
 function DataTable({ columns, children }: { columns: string[]; children: ReactNode }) {
   return (
-    <div className="mt-4 hidden max-w-full overflow-x-auto rounded-xl border border-slate-200/90 bg-white shadow-xs md:block">
+    <div className="mt-4 hidden max-w-full overflow-x-auto rounded-xl border border-border bg-card shadow-xs md:block">
       <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50/90">
+        <thead className="bg-muted">
           <tr>
             {columns.map((column) => (
-              <th key={column} className="whitespace-nowrap border-b border-slate-200/80 px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+              <th key={column} className="whitespace-nowrap border-b border-border px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                 {column}
               </th>
             ))}
@@ -200,7 +204,7 @@ function PublicDemo() {
 
   function navigation(mobile = false) {
     const items = mobile
-      ? views.filter((v) => ["panel", "athletes", "attendance", "meets", "reports"].includes(v.id))
+      ? views.filter((v) => ["panel", "athletes", "attendance", "stopwatch", "importer", "reports"].includes(v.id))
       : views;
     return items.map(({ id, label, icon: Icon }) => (
       <Button
@@ -211,7 +215,7 @@ function PublicDemo() {
         className={
           mobile
             ? `touch-target-pool min-h-[50px] min-w-0 flex-col gap-1 px-1 text-[10px] active:scale-95 ${
-                view === id ? "bg-[#E8F3FC] font-semibold text-[#0057FF]" : "text-[#475569]"
+                view === id ? "bg-secondary font-semibold text-accent" : "text-muted-foreground"
               }`
             : `h-10 w-full justify-start gap-3 px-3 text-xs ${
                 view === id
@@ -268,11 +272,11 @@ function PublicDemo() {
 
       <div className="lg:ml-64">
         {/* Barra superior fija solicitada */}
-        <header className="sticky top-0 z-30 border-b border-[#0EA5E9]/25 bg-[#E8F3FC]/95 text-[#061A33] backdrop-blur">
+        <header className="sticky top-0 z-30 border-b border-border bg-card/95 text-foreground backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-8">
             <div className="flex min-w-0 items-center gap-2">
               <Sparkles className="size-4 shrink-0 text-[#0057FF]" />
-              <span className="truncate text-xs font-semibold text-[#061A33] sm:text-sm">
+              <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
                 Modo Demo interactivo — Datos de prueba
               </span>
             </div>
@@ -318,6 +322,10 @@ function PublicDemo() {
                 ? "Atletas del club"
                 : view === "attendance"
                 ? "Asistencia en piscina (Demo)"
+                : view === "stopwatch"
+                ? "Cronómetro multi-carril (Demo)"
+                : view === "importer"
+                ? "Importador Hy-Tek .HY3 / .ZIP (Demo)"
                 : view === "meets"
                 ? "Competencias y tiempos"
                 : view === "entries"
@@ -335,6 +343,8 @@ function PublicDemo() {
 
           {view === "entries" && <DemoEntryAssistant />}
           {view === "reports" && <DemoBrandedReport />}
+          {view === "stopwatch" && <DemoMultiLaneStopwatch />}
+          {view === "importer" && <DemoHytekDryRunImporter />}
           {view === "achievements" && (
             <section className="space-y-4">
               <h2>Logros del club · Ejemplo</h2>
@@ -351,13 +361,13 @@ function PublicDemo() {
                   { label: "Mejores marcas recientes", value: ranking.length, icon: Timer },
                   { label: "Mínimas alcanzadas", value: summary.qualified, icon: Medal },
                 ].map(({ label, value, icon: Icon }) => (
-                  <div key={label} className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5">
+                  <div key={label} className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
                     <span className="flex size-9 items-center justify-center rounded-lg bg-[#E8F3FC] text-[#0057FF]">
                       <Icon className="size-4.5" />
                     </span>
-                    <p className="time mt-4 text-3xl font-bold text-[#061A33]">{value}</p>
-                    <h2 className="mt-1 !text-sm font-semibold text-[#061A33]">{label}</h2>
-                    <p className="mt-1.5 text-xs text-[#475569]">Dataset en memoria · temporada {DEMO_SEASON}</p>
+                    <p className="time mt-4 text-3xl font-bold text-foreground">{value}</p>
+                    <h2 className="mt-1 !text-sm font-semibold text-foreground">{label}</h2>
+                    <p className="mt-1.5 text-xs text-muted-foreground">Dataset en memoria · temporada {DEMO_SEASON}</p>
                   </div>
                 ))}
               </div>
@@ -370,6 +380,14 @@ function PublicDemo() {
                 <Button className="min-h-[44px]" variant="outline" onClick={() => selectView("attendance")}>
                   <CalendarCheck />
                   Tomar asistencia
+                </Button>
+                <Button className="min-h-[44px]" variant="outline" onClick={() => selectView("stopwatch")}>
+                  <Timer />
+                  Cronómetro multi-carril
+                </Button>
+                <Button className="min-h-[44px]" variant="outline" onClick={() => selectView("importer")}>
+                  <Upload />
+                  Importar .HY3 / .ZIP
                 </Button>
                 <Button className="min-h-[44px]" variant="outline" onClick={() => selectView("reports")}>
                   <FileText />
@@ -435,20 +453,20 @@ function PublicDemo() {
                   ["Ausentes", attendanceCounts.absent],
                   ["Justificados", attendanceCounts.excused],
                 ].map(([label, n]) => (
-                  <div key={label} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs">
-                    <p className="text-xs font-medium text-slate-600">{label}</p>
+                  <div key={label} className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
+                    <p className="text-xs font-medium text-muted-foreground">{label}</p>
                     <p className="time mt-1 text-2xl font-bold text-slate-950">{n}</p>
                   </div>
                 ))}
               </div>
 
               {/* Encabezado sticky móvil con contador tabular y acción rápida */}
-              <div className="sticky top-12 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-xs backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
+              <div className="sticky top-12 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-xs backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
                 <div className="flex items-center gap-3">
                   <span className="time text-lg font-bold text-slate-950">
                     {attendanceCounts.present + attendanceCounts.late} / {activeDemoAthletes.length}
                   </span>
-                  <span className="text-xs font-medium text-slate-600">asistieron (Demo)</span>
+                  <span className="text-xs font-medium text-muted-foreground">asistieron (Demo)</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -486,11 +504,11 @@ function PublicDemo() {
                   return (
                     <div
                       key={a.id}
-                      className="space-y-3 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs md:flex md:items-center md:justify-between md:space-y-0"
+                      className="space-y-3 rounded-xl border border-border bg-card p-3.5 shadow-xs md:flex md:items-center md:justify-between md:space-y-0"
                     >
                       <div>
                         <p className="text-base font-bold text-slate-950">{a.name}</p>
-                        <p className="mt-0.5 text-xs font-medium text-slate-600">
+                        <p className="mt-0.5 text-xs font-medium text-muted-foreground">
                           Estado actual: {ATTENDANCE_LABELS[currentStatus]}
                           {rec?.notes ? ` · ${rec.notes}` : ""}
                         </p>
@@ -505,7 +523,7 @@ function PublicDemo() {
                               variant={active ? "default" : "outline"}
                               onClick={() => updateDemoAttendance(a.id, st)}
                               className={`touch-target-pool min-h-[52px] min-w-[48px] px-2.5 text-xs font-bold transition-transform active:scale-95 ${
-                                active ? activeCls : "border-slate-300 bg-slate-50 text-slate-950 hover:bg-[#E8F3FC]"
+                                active ? activeCls : "border-input bg-muted text-foreground hover:bg-secondary"
                               }`}
                             >
                               <Icon className="size-4 shrink-0" />
@@ -521,7 +539,7 @@ function PublicDemo() {
               </div>
 
               {/* Barra inferior fija móvil en /demo */}
-              <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-2.5 shadow-md backdrop-blur lg:hidden">
+              <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-border bg-card/95 p-2.5 shadow-md backdrop-blur lg:hidden">
                 <Button
                   className="touch-target-pool min-h-[52px] w-full bg-[#061A33] text-sm font-bold text-white hover:bg-[#0B2A52] active:scale-95"
                   onClick={() => simulateSaveAttempt("Guardar asistencia de prueba")}
@@ -802,7 +820,7 @@ function PublicDemo() {
         </main>
       </div>
 
-      <nav aria-label="Paneles de la demo en móvil" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200/90 bg-white/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden">
+      <nav aria-label="Paneles de la demo en móvil" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-border bg-card/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1 backdrop-blur lg:hidden">
         {navigation(true)}
       </nav>
     </div>

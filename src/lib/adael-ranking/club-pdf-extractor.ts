@@ -104,10 +104,13 @@ export function parseClubPdfLines(lines: string[]): ExtractedPdfClub[] {
 
     // Ignorar encabezados comunes
     if (
-      /p[aá]gina|feveda|asociaci[oó]n|temporada|fecha|emisi[oó]n|bolet[ií]n|resoluci[oó]n|firma/i.test(
+      /^(?:N[°º]\s*\||LISTADO OFICIAL|ASOCIACI[ÓO]N DE DEPORTES|FEVEDA|P[AÁ]GINA|BOLET[IÍ]N|RESOLUCI[ÓO]N|C[ÓO]DIGO\s*\|)/i.test(
+        rawLine
+      ) ||
+      (/p[aá]gina|feveda|asociaci[oó]n|temporada|fecha|emisi[oó]n|bolet[ií]n|resoluci[oó]n|firma/i.test(
         rawLine
       ) &&
-      !CODE_REGEX.test(rawLine)
+        !CODE_REGEX.test(rawLine))
     ) {
       continue;
     }
@@ -117,7 +120,7 @@ export function parseClubPdfLines(lines: string[]): ExtractedPdfClub[] {
     let confidence: 'HIGH' | 'MEDIUM' | 'LOW' = 'MEDIUM';
 
     // Patrón 1: Código entre corchetes o paréntesis ej. "Club Piscinas Bolivarianas [PISBO]" o "(HISP)"
-    const bracketMatch = rawLine.match(/[\[\(]([A-Z0-9]{2,7})[\]\)]/);
+    const bracketMatch = rawLine.match(/[\[\(]([A-Z0-9]{2,10})[\]\)]/);
     if (bracketMatch && bracketMatch[1]) {
       detectedCode = bracketMatch[1].toUpperCase();
       detectedName = cleanClubName(rawLine, detectedCode);
@@ -130,11 +133,17 @@ export function parseClubPdfLines(lines: string[]): ExtractedPdfClub[] {
       const parts = rawLine.split(/\s*\|\s*|\t|\s{2,}/).map((p) => p.trim()).filter(Boolean);
       if (parts.length >= 2) {
         // Buscar cuál parte parece un código
-        const codeIdx = parts.findIndex((p) => /^[A-Z0-9]{2,7}$/.test(p));
+        const codeIdx = parts.findIndex((p) => /^[A-Z0-9]{2,10}$/.test(p));
         if (codeIdx !== -1 && parts[codeIdx]) {
           detectedCode = parts[codeIdx]!.toUpperCase();
-          const nameIdx = codeIdx === 0 ? 1 : 0;
-          detectedName = cleanClubName(parts[nameIdx] || rawLine, detectedCode);
+          const candidateName =
+            parts.find(
+              (p, idx) =>
+                idx !== codeIdx &&
+                !/^\d+[\.\)\-]?$/.test(p) &&
+                !ASSOCIATIONS_LIST.includes(p.toUpperCase())
+            ) ?? parts[codeIdx === 0 ? 1 : 0];
+          detectedName = cleanClubName(candidateName || rawLine, detectedCode);
           confidence = 'HIGH';
         }
       }
@@ -165,7 +174,7 @@ export function parseClubPdfLines(lines: string[]): ExtractedPdfClub[] {
     }
 
     // Si se detectó un código válido
-    if (detectedCode && detectedCode.length >= 2 && detectedCode.length <= 7) {
+    if (detectedCode && detectedCode.length >= 2 && detectedCode.length <= 10) {
       // Descartar palabras clave accidentales (ej. 'PDF', 'A4', 'LCM', 'SCM', 'FEVEDA', 'USA')
       if (['PDF', 'A4', 'LCM', 'SCM', 'SCY', 'FEVEDA', 'USA', 'FINA', 'AQUA', 'WA'].includes(detectedCode)) {
         continue;

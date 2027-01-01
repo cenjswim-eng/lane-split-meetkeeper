@@ -1,9 +1,11 @@
 import { jsPDF } from "jspdf";
 import { brandedTable as autoTable, setReportTableBrand } from "./report-table-theme";
+import { reportPrint } from "./report-layout";
 import type { ReportBrand } from "./report-brand";
 import { ageAtDec31, eventLabel, formatTime } from "./swim";
 import { calculateAge } from "./team-hub/ranking-engine";
 import type { DashboardResult } from "./dashboard-summary";
+import { sanitizeCsvCell } from "./spreadsheet-safety";
 export * from "./team-hub/ranking-engine";
 
 export interface DetectedClub {
@@ -677,15 +679,16 @@ export function generateAssociationRankingPdf(
   // Header
   doc.setFontSize(15);
   doc.setFont("helvetica", "bold");
+  doc.setTextColor(reportPrint.navy);
   doc.text(title, 14, 13);
 
   // Federation & Affiliation Season subheader
   doc.setFontSize(9.5);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(30, 64, 120);
+  doc.setTextColor(reportPrint.royal);
   const fedSeasonText = `${options.federationName ? options.federationName + " · " : ""}Temporada de Afiliación Anual: ${options.affiliationYearLabel || "Año en curso"}`;
   doc.text(fedSeasonText, 14, 18);
-  doc.setTextColor(0);
+  doc.setTextColor(reportPrint.ink);
 
   doc.setFontSize(8.5);
   doc.setFont("helvetica", "normal");
@@ -753,8 +756,14 @@ export function generateAssociationRankingPdf(
         head: [headers],
         body: rows,
         margin: { left: 14, right: 14 },
+        showHead: "everyPage",
+        rowPageBreak: "avoid",
         styles: { fontSize: 8, cellPadding: 2 },
-        headStyles: { fillColor: [40, 80, 140], textColor: [255, 255, 255], fontStyle: "bold" },
+        headStyles: {
+          fillColor: options.brand?.primary || reportPrint.navy,
+          textColor: "#FFFFFF",
+          fontStyle: "bold",
+        },
         columnStyles: {
           0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
           1: { cellWidth: 50 },
@@ -957,7 +966,7 @@ export function exportAssociationClubsCsv(
     federationName?: string;
   }
 ): File {
-  const sanitize = (val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const sanitize = (val: any) => sanitizeCsvCell(val);
 
   const rows: string[] = [
     `"Swim Lane Coach - Nómina de Clubes por Asociación y Campeonato"`,
@@ -1053,15 +1062,16 @@ export function generateAssociationClubsPdf(
   // Header Title
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
+  doc.setTextColor(reportPrint.navy);
   doc.text(title, 14, 13);
 
   // Subheader: Championship & Federation
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(30, 64, 120);
+  doc.setTextColor(reportPrint.royal);
   const subheader = `${options.federationName ? options.federationName + " · " : ""}Campeonato: ${options.meetName || "Torneo Estadal"} · Temporada: ${options.seasonYear || "Año en curso"}`;
   doc.text(subheader, 14, 18);
-  doc.setTextColor(0);
+  doc.setTextColor(reportPrint.ink);
 
   // Criteria & totals
   doc.setFontSize(8.5);
@@ -1100,8 +1110,14 @@ export function generateAssociationClubsPdf(
     head: [headers],
     body: rows,
     margin: { left: 14, right: 14 },
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [40, 80, 140], textColor: [255, 255, 255], fontStyle: "bold" },
+    headStyles: {
+      fillColor: options.brand?.primary || reportPrint.navy,
+      textColor: "#FFFFFF",
+      fontStyle: "bold",
+    },
     columnStyles: {
       0: { cellWidth: 10, halign: "center", fontStyle: "bold" },
       1: { cellWidth: 20, fontStyle: "bold" },
@@ -1320,7 +1336,7 @@ export function exportClubAthletesCsv(
     federationName?: string;
   }
 ): File {
-  const sanitize = (val: any) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+  const sanitize = (val: any) => sanitizeCsvCell(val);
 
   const rows: string[] = [
     `"Swim Lane Coach - Nómina de Atletas Extraídos por Clubes"`,
@@ -1416,14 +1432,15 @@ export function generateClubAthletesPdf(
 
   doc.setFontSize(14);
   doc.setFont("helvetica", "bold");
+  doc.setTextColor(reportPrint.navy);
   doc.text(title, 14, 13);
 
   doc.setFontSize(9);
   doc.setFont("helvetica", "bold");
-  doc.setTextColor(30, 64, 120);
+  doc.setTextColor(reportPrint.royal);
   const subheader = `${options.federationName ? options.federationName + " · " : ""}Torneo: ${options.meetName || "Todos"} · Temporada: ${options.seasonYear || "Año en curso"}`;
   doc.text(subheader, 14, 18);
-  doc.setTextColor(0);
+  doc.setTextColor(reportPrint.ink);
 
   const maleCount = athletes.filter((a) => a.gender === "M").length;
   const femaleCount = athletes.filter((a) => a.gender === "F").length;
@@ -1464,8 +1481,14 @@ export function generateClubAthletesPdf(
     head: [headers],
     body: rows,
     margin: { left: 14, right: 14 },
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
     styles: { fontSize: 8, cellPadding: 2 },
-    headStyles: { fillColor: [40, 80, 140], textColor: [255, 255, 255], fontStyle: "bold" },
+    headStyles: {
+      fillColor: options.brand?.primary || reportPrint.navy,
+      textColor: "#FFFFFF",
+      fontStyle: "bold",
+    },
     columnStyles: {
       0: { cellWidth: 10, halign: "center", fontStyle: "bold" },
       1: { cellWidth: 45 },

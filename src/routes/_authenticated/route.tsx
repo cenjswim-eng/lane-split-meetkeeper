@@ -9,6 +9,9 @@ import { formatPreservedDataSummary, type PreservedDataCounts } from "@/lib/acce
 import { isClubSuspended, needsClubOnboarding } from "@/lib/tenant-rbac";
 import { useAuthClub } from "@/contexts/AuthClubContext";
 import { SubscriptionStatusBanner } from "@/components/subscription/SubscriptionStatusBanner";
+import { LegalReacceptanceModal } from "@/components/legal/LegalReacceptanceModal";
+import { checkPendingLegalAcceptances } from "@/lib/legal";
+import { clearSensitiveClientStorage } from "@/lib/clear-client-storage";
 import { Button } from "@/components/ui/button";
 import { Database, LoaderCircle, MessageCircle, RefreshCw, ShieldAlert } from "lucide-react";
 
@@ -54,6 +57,7 @@ function Layout() {
   async function signOut() {
     await queryClient.cancelQueries();
     queryClient.clear();
+    clearSensitiveClientStorage();
     await supabase.auth.signOut();
     navigate({ to: "/auth", replace: true });
     router.invalidate();
@@ -71,6 +75,12 @@ function Layout() {
   const effectiveAccess = hasRoleAccess && !suspendedByClub;
 
   const profile = useQuery({ ...profileQuery, enabled: effectiveAccess });
+  const pendingLegal = useQuery({
+    queryKey: ["legal-acceptance-status", user.id],
+    enabled: effectiveAccess,
+    queryFn: () => checkPendingLegalAcceptances(user.id),
+    staleTime: 60_000,
+  });
   const restrictedStatus = useQuery({
     queryKey: ["my-restricted-access-status", user.id],
     enabled: !effectiveAccess,
@@ -137,33 +147,46 @@ function Layout() {
             Cargando entorno del club...
           </div>
         ) : effectiveAccess ? (
-          <>
-            <SubscriptionStatusBanner />
-            <Outlet />
-          </>
+          pendingLegal.data?.needsReacceptance ? (
+            <LegalReacceptanceModal
+              open
+              userId={user.id}
+              clubId={club?.id ?? null}
+              missingTypes={pendingLegal.data.missingTypes}
+              onAccepted={() => {
+                void pendingLegal.refetch();
+              }}
+              onSignOut={signOut}
+            />
+          ) : (
+            <>
+              <SubscriptionStatusBanner />
+              <Outlet />
+            </>
+          )
         ) : (
-          <div className="mx-auto max-w-lg space-y-4 rounded-xl border border-slate-200/90 bg-white p-8 text-center shadow-xs">
-            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+          <div className="mx-auto max-w-lg space-y-4 rounded-xl border border-border bg-card p-8 text-center shadow-xs">
+            <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-amber-500/20 text-amber-400">
               <ShieldAlert className="size-6" />
             </div>
-            <h2 className="text-2xl font-bold text-[#061A33]">
+            <h2 className="text-2xl font-bold text-foreground">
               {isSuspended ? "Cuenta suspendida" : "Sin permisos activos"}
             </h2>
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-muted-foreground">
               {isSuspended
                 ? `El acceso de ${club?.name ? `«${club.name}»` : user.email} se encuentra suspendido temporalmente${restrictedStatus.data?.reason ? ` (${restrictedStatus.data.reason})` : ""}. Contacta a soporte para reactivarlo.`
                 : `La cuenta ${user.email} no tiene acceso activo. Si tu suscripción venció, contacta a soporte para reactivarla.`}
             </p>
-            <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-50/70 p-4 text-left text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-emerald-800">
+            <div className="space-y-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 p-4 text-left text-xs">
+              <div className="flex items-center gap-1.5 font-semibold text-emerald-400">
                 <Database className="size-4 shrink-0" />
                 <span>Tus datos históricos siguen protegidos</span>
               </div>
-              <p className="text-[#475569]">
+              <p className="text-muted-foreground">
                 Todos tus atletas, clubes, torneos y marcas permanecen guardados en la base de datos y volverán a estar disponibles en cuanto se reactive tu cuenta.
               </p>
               {restrictedStatus.data?.preserved && (
-                <p className="time font-medium text-[#061A33]">
+                <p className="time font-medium text-foreground">
                   Resguardo actual: {formatPreservedDataSummary(restrictedStatus.data.preserved)}
                 </p>
               )}

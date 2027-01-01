@@ -26,7 +26,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; connect-src 'self' https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud wss://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co wss://mijelbyriioabfwddjfj.supabase.co https://*.ingest.sentry.io https://*.sentry.io https://www.google-analytics.com; frame-src 'self' blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; connect-src 'self' https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud wss://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co wss://mijelbyriioabfwddjfj.supabase.co https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io https://*.sentry.io https://www.google-analytics.com; frame-src 'self' blob: https://c--7d9d2da2-a270-4bae-bf7a-ae81808eb021-prod.lovable.cloud https://mijelbyriioabfwddjfj.supabase.co; manifest-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     },
@@ -40,6 +40,15 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, max-age=0, must-revalidate"
         }
       ]
     },

@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { athleteProgressPdf, meetPointsSummary, type AthleteReportResult } from "@/lib/reports";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-31T18:39:00Z"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 // Dates stay inside the rolling nine-month window regardless of the real clock.
 const swim = (

@@ -18,6 +18,7 @@ import {TechnicalDeskConsole, type HeatLaneSwimmerEntry} from '@/components/meet
 import {LiveResultsPortal, type PortalEvent, type PortalSwimmerResult, type PortalTeamScore} from '@/components/meet-engine/live-results-portal';
 import {EVENT_STATUS_CONFIG, type EventLiveStatus, transitionEventStatus, recordLiveScratch, logLiveAuditEvent} from '@/lib/meet-engine/live-lifecycle';
 import {enqueueOfflineHeat, getOfflineTimingQueue, drainOfflineQueue, registerNetworkSyncListener} from '@/lib/meet-engine/offline-pool-sync';
+import {captureModuleError} from '@/lib/sentry';
 import {Badge} from '@/components/ui/badge';
 import {Dialog, DialogContent, DialogTrigger} from '@/components/ui/dialog';
 import {LiveServerLinkReader} from '@/components/imports/LiveServerLinkReader';
@@ -42,13 +43,14 @@ export function MeetRunConsole(){
      if (online) {
        toast.info('Conexión de red reestablecida. Sincronizando cola local con la nube...');
        drainOfflineQueue(async (item) => {
+         if (item.rows.some((r) => !r.entryId)) return false;
          const { error } = await supabase.rpc('save_run_heat', {
            p_meet: item.meetId,
            p_event: item.eventId,
            p_heat: item.heatNumber,
            p_round: item.round,
            p_rows: item.rows.map(r => ({
-             id: '',
+             id: r.entryId as string,
              timeMs: r.timeMs,
              status: r.status,
              dqCode: r.dqCode ?? '',
@@ -81,7 +83,8 @@ export function MeetRunConsole(){
    const rows=entries.map(e=>{
      const v=laneValue(e.id);
      return {
-       id:e.id.split(':')[1],
+       id:e.id.split(':')[1] ?? '',
+       entryId:e.id.split(':')[1] ?? '',
        laneNumber: e.savedLane ?? 1,
        timeMs:quickTimeMs(v.text),
        status:v.status,
@@ -98,7 +101,14 @@ export function MeetRunConsole(){
        heatNumber: heat,
        round,
        capturedBy: 'Mesa Técnica (Offline)',
-       rows,
+       rows: rows.map(({ entryId, laneNumber, timeMs, status, dqCode, splits }) => ({
+         entryId,
+         laneNumber,
+         timeMs,
+         status,
+         dqCode,
+         splits,
+       })),
      });
      setOfflineCount(getOfflineTimingQueue().length);
      setRunning(false);
@@ -118,13 +128,21 @@ export function MeetRunConsole(){
      setDirty(false);
      toast.success('Resultados guardados y clasificados');
    }catch(e){
+     captureModuleError('meet-run-console', e, { action: 'save_run_heat' });
      enqueueOfflineHeat({
        meetId: meet.id,
        eventId: event.id,
        heatNumber: heat,
        round,
        capturedBy: 'Mesa Técnica (Falla Red)',
-       rows,
+       rows: rows.map(({ entryId, laneNumber, timeMs, status, dqCode, splits }) => ({
+         entryId,
+         laneNumber,
+         timeMs,
+         status,
+         dqCode,
+         splits,
+       })),
      });
      setOfflineCount(getOfflineTimingQueue().length);
      toast.warning('Falla de conexión: serie guardada en cola local offline.');
@@ -424,7 +442,7 @@ export function MeetRunConsole(){
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 border-y border-slate-200 py-4">
+          <div className="flex flex-wrap items-center gap-2 border-y border-border py-4">
             <Button
               variant="outline"
               size="icon"
@@ -436,7 +454,7 @@ export function MeetRunConsole(){
               <ChevronLeft />
             </Button>
             <Select value={String(heat)} onValueChange={(v) => navigate(() => setHeat(Number(v)))}>
-              <SelectTrigger aria-label="Serie" className="min-h-[48px] w-32 bg-white font-semibold text-slate-950 lg:min-h-9">
+              <SelectTrigger aria-label="Serie" className="min-h-[48px] w-32 bg-card font-semibold text-foreground lg:min-h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -458,7 +476,7 @@ export function MeetRunConsole(){
               <ChevronRight />
             </Button>
             <Select value={round} onValueChange={(v) => navigate(() => setRound(v))}>
-              <SelectTrigger aria-label="Ronda" className="min-h-[48px] w-40 bg-white font-semibold text-slate-950 lg:min-h-9">
+              <SelectTrigger aria-label="Ronda" className="min-h-[48px] w-40 bg-card font-semibold text-foreground lg:min-h-9">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -501,7 +519,7 @@ export function MeetRunConsole(){
           </div>
 
           {dirty && <p className="text-sm font-semibold text-[#0057FF]">Tiempos pendientes por guardar</p>}
-          {!entries.length && <p className="py-8 text-slate-600">Esta serie no tiene inscripciones sembradas.</p>}
+          {!entries.length && <p className="py-8 text-muted-foreground">Esta serie no tiene inscripciones sembradas.</p>}
 
           <div className="grid gap-3.5 pb-40 xl:grid-cols-2 lg:pb-0">
             {entries.map((e) => {
@@ -525,14 +543,14 @@ export function MeetRunConsole(){
                 ).at(0)?.final_time_ms ?? null;
               const delta = v.status === 'OK' ? personalBestDelta(ms, pb) : null;
               return (
-                <section key={e.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+                <section key={e.id} className="rounded-xl border border-border bg-card p-4 shadow-xs">
                   <div className="flex items-start gap-3">
                     <span className="time flex size-11 shrink-0 items-center justify-center rounded-lg border border-[#0EA5E9]/40 bg-[#E8F3FC] text-2xl font-bold text-[#0057FF]">
                       {e.savedLane}
                     </span>
                     <div className="min-w-0 flex-1">
                       <h2 className="break-words text-base font-bold text-slate-950">{e.name}</h2>
-                      <p className="time mt-0.5 text-xs font-medium text-slate-600">
+                      <p className="time mt-0.5 text-xs font-medium text-muted-foreground">
                         {e.club} · {e.age ?? '—'} años · Siembra {formatTime(e.savedTimeMs ?? e.seedTimeMs)}
                       </p>
                     </div>
@@ -557,7 +575,7 @@ export function MeetRunConsole(){
                           toast.error((x as Error).message);
                         }
                       }}
-                      className="time min-h-[52px] min-w-0 flex-1 border-slate-300 bg-slate-50 text-xl font-bold text-slate-950 lg:min-h-[40px] lg:text-lg"
+                      className="time min-h-[52px] min-w-0 flex-1 border-input bg-muted/60 text-xl font-bold text-foreground lg:min-h-[40px] lg:text-lg"
                     />
                     <div className="grid grid-cols-2 gap-2 sm:flex">
                       <Button
@@ -604,7 +622,7 @@ export function MeetRunConsole(){
                             ? s === 'DQ' || s === 'NS'
                               ? 'bg-red-600 text-white hover:bg-red-700'
                               : 'bg-[#061A33] text-white hover:bg-[#0B2A52]'
-                            : 'border-slate-300 bg-white text-slate-950'
+                            : 'border-input bg-card text-foreground'
                         }`}
                         onClick={() => update(e.id, { status: s })}
                       >
@@ -650,7 +668,7 @@ export function MeetRunConsole(){
                     </div>
                   )}
                   {v.splits.length > 0 && (
-                    <div className="mt-3 max-h-32 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200/80 bg-slate-50 p-2">
+                    <div className="mt-3 max-h-32 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-muted/50 p-2">
                       {v.splits.map((s, i) => (
                         <div key={i} className="flex items-center justify-between gap-2 text-xs text-slate-900">
                           <span className="time font-bold">
@@ -659,7 +677,7 @@ export function MeetRunConsole(){
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="touch-target-pool min-h-[36px] text-xs text-slate-600"
+                            className="touch-target-pool min-h-[36px] text-xs text-muted-foreground"
                             onClick={() => update(e.id, { splits: v.splits.filter((_, j) => j !== i) })}
                           >
                             Quitar
@@ -679,14 +697,14 @@ export function MeetRunConsole(){
           </Button>
 
           {/* Panel fijo inferior en zona del pulgar para operación móvil en piscina */}
-          <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-[#061A33]/20 bg-white/95 p-3 shadow-lg backdrop-blur lg:hidden">
-            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+          <div className="sticky bottom-[calc(4.4rem+env(safe-area-inset-bottom))] z-20 rounded-xl border border-border bg-card/95 p-3 shadow-lg backdrop-blur lg:hidden">
+            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-border pb-2">
               <div className="flex items-center gap-2">
                 <span
                   className={`inline-block size-2.5 rounded-full ${running ? 'animate-pulse bg-[#0057FF]' : 'bg-slate-400'}`}
                   aria-hidden="true"
                 />
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {running ? 'Cronómetro activo' : `Serie ${heat}`}
                 </span>
               </div>
@@ -712,7 +730,7 @@ export function MeetRunConsole(){
                 aria-label="Detener cronómetro móvil"
                 disabled={!running}
                 className={`touch-target-pool min-h-[54px] text-xs font-bold active:scale-95 ${
-                  running ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'border-slate-300 text-slate-950'
+                  running ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'border-input text-slate-950'
                 }`}
                 onClick={() => {
                   setElapsed(clockMs());
@@ -727,7 +745,7 @@ export function MeetRunConsole(){
                 variant="outline"
                 aria-label="Reiniciar cronómetro móvil"
                 disabled={running}
-                className="touch-target-pool min-h-[54px] border-slate-300 text-xs font-bold text-slate-950 active:scale-95"
+                className="touch-target-pool min-h-[54px] border-input text-xs font-bold text-slate-950 active:scale-95"
                 onClick={() => setElapsed(0)}
               >
                 <RotateCcw className="size-4" />

@@ -1,5 +1,14 @@
-import { athleteIdentityError, describeRosterDuplicate, formatRosterCedula, normalizeRosterPersonData } from "@/lib/roster-rules";
+import {
+  athleteIdentityError,
+  describeRosterDuplicate,
+  formatRosterCedula,
+  isMinorBirthDate,
+  normalizeRosterPersonData,
+  PARENTAL_CONSENT_DECLARATION,
+} from "@/lib/roster-rules";
 import { lookupRosterDuplicate } from "@/lib/roster-duplicates";
+import { Checkbox } from "@/components/ui/checkbox";
+import { recordParentalConsentBestEffort } from "@/lib/legal";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -93,9 +102,14 @@ function Profile() {
   const [editOpen, setEditOpen] = useState(false);
   const [savingSheet, setSavingSheet] = useState(false);
   const [editGender, setEditGender] = useState(athlete.gender ?? "none");
+  const [editBirthDate, setEditBirthDate] = useState(athlete.birth_date ?? "");
+  const [editParentalConsent, setEditParentalConsent] = useState(
+    Boolean(athlete.parental_consent_confirmed)
+  );
   const [editAttached, setEditAttached] = useState(
     (athlete as any).attached_status ?? (athlete.is_unattached ? "U" : "A")
   );
+  const isMinor = isMinorBirthDate(editBirthDate);
 
   const [affiliation, setAffiliation] = useState({ clubId: athlete.club_id ?? "", asociacion: athlete.asociacion_name ?? "", estado: athlete.estado_name ?? "" });
 
@@ -118,13 +132,20 @@ function Profile() {
     }
     const middle_initial = norm.middle_initial;
     const preferred_name = norm.preferred_name;
-    const birth_date = String(form.get("birth_date") ?? "").trim() || null;
+    const birth_date = (editBirthDate || String(form.get("birth_date") ?? "")).trim() || null;
     const federation_id = norm.federation_id;
     const problem = athleteIdentityError({ first_name, last_name, gender: editGender === "none" ? null : editGender, birth_date, federation_id });
     if (problem) {
       toast.error(problem);
       return;
     }
+    if (isMinorBirthDate(birth_date) && !editParentalConsent) {
+      toast.error("Confirma la autorización expresa del padre, madre o representante legal para menores de 18 años.");
+      return;
+    }
+    const consentAt = editParentalConsent
+      ? athlete.parental_consent_at ?? new Date().toISOString()
+      : null;
     const lsc_code = String(form.get("lsc_code") ?? "LA").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 2) || "LA";
     const country_code = String(form.get("country_code") ?? "VEN").trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3) || "VEN";
 
@@ -151,12 +172,17 @@ function Profile() {
           lsc_code,
           country_code,
           attached_status: editAttached,
+          parental_consent_confirmed: editParentalConsent,
+          parental_consent_at: consentAt,
         } as any)
         .eq("id", id);
       if (error && (error.code === "42703" || error.code === "PGRST204" || /column .* does not exist/i.test(error.message))) {
         ({ error } = await supabase.from("athletes").update(basePayload).eq("id", id));
       }
       if (error) throw new Error(error.message);
+      if (isMinorBirthDate(birth_date) && editParentalConsent) {
+        void recordParentalConsentBestEffort(athlete.club_id ?? null);
+      }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["athlete", id] }),
         qc.invalidateQueries({ queryKey: ["athletes"] }),
@@ -226,6 +252,8 @@ function Profile() {
           setEditOpen(o);
           if (o) {
             setEditGender(athlete.gender ?? "none");
+            setEditBirthDate(athlete.birth_date ?? "");
+            setEditParentalConsent(Boolean(athlete.parental_consent_confirmed));
             setEditAttached((athlete as any).attached_status ?? (athlete.is_unattached ? "U" : "A"));
           }
         }}>
@@ -263,7 +291,14 @@ function Profile() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-birth">Fecha de nacimiento *</Label>
-                  <Input id="hytek-birth" name="birth_date" type="date" defaultValue={athlete.birth_date ?? ""} max={new Date().toISOString().slice(0, 10)} />
+                  <Input
+                    id="hytek-birth"
+                    name="birth_date"
+                    type="date"
+                    value={editBirthDate}
+                    onChange={(e) => setEditBirthDate(e.target.value)}
+                    max={new Date().toISOString().slice(0, 10)}
+                  />
                 </div>
                 <div className="grid gap-1.5">
                   <Label htmlFor="hytek-fed">ID Federado / Cédula</Label>
@@ -306,7 +341,19 @@ function Profile() {
               <p className="rounded bg-muted px-3 py-2 text-xs text-muted-foreground">
                 Vista previa exportación Hy-Tek: <code>{hytekNormalized.lastName || "—"}, {hytekNormalized.firstName || "—"}</code> · Club <code>{hytekNormalized.teamCode || "SIN"}</code> · LSC <code>{hytekNormalized.lscCode}</code> · País <code>{hytekNormalized.countryCode}</code> · MMDDYYYY <code>{hytekNormalized.birthDateMmDdYyyy || "—"}</code>
               </p>
-              <Button type="submit" disabled={savingSheet}>
+              {isMinor && (
+                <label className="flex items-start gap-2.5 rounded-md border border-amber-300/70 bg-amber-50/70 p-3 text-xs leading-relaxed text-slate-900">
+                  <Checkbox
+                    checked={editParentalConsent}
+                    disabled={savingSheet}
+                    onCheckedChange={(v) => setEditParentalConsent(v === true)}
+                    aria-label="Autorización expresa del padre, madre o representante legal"
+                    className="mt-0.5"
+                  />
+                  <span>{PARENTAL_CONSENT_DECLARATION}</span>
+                </label>
+              )}
+              <Button type="submit" disabled={savingSheet || (isMinor && !editParentalConsent)}>
                 {savingSheet && <LoaderCircle className="animate-spin" />}Guardar ficha Hy-Tek
               </Button>
             </form>
