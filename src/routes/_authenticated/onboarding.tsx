@@ -143,7 +143,7 @@ function OnboardingPage() {
         signedUrl = s.data?.signedUrl ?? null;
       }
 
-      const { error: rpcErr } = await supabase.rpc("complete_club_onboarding", {
+      const { error: rpcErr } = await supabase.rpc("complete_club_onboarding" as any, {
         p_name: name.trim() || club?.name || "Mi Club",
         p_association: effectiveAssoc,
         p_federation_code: cleanCode,

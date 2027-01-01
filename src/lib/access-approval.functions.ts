@@ -56,7 +56,7 @@ export const manageAccountAccess = createServerFn({ method: 'POST' }).middleware
     const { data: owner, error: ownerError } = await context.supabase.rpc('is_app_owner');
     if (ownerError || !owner) throw new Error('Solo el dueño puede administrar el acceso de las cuentas');
 
-    const { data: rpcResult, error } = await context.supabase.rpc('manage_account_access', {
+    const { data: rpcResult, error } = await context.supabase.rpc('manage_account_access' as any, {
       p_id: data.id,
       p_action: data.action,
       p_reason: data.reason ?? null,
@@ -94,7 +94,7 @@ export const syncManagedProfiles = createServerFn({ method: 'POST' }).middleware
   .handler(async ({ context }) => {
     const { data: owner, error: ownerError } = await context.supabase.rpc('is_app_owner');
     if (ownerError || !owner) throw new Error('Solo el dueño puede sincronizar perfiles');
-    const { data, error } = await context.supabase.rpc('owner_sync_profiles_to_access_requests');
+    const { data, error } = await context.supabase.rpc('owner_sync_profiles_to_access_requests' as any);
     if (error) throw new Error(error.message);
     return { synced: Number(data ?? 0) };
   });
@@ -103,7 +103,7 @@ export const suspendExpiredAccounts = createServerFn({ method: 'POST' }).middlew
   .handler(async ({ context }) => {
     const { data: owner, error: ownerError } = await context.supabase.rpc('is_app_owner');
     if (ownerError || !owner) throw new Error('Solo el dueño puede suspender cuentas vencidas');
-    const { data, error } = await context.supabase.rpc('suspend_expired_accounts');
+    const { data, error } = await context.supabase.rpc('suspend_expired_accounts' as any);
     if (error) throw new Error(error.message);
     return { suspendedCount: Number(data ?? 0) };
   });

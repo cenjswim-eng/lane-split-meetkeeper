@@ -44,7 +44,7 @@ function RequestPage() {
   const loadCurrentStatus = useCallback(async () => {
     setChecking(true);
     try {
-      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_my_access_status');
+      const { data: rpcData, error: rpcErr } = await supabase.rpc('get_my_access_status' as any);
       if (!rpcErr && rpcData && typeof rpcData === 'object') {
         const d = rpcData as Record<string, unknown>;
         if (d.authenticated === false) {
@@ -73,7 +73,7 @@ function RequestPage() {
       }
       const [reqRes, roleRes] = await Promise.all([
         supabase
-          .from('access_requests')
+          .from('access_requests' as any)
           .select('status, email, plan_name, subscription_expires_at, suspension_reason')
           .eq('user_id', authData.user.id)
           .maybeSingle(),
@@ -83,11 +83,11 @@ function RequestPage() {
         setInfo({ status: 'approved', email: authData.user.email });
       } else if (reqRes.data) {
         setInfo({
-          status: reqRes.data.status,
-          email: reqRes.data.email,
-          plan_name: reqRes.data.plan_name,
-          subscription_expires_at: reqRes.data.subscription_expires_at,
-          suspension_reason: reqRes.data.suspension_reason,
+          status: (reqRes.data as any).status,
+          email: (reqRes.data as any).email,
+          plan_name: (reqRes.data as any).plan_name,
+          subscription_expires_at: (reqRes.data as any).subscription_expires_at,
+          suspension_reason: (reqRes.data as any).suspension_reason,
         });
       } else {
         setInfo({ status: 'none', email: authData.user.email });

@@ -344,6 +344,13 @@
       "when": 1797355708102,
       "tag": "0048_general_ranking_swims",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798680405419,
+      "tag": "0049_has_role_own_account_only",
+      "breakpoints": true
     }
   ]
 }

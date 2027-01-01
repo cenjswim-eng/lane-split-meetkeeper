@@ -15,7 +15,7 @@ export function useClubSubscription(): ClubSubscriptionState & { loading: boolea
       const [athRes, coachRes] = await Promise.all([
         supabase.from("athletes").select("id", { count: "exact", head: true }).eq("club_id", activeClubId),
         supabase
-          .from("profiles")
+          .from("profiles" as any)
           .select("id", { count: "exact", head: true })
           .eq("club_id", activeClubId),
       ]);

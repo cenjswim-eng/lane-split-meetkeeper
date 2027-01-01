@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated")({
     if (!data.user) throw redirect({ to: "/auth" });
     const [adminRes, roleRes] = await Promise.all([
       supabase.rpc("has_role", { _user_id: data.user.id, _role: "admin" }),
-      supabase.rpc("get_user_role"),
+      supabase.rpc("get_user_role" as any),
     ]);
     const tenantRole = !roleRes.error ? (roleRes.data as string | null) : null;
     const hasAccess =
@@ -85,7 +85,7 @@ function Layout() {
     queryKey: ["my-restricted-access-status", user.id],
     enabled: !effectiveAccess,
     queryFn: async () => {
-      const { data: rpcData, error: rpcErr } = await supabase.rpc("get_my_access_status");
+      const { data: rpcData, error: rpcErr } = await supabase.rpc("get_my_access_status" as any);
       if (!rpcErr && rpcData && typeof rpcData === "object") {
         const d = rpcData as Record<string, unknown>;
         return {
@@ -95,13 +95,13 @@ function Layout() {
         };
       }
       const res = await supabase
-        .from("access_requests")
+        .from("access_requests" as any)
         .select("status, suspension_reason")
         .eq("user_id", user.id)
         .maybeSingle();
       return {
-        status: res.data?.status ?? "",
-        reason: res.data?.suspension_reason ?? null,
+        status: (res.data as any)?.status ?? "",
+        reason: (res.data as any)?.suspension_reason ?? null,
         preserved: null,
       };
     },
