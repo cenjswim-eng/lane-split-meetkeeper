@@ -6,6 +6,8 @@ import { setSentryUserContext } from "@/lib/sentry";
 import type {
   ClubCourse,
   ClubStatus,
+  SubscriptionPlanType,
+  SubscriptionStatusType,
   TenantClub,
   TenantClubSummary,
   TenantProfile,
@@ -116,7 +118,7 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
         supabase.rpc("has_role", { _user_id: authUser.id, _role: "admin" }),
         supabase
           .from("clubs")
-          .select("id, name, full_name, short_name, team_code, region_lsc, logo_path, created_at")
+          .select("id, name, full_name, short_name, team_code, region_lsc, logo_path, created_at, plan_type, subscription_status, current_period_end, max_athletes, max_coaches")
           .order("created_at", { ascending: true }),
         supabase
           .from("access_requests")
@@ -153,6 +155,11 @@ export function AuthClubProvider({ children }: { children: ReactNode }) {
             status: isSuspended ? "suspended" : "active",
             onboarding_completed: true,
             created_at: firstClub.created_at,
+            plan_type: firstClub.plan_type as SubscriptionPlanType,
+            subscription_status: (isSuspended ? "suspended" : firstClub.subscription_status) as SubscriptionStatusType,
+            current_period_end: firstClub.current_period_end,
+            max_athletes: firstClub.max_athletes,
+            max_coaches: firstClub.max_coaches,
           }
         : isSuspended
         ? {

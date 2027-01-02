@@ -23,7 +23,7 @@ export function DeleteAthlete({ id, name, onDeleted }: { id: string; name: strin
           const hasRpc = typeof (supabase as { rpc?: unknown }).rpc === "function";
           let usedFallback = !hasRpc;
           if (hasRpc) {
-            const rpcRes = await supabase.rpc("forget_athlete_permanently", { p_athlete_id: id });
+            const rpcRes = await supabase.rpc("forget_athlete_permanently" as never, { p_athlete_id: id } as never);
             if (rpcRes.error) {
               const missingFn =
                 rpcRes.error.code === "42883" ||

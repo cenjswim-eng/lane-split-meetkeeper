@@ -109,8 +109,8 @@ export async function checkSessionClubAccess(
 
   try {
     const [roleRes, activeRes] = await Promise.all([
-      supabase.rpc("get_user_role"),
-      supabase.rpc("is_club_active"),
+      (supabase as unknown as SupabaseClient).rpc("get_user_role"),
+      (supabase as unknown as SupabaseClient).rpc("is_club_active"),
     ]);
 
     if (roleRes && !roleRes.error && typeof roleRes.data === "string" && roleRes.data.length > 0) {

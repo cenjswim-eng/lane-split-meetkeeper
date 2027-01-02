@@ -14,48 +14,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      access_audit_log: {
-        Row: {
-          access_request_id: string | null
-          action: string
-          created_at: string
-          email: string
-          expires_at: string | null
-          id: string
-          performed_by: string | null
-          plan_name: string | null
-          preserved_snapshot: Json
-          reason: string | null
-          user_id: string
-        }
-        Insert: {
-          access_request_id?: string | null
-          action: string
-          created_at?: string
-          email: string
-          expires_at?: string | null
-          id?: string
-          performed_by?: string | null
-          plan_name?: string | null
-          preserved_snapshot?: Json
-          reason?: string | null
-          user_id: string
-        }
-        Update: {
-          access_request_id?: string | null
-          action?: string
-          created_at?: string
-          email?: string
-          expires_at?: string | null
-          id?: string
-          performed_by?: string | null
-          plan_name?: string | null
-          preserved_snapshot?: Json
-          reason?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
       access_requests: {
         Row: {
           created_at: string
@@ -63,13 +21,9 @@ export type Database = {
           decided_by: string | null
           email: string
           id: string
-          owner_notes: string | null
-          plan_name: string
-          reactivated_at: string | null
+          plan_name: string | null
           status: string
           subscription_expires_at: string | null
-          suspended_at: string | null
-          suspension_reason: string | null
           user_id: string
         }
         ComputedFields: never
@@ -79,13 +33,9 @@ export type Database = {
           decided_by?: string | null
           email: string
           id?: string
-          owner_notes?: string | null
-          plan_name?: string
-          reactivated_at?: string | null
+          plan_name?: string | null
           status?: string
           subscription_expires_at?: string | null
-          suspended_at?: string | null
-          suspension_reason?: string | null
           user_id: string
         }
         Update: {
@@ -94,13 +44,9 @@ export type Database = {
           decided_by?: string | null
           email?: string
           id?: string
-          owner_notes?: string | null
-          plan_name?: string
-          reactivated_at?: string | null
+          plan_name?: string | null
           status?: string
           subscription_expires_at?: string | null
-          suspended_at?: string | null
-          suspension_reason?: string | null
           user_id?: string
         }
         Relationships: []
@@ -509,6 +455,7 @@ export type Database = {
           contact_phone: string | null
           country_code: string
           created_at: string
+          current_period_end: string | null
           default_course: string
           division: string | null
           federation_code: string | null
@@ -518,13 +465,17 @@ export type Database = {
           is_unattached: boolean
           logo_path: string | null
           logo_url: string | null
+          max_athletes: number
+          max_coaches: number
           name: string
           onboarding_completed: boolean
           owner_id: string | null
+          plan_type: string
           region: string | null
           region_lsc: string | null
           short_name: string | null
-          status: string
+          status: Database["public"]["Enums"]["club_status"]
+          subscription_status: string
           team_code: string | null
           team_color: string | null
           team_type: string
@@ -536,6 +487,7 @@ export type Database = {
           contact_phone?: string | null
           country_code?: string
           created_at?: string
+          current_period_end?: string | null
           default_course?: string
           division?: string | null
           federation_code?: string | null
@@ -545,13 +497,17 @@ export type Database = {
           is_unattached?: boolean
           logo_path?: string | null
           logo_url?: string | null
+          max_athletes?: number
+          max_coaches?: number
           name: string
           onboarding_completed?: boolean
           owner_id?: string | null
+          plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
-          status?: string
+          status?: Database["public"]["Enums"]["club_status"]
+          subscription_status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
@@ -562,6 +518,7 @@ export type Database = {
           contact_phone?: string | null
           country_code?: string
           created_at?: string
+          current_period_end?: string | null
           default_course?: string
           division?: string | null
           federation_code?: string | null
@@ -571,13 +528,17 @@ export type Database = {
           is_unattached?: boolean
           logo_path?: string | null
           logo_url?: string | null
+          max_athletes?: number
+          max_coaches?: number
           name?: string
           onboarding_completed?: boolean
           owner_id?: string | null
+          plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
-          status?: string
+          status?: Database["public"]["Enums"]["club_status"]
+          subscription_status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
@@ -717,7 +678,7 @@ export type Database = {
       }
       events: {
         Row: {
-          club_id: string
+          club_id: string | null
           course: string | null
           distance: number
           event_fee: number | null
@@ -737,7 +698,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          club_id?: string
+          club_id?: string | null
           course?: string | null
           distance: number
           event_fee?: number | null
@@ -756,7 +717,7 @@ export type Database = {
           stroke: number
         }
         Update: {
-          club_id?: string
+          club_id?: string | null
           course?: string | null
           distance?: number
           event_fee?: number | null
@@ -775,6 +736,13 @@ export type Database = {
           stroke?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "events_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "events_meet_id_fkey"
             columns: ["meet_id"]
@@ -852,15 +820,31 @@ export type Database = {
           document_version: string
           id?: string
           user_agent?: string
-          user_id: string
+          user_id?: string
         }
-        Update: never
-        Relationships: []
+        Update: {
+          accepted_at?: string
+          club_id?: string | null
+          document_type?: string
+          document_version?: string
+          id?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_acceptances_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       meet_entries: {
         Row: {
           athlete_id: string
-          club_id: string
+          club_id: string | null
           created_at: string
           entry_origin: string
           event_id: string
@@ -883,7 +867,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           athlete_id: string
-          club_id?: string
+          club_id?: string | null
           created_at?: string
           entry_origin?: string
           event_id: string
@@ -905,7 +889,7 @@ export type Database = {
         }
         Update: {
           athlete_id?: string
-          club_id?: string
+          club_id?: string | null
           created_at?: string
           entry_origin?: string
           event_id?: string
@@ -931,6 +915,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meet_entries_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
           {
@@ -1003,7 +994,7 @@ export type Database = {
           altitude: number | null
           athlete_surcharge: number
           city: string | null
-          club_id: string
+          club_id: string | null
           course: string
           created_at: string
           end_date: string | null
@@ -1030,7 +1021,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
-          club_id?: string
+          club_id?: string | null
           course?: string
           created_at?: string
           end_date?: string | null
@@ -1056,7 +1047,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
-          club_id?: string
+          club_id?: string | null
           course?: string
           created_at?: string
           end_date?: string | null
@@ -1077,13 +1068,19 @@ export type Database = {
           source_format?: string | null
           start_date?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "meets_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profile_settings: {
         Row: {
           accent_color: string
-          active_club_id: string | null
-          club_id: string | null
           display_name: string
           primary_color: string
           updated_at: string
@@ -1092,8 +1089,6 @@ export type Database = {
         ComputedFields: never
         Insert: {
           accent_color?: string
-          active_club_id?: string | null
-          club_id?: string | null
           display_name?: string
           primary_color?: string
           updated_at?: string
@@ -1101,37 +1096,10 @@ export type Database = {
         }
         Update: {
           accent_color?: string
-          active_club_id?: string | null
-          club_id?: string | null
           display_name?: string
           primary_color?: string
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      profiles: {
-        Row: {
-          club_id: string
-          created_at: string
-          full_name: string
-          id: string
-          role: string
-        }
-        ComputedFields: never
-        Insert: {
-          club_id: string
-          created_at?: string
-          full_name?: string
-          id: string
-          role?: string
-        }
-        Update: {
-          club_id?: string
-          created_at?: string
-          full_name?: string
-          id?: string
-          role?: string
         }
         Relationships: []
       }
@@ -1397,7 +1365,7 @@ export type Database = {
         Row: {
           aqua_points: number | null
           athlete_id: string
-          club_id: string
+          club_id: string | null
           course: string | null
           created_at: string
           dq_code: string | null
@@ -1433,7 +1401,7 @@ export type Database = {
         Insert: {
           aqua_points?: number | null
           athlete_id: string
-          club_id?: string
+          club_id?: string | null
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1468,7 +1436,7 @@ export type Database = {
         Update: {
           aqua_points?: number | null
           athlete_id?: string
-          club_id?: string
+          club_id?: string | null
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1506,6 +1474,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
           {
@@ -1715,7 +1690,7 @@ export type Database = {
       }
       teams: {
         Row: {
-          club_id: string
+          club_id: string | null
           code: string
           created_at: string
           id: string
@@ -1725,7 +1700,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          club_id?: string
+          club_id?: string | null
           code: string
           created_at?: string
           id?: string
@@ -1734,7 +1709,7 @@ export type Database = {
           owner_id?: string | null
         }
         Update: {
-          club_id?: string
+          club_id?: string | null
           code?: string
           created_at?: string
           id?: string
@@ -1742,7 +1717,15 @@ export type Database = {
           name?: string
           owner_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "teams_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       time_standards: {
         Row: {
@@ -1856,51 +1839,9 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_plan_blocked: { Args: { _owner: string }; Returns: boolean }
       activate_standard_version: { Args: { p_id: string }; Returns: undefined }
       commit_entry_assistant: { Args: { p_draft: string }; Returns: number }
-      complete_club_onboarding: {
-        Args: {
-          p_association?: string
-          p_default_course?: string
-          p_federation_code?: string
-          p_logo_path?: string | null
-          p_logo_url?: string | null
-          p_name: string
-        }
-        Returns: Json
-      }
-      forget_athlete_permanently: {
-        Args: { p_athlete_id: string }
-        Returns: Json
-      }
-      get_my_tenant_context: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      get_user_club_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_user_role: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      is_club_active: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
-      }
-      super_admin_set_club_status: {
-        Args: { p_club_id: string; p_status: string }
-        Returns: undefined
-      }
-      super_admin_set_profile_role: {
-        Args: { p_club_id?: string | null; p_role: string; p_user_id: string }
-        Returns: undefined
-      }
-      super_admin_switch_club: {
-        Args: { p_club_id: string }
-        Returns: Json
-      }
       compute_athlete_achievements: {
         Args: { p_owner: string }
         Returns: {
@@ -2086,63 +2027,9 @@ export type Database = {
         Args: { p_date: string; p_rows: Json; p_session: string }
         Returns: number
       }
-      get_my_access_status: {
-        Args: Record<PropertyKey, never>
-        Returns: Json
-      }
-      manage_account_access: {
-        Args: {
-          p_action: string
-          p_expires_at?: string | null
-          p_id: string
-          p_notes?: string | null
-          p_plan_name?: string | null
-          p_reason?: string | null
-        }
-        Returns: Json
-      }
-      owner_account_data_snapshot: {
-        Args: { p_user_id: string }
-        Returns: Json
-      }
-      owner_list_managed_accounts: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          athletes_count: number
-          club_code: string
-          club_name: string
-          clubs_count: number
-          created_at: string
-          decided_at: string | null
-          display_name: string
-          documents_count: number
-          email: string
-          has_admin_role: boolean
-          id: string
-          is_owner: boolean
-          meets_count: number
-          owner_notes: string | null
-          plan_name: string
-          reactivated_at: string | null
-          results_count: number
-          status: string
-          subscription_expires_at: string | null
-          suspended_at: string | null
-          suspension_reason: string | null
-          user_id: string
-        }[]
-      }
-      owner_sync_profiles_to_access_requests: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
       set_app_access_suspended: {
         Args: { p_id: string; p_suspend: boolean }
         Returns: undefined
-      }
-      suspend_expired_accounts: {
-        Args: Record<PropertyKey, never>
-        Returns: number
       }
       swim_name_key: { Args: { _t: string }; Returns: string }
       swimmer_slug: {
@@ -2165,6 +2052,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin"
+      club_status: "active" | "trial" | "suspended"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2293,6 +2181,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin"],
+      club_status: ["active", "trial", "suspended"],
     },
   },
 } as const

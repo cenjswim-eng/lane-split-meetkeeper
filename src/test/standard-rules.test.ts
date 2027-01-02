@@ -53,3 +53,12 @@ describe("categorías personalizadas", () => {
     expect(() => validateCategories([{ name: "A", age_min: 10, age_max: 11 }, { name: "a", age_min: 12, age_max: 13 }])).toThrow();
   });
 });
+
+it("entries and attention lists use next year's minimums for swims of the last nine months",()=>{
+ const prepared=prepareStandardRows([draft],2027)[0];
+ if (!prepared) throw new Error("Expected a standard");
+ const athlete={birth_date:"2013-12-25",gender:"F"};
+ const now=new Date("2027-01-02T00:00:00Z");
+ expect(entryMinimum([{id:"s",...prepared}],athlete,{distance:100,stroke:1},"LCM","2026-12-08",60000,now).status).toBe("met");
+ expect(entryMinimum([{id:"s",...prepared}],athlete,{distance:100,stroke:1},"LCM","2026-03-01",60000,now).status).toBe("unconfigured");
+});

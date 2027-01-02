@@ -351,6 +351,34 @@
       "when": 1798680405419,
       "tag": "0049_has_role_own_account_only",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798848680188,
+      "tag": "0050_enforce_plan_limits_and_readonly",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798848975466,
+      "tag": "0051_add_fields_the_app_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798848998416,
+      "tag": "0052_results_club_reference",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798849875505,
+      "tag": "0053_achievements_next_season_minimums",
+      "breakpoints": true
     }
   ]
 }
