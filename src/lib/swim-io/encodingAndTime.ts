@@ -69,7 +69,8 @@ const DANGEROUS_EXTENSIONS =
  */
 export function extractAllSwimFilesFromZip(
   buffer: ArrayBuffer | Uint8Array,
-  maxDepth = 3
+  maxDepth = 3,
+  ignoredFiles?: string[]
 ): ExtractedSwimFile[] {
   const results: ExtractedSwimFile[] = [];
   let totalBytes = 0;
@@ -88,6 +89,7 @@ export function extractAllSwimFilesFromZip(
       unzipped = unzipSync(currentBytes, {
         filter: (e) => {
           if (/(^|\/)__MACOSX(\/|$)/i.test(e.name) || /(^|\/)\.[^/]*$/.test(e.name)) {
+            if (!e.name.endsWith('/')) ignoredFiles?.push(e.name);
             return false;
           }
           if (e.name.endsWith('/')) return false;
@@ -117,7 +119,9 @@ export function extractAllSwimFilesFromZip(
             return false;
           }
 
-          return /\.(hy3|sd3|cl2|ev3|hyv|std|zip)$/i.test(e.name);
+          const allowed = /\.(hy3|sd3|cl2|ev3|hyv|std|zip)$/i.test(e.name);
+          if (!allowed) ignoredFiles?.push(e.name);
+          return allowed;
         },
       });
     } catch {
@@ -147,7 +151,7 @@ export function extractAllSwimFilesFromZip(
           throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 25 MB.');
         }
         recurse(entryBytes, currentDepth + 1, fullPath);
-      } else if (/\.(hy3|sd3|cl2|ev3|hyv)$/i.test(cleanEntryName)) {
+      } else if (/\.(hy3|sd3|cl2|ev3|hyv|std)$/i.test(cleanEntryName)) {
         totalBytes += entryBytes.byteLength;
         if (totalBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
           throw new Error('El archivo ZIP descomprimido supera el límite de seguridad de 25 MB.');

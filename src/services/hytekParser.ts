@@ -99,7 +99,7 @@ export async function parseUniversalHytekPackage(file: File): Promise<HyTekUnive
   const rawEntries: { fileName: string; bytes: Uint8Array }[] = [];
 
   if (isZip) {
-    const extracted = extractAllSwimFilesFromZip(rawBuffer, 3);
+    const extracted = extractAllSwimFilesFromZip(rawBuffer, 3, ignoredFiles);
     for (const item of extracted) {
       if (VALID_SWIM_EXT_RE.test(item.fileName)) {
         rawEntries.push({ fileName: item.fileName, bytes: item.bytes });
