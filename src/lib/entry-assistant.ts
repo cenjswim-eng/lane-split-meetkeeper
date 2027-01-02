@@ -1,6 +1,6 @@
 import { athleteRecordWindow, rankedAthleteRecords } from './athlete-records';
 import { ageAtDec31 } from './swim';
-import { standardApplies, type QualificationStandard, type SwimCategory } from './standard-rules';
+import { standardApplies, standardSeason, type QualificationStandard, type SwimCategory } from './standard-rules';
 import { tournamentEligible } from './tournament-rules';
 
 export interface AssistantAthlete { id: string; first_name: string; last_name: string; birth_date: string|null; gender: string|null; is_active?: boolean }
@@ -27,7 +27,7 @@ export function assistantReference(a:AssistantAthlete,e:AssistantEvent,results:A
 export function assistantMinimum(a:AssistantAthlete,e:AssistantEvent,r:AssistantRules,standards:readonly QualificationStandard[]) {
  const course=e.course??r.course;
  if(r.versionId==='tournament') { const q=e.qualifying_times_ms; const v=q&&typeof q==='object'&&!Array.isArray(q)?(q as Record<string,unknown>)[course]:null; return typeof v==='number'&&Number.isSafeInteger(v)&&v>0?v:null; }
- const matches=standards.filter(s=>s.course===course&&s.distance===e.distance&&s.stroke===e.stroke&&(!s.gender||s.gender===a.gender)&&standardApplies(s,a.birth_date,Number(r.date.slice(0,4))));
+ const matches=standards.filter(s=>s.course===course&&s.distance===e.distance&&s.stroke===e.stroke&&(!s.gender||s.gender===a.gender)&&standardApplies(s,a.birth_date,standardSeason(standards,r.date)??Number(r.date.slice(0,4))));
  return matches.length?Math.min(...matches.map(s=>s.qualifying_time_ms)):null;
 }
 export function assistantReason(time:number|null,minimum:number|null,aqua:number|null) { return time==null?'NT · Sin tiempo':minimum!=null?time<=minimum?'Hizo marca':`Faltan ${((time-minimum)/1000).toFixed(2)} s`:aqua!=null?'Mejor puntaje AQUA':'Mejor tiempo reciente'; }

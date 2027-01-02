@@ -372,6 +372,13 @@
       "when": 1798848998416,
       "tag": "0052_results_club_reference",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798849875505,
+      "tag": "0053_achievements_next_season_minimums",
+      "breakpoints": true
     }
   ]
 }
