@@ -5,11 +5,13 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { checkSessionClubAccess } from "@/lib/tenant-server-access";
 import { normalizeResultsUrl } from "@/lib/feveda";
 import { isBotChallengeOrProxyError } from "@/lib/hytek-web/parser";
-import { fetchPublicUrl, publicHttpUrl, readResponseBytesLimited, signBatchId, verifyBatchToken, UnsafeRedirectError } from "@/lib/link-safety";
+import { fetchPublicUrl, isPaidReaderSite, publicHttpUrl, readResponseBytesLimited, signBatchId, verifyBatchToken, UnsafeRedirectError } from "@/lib/link-safety";
 import { requireApprovedAccount } from "@/lib/approved-account.server";
 
 const MAX_BYTES = 8_000_000;
 const PROTECTED_CREDITS_MESSAGE = "El lector de páginas protegidas alcanzó su límite de créditos. Continúa sin créditos con «Pegar tabla de texto».";
+
+const PAID_READER_SITE_MESSAGE = "Este sitio no está en la lista de sitios que se leen con el lector de páginas protegidas. Copia la tabla en tu navegador y usa «Pegar tabla de texto».";
 
 const BROWSER_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36",
@@ -221,6 +223,8 @@ function decode(buf: Uint8Array) {
 
 
 async function browserFetch(url: string): Promise<string> {
+  // El lector de pago solo abre sitios de resultados elegidos por el servidor, nunca uno elegido por la cuenta.
+  if (!isPaidReaderSite(url)) throw new Error(PAID_READER_SITE_MESSAGE);
   const apiKey = process.env["LOVABLE_API_KEY"], fc = process.env["FIRECRAWL_API_KEY"];
   if (!apiKey || !fc) throw new Error("La página bloquea la lectura automática y el lector con navegador no está configurado.");
   const r = await fetch("https://connector-gateway.lovable.dev/firecrawl/v2/scrape", {
@@ -291,6 +295,8 @@ export const startBrowserBatch = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }) => {
     await requireApprovedAccount(context);
+    // Solo sitios aprobados para el lector de pago; cualquier otro sigue por descarga directa sin créditos.
+    if (!data.urls.every(isPaidReaderSite)) return { id: "" };
     try {
       const j = await gatewayJson("/v2/batch/scrape", { method: "POST", body: JSON.stringify({ urls: data.urls, formats: ["rawHtml"], onlyMainContent: false, ignoreInvalidURLs: true }) });
       if (!j?.id) return { id: "" };

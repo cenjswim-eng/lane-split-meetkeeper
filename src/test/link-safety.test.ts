@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  fetchPublicUrl, isPrivateHost, isTrustedExtractorMessage, publicHttpUrl, signBatchId, UnsafeRedirectError, verifyBatchToken,
+  fetchPublicUrl, isPaidReaderSite, isPrivateHost, isTrustedExtractorMessage, publicHttpUrl, signBatchId, UnsafeRedirectError, verifyBatchToken,
 } from "@/lib/link-safety";
 
 describe("enlaces públicos", () => {
@@ -58,5 +58,20 @@ describe("lote de lectura protegida", () => {
     expect(await verifyBatchToken("secreto", "usuario-b", token)).toBeNull();
     expect(await verifyBatchToken("secreto", "usuario-a", "batch-12345678")).toBeNull();
     expect(await verifyBatchToken("otro", "usuario-a", token)).toBeNull();
+  });
+});
+
+describe("lector de pago", () => {
+  it("solo abre los sitios de resultados elegidos por el servidor", () => {
+    expect(isPaidReaderSite("https://feveda.org/resultados/evtindex.htm")).toBe(true);
+    expect(isPaidReaderSite("https://www.natacionvenezuela.com/r/index.htm")).toBe(true);
+    expect(isPaidReaderSite("http://adael.com.ve/resultados/")).toBe(true);
+  });
+  it("rechaza sitios elegidos por la cuenta, parecidos o privados", () => {
+    expect(isPaidReaderSite("https://example.com/precios")).toBe(false);
+    expect(isPaidReaderSite("https://feveda.org.evil.com/")).toBe(false);
+    expect(isPaidReaderSite("https://notfeveda.org/")).toBe(false);
+    expect(isPaidReaderSite("http://127.0.0.1/feveda.org")).toBe(false);
+    expect(isPaidReaderSite("no es un enlace")).toBe(false);
   });
 });

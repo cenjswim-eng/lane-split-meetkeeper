@@ -86,6 +86,21 @@ export function publicHttpUrl(raw: unknown): string | null {
   return url.toString();
 }
 
+/**
+ * Sites the paid protected-page reader may open. The server chooses this list, so an account
+ * can never spend paid reading credits on a site of its own choosing; every other public link
+ * is still read directly at no cost, or pasted as text.
+ */
+export const PAID_READER_SITES = ["feveda.org", "natacionvenezuela.com", "adael.com.ve"] as const;
+
+/** True when the link is a public address on one of the sites approved for the paid reader. */
+export function isPaidReaderSite(raw: unknown): boolean {
+  const url = publicHttpUrl(raw);
+  if (!url) return false;
+  const host = new URL(url).hostname.toLowerCase().replace(/\.$/, "");
+  return PAID_READER_SITES.some((site) => host === site || host.endsWith(`.${site}`));
+}
+
 export class UnsafeRedirectError extends Error {
   constructor() {
     super("El enlace redirige a una dirección que no es pública.");

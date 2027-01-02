@@ -442,17 +442,22 @@ export type Database = {
           contact_phone: string | null
           country_code: string
           created_at: string
+          current_period_end: string | null
           division: string | null
           full_name: string | null
           head_coach: string | null
           id: string
           is_unattached: boolean
           logo_path: string | null
+          max_athletes: number
+          max_coaches: number
           name: string
           owner_id: string | null
+          plan_type: string
           region: string | null
           region_lsc: string | null
           short_name: string | null
+          subscription_status: string
           team_code: string | null
           team_color: string | null
           team_type: string
@@ -463,17 +468,22 @@ export type Database = {
           contact_phone?: string | null
           country_code?: string
           created_at?: string
+          current_period_end?: string | null
           division?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
+          max_athletes?: number
+          max_coaches?: number
           name: string
           owner_id?: string | null
+          plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
+          subscription_status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
@@ -483,17 +493,22 @@ export type Database = {
           contact_phone?: string | null
           country_code?: string
           created_at?: string
+          current_period_end?: string | null
           division?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
+          max_athletes?: number
+          max_coaches?: number
           name?: string
           owner_id?: string | null
+          plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
+          subscription_status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
@@ -1703,6 +1718,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      account_plan_blocked: { Args: { _owner: string }; Returns: boolean }
       activate_standard_version: { Args: { p_id: string }; Returns: undefined }
       commit_entry_assistant: { Args: { p_draft: string }; Returns: number }
       compute_athlete_achievements: {
