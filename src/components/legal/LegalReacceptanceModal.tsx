@@ -70,41 +70,41 @@ export function LegalReacceptanceModal({
         className="w-[calc(100%-2rem)] max-w-lg rounded-xl [&>button]:hidden"
       >
         <DialogHeader>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#0057FF]">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-accent">
             <ShieldCheck className="size-4" />
             <span>Actualización legal obligatoria</span>
           </div>
-          <DialogTitle className="text-xl text-[#061A33]">
+          <DialogTitle className="text-xl text-foreground">
             Revisa y acepta los Términos y Política de Privacidad vigentes
           </DialogTitle>
-          <DialogDescription className="text-sm text-[#475569]">
+          <DialogDescription className="text-sm text-muted-foreground">
             Hemos actualizado nuestras políticas de protección de datos de menores (LOPNNA / COPPA / GDPR-K), roles de tratamiento y seguridad técnica. Debes aceptar las versiones vigentes para continuar operando en tu club.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-xs text-[#475569]">
-          <p className="font-mono text-[11px] text-[#061A33]">
+        <div className="space-y-3 rounded-lg border border-border bg-muted/50 p-3.5 text-xs text-muted-foreground">
+          <p className="font-mono text-[11px] text-foreground">
             Términos: {LEGAL_VERSIONS.terms} · Privacidad: {LEGAL_VERSIONS.privacy} · Actualizado: {LEGAL_LAST_UPDATED}
           </p>
           <div className="flex flex-wrap gap-4">
             <Link
               to="/terminos"
               target="_blank"
-              className="font-semibold text-[#0057FF] underline underline-offset-4"
+              className="font-semibold text-accent underline underline-offset-4"
             >
               Leer Términos de uso →
             </Link>
             <Link
               to="/privacidad"
               target="_blank"
-              className="font-semibold text-[#0057FF] underline underline-offset-4"
+              className="font-semibold text-accent underline underline-offset-4"
             >
               Leer Política de Privacidad →
             </Link>
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-[#061A33]">
+        <label className="flex items-start gap-2.5 rounded-lg border border-border bg-card p-3 text-xs leading-relaxed text-foreground">
           <Checkbox
             checked={checked}
             disabled={busy}
@@ -126,7 +126,7 @@ export function LegalReacceptanceModal({
             size="sm"
             disabled={busy}
             onClick={() => void onSignOut()}
-            className="text-xs text-[#475569]"
+            className="text-xs text-muted-foreground"
           >
             Cerrar sesión
           </Button>
@@ -134,7 +134,7 @@ export function LegalReacceptanceModal({
             type="button"
             disabled={!checked || busy}
             onClick={() => void handleConfirm()}
-            className="min-h-[44px] bg-[#0057FF] font-semibold text-white hover:bg-[#0B63CE]"
+            className="min-h-[44px] bg-primary font-semibold text-white hover:bg-[#0B63CE]"
           >
             {busy && <LoaderCircle className="animate-spin" />}
             Aceptar y continuar al panel

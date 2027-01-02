@@ -10,10 +10,10 @@ export const Route = createFileRoute("/privacidad")({
 
 function Privacidad() {
   return (
-    <main className="min-h-screen bg-[#F8FAFC] text-[#061A33]">
+    <main className="min-h-screen bg-background/60 text-[#061A33]">
       <div className="mx-auto max-w-3xl px-6 py-12 sm:px-10">
         <Link to="/" className="inline-flex items-center gap-2.5 text-lg font-bold tracking-[-0.02em] text-[#061A33]">
-          <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
+          <span className="inline-block h-4 w-1.5 bg-primary" aria-hidden="true" />
           <span>
             Swim Lane <span className="text-[#0057FF]">Coach</span>
           </span>
@@ -39,7 +39,7 @@ function Privacidad() {
               </p>
             </section>
 
-            <section className="space-y-2 rounded-lg border border-slate-200/80 bg-[#F8FAFC] p-4 sm:p-5">
+            <section className="space-y-2 rounded-lg border border-slate-200/80 bg-background/60 p-4 sm:p-5">
               <h2 className="text-lg font-semibold text-[#061A33]">2. Delimitación de roles SaaS (Responsable vs. Encargado)</h2>
               <p>
                 En relación con las fichas de nadadores y registros deportivos cargados en la plataforma, el{" "}

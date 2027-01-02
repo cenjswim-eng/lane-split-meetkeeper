@@ -212,7 +212,7 @@ export function InstallPWABanner() {
                     type="button"
                     size="sm"
                     onClick={() => void handleInstallClick()}
-                    className="h-8 flex-1 bg-[#0057FF] text-xs font-semibold text-white hover:bg-[#0B63CE]"
+                    className="h-8 flex-1 bg-primary text-xs font-semibold text-white hover:bg-[#0B63CE]"
                   >
                     <Download className="size-3.5" />
                     Instalar app

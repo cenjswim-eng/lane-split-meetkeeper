@@ -87,10 +87,10 @@ export function SubscriptionStatusBanner() {
           aria-label="Estado y recordatorio de suscripción del club"
           className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3.5 text-xs shadow-xs sm:text-sm ${
             urgency === "expired"
-              ? "border-red-500/40 bg-red-50/90 text-[#061A33]"
+              ? "border-red-500/40 bg-red-50/90 text-foreground"
               : urgency === "urgent"
-              ? "border-amber-500/50 bg-amber-50/90 text-[#061A33]"
-              : "border-[#0057FF]/30 bg-[#E8F3FC]/85 text-[#061A33]"
+              ? "border-amber-500/50 bg-amber-500/12 text-foreground"
+              : "border-accent/30 bg-secondary text-foreground"
           }`}
         >
           <div className="flex min-w-0 items-start gap-3">
@@ -103,14 +103,14 @@ export function SubscriptionStatusBanner() {
                 <AlertTriangle className="size-4.5" />
               </span>
             ) : (
-              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#0057FF]">
+              <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-card text-accent">
                 <CalendarClock className="size-4.5" />
               </span>
             )}
 
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold text-[#061A33]">
+                <p className="font-semibold text-foreground">
                   {urgency === "expired"
                     ? sub.subscriptionStatus === "suspended"
                       ? "Suscripción suspendida — Modo solo lectura activo"
@@ -121,17 +121,17 @@ export function SubscriptionStatusBanner() {
                   variant="outline"
                   className={
                     urgency === "expired"
-                      ? "border-red-300 bg-white text-red-700"
+                      ? "border-red-300 bg-card text-red-700"
                       : urgency === "urgent"
-                      ? "border-amber-300 bg-white text-amber-800"
-                      : "border-[#0057FF]/30 bg-white text-[#0057FF]"
+                      ? "border-amber-300 bg-card text-amber-300"
+                      : "border-accent/30 bg-card text-accent"
                   }
                 >
                   {sub.planLabel}
                   {sub.currentPeriodEnd ? ` · Vence ${expiryDateText}` : ""}
                 </Badge>
               </div>
-              <p className="text-xs leading-relaxed text-[#475569]">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 {urgency === "expired"
                   ? "Puedes consultar todo tu historial, atletas y reportes PDF. Renueva tu plan para volver a crear o editar registros."
                   : "Renueva antes de la fecha límite para mantener activas las inscripciones Hy-Tek, asistencia en piscina y edición de atletas. Tus datos históricos siempre quedan guardados."}
@@ -146,7 +146,7 @@ export function SubscriptionStatusBanner() {
                 size="sm"
                 variant="ghost"
                 aria-label="Ocultar recordatorio por hoy"
-                className="h-9 gap-1 text-xs text-[#475569] hover:bg-white/80 hover:text-[#061A33]"
+                className="h-9 gap-1 text-xs text-muted-foreground hover:bg-card/95 hover:text-foreground"
                 onClick={() => {
                   dismissPreventiveBannerToday(club.id, sub.currentPeriodEnd);
                   setDismissedToday(true);
@@ -161,7 +161,7 @@ export function SubscriptionStatusBanner() {
               size="sm"
               className={`min-h-[40px] gap-1.5 font-semibold ${
                 urgency === "preventive"
-                  ? "bg-[#0057FF] text-white hover:bg-[#0B63CE]"
+                  ? "bg-primary text-white hover:bg-[#0B63CE]"
                   : "bg-amber-600 text-white hover:bg-amber-700"
               }`}
             >
@@ -175,23 +175,23 @@ export function SubscriptionStatusBanner() {
       )}
 
       <Dialog open={modalOpen} onOpenChange={(o) => (!o ? closeDailyModal() : setModalOpen(true))}>
-        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl border-slate-200 bg-white">
+        <DialogContent className="w-[calc(100%-2rem)] max-w-md rounded-xl border-border bg-card">
           <DialogHeader>
-            <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+            <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-300">
               <BellRing className="size-3.5" />
               {countdownText}
             </div>
-            <DialogTitle className="text-xl font-bold text-[#061A33]">
+            <DialogTitle className="text-xl font-bold text-foreground">
               Tu plan está por vencer
             </DialogTitle>
-            <DialogDescription className="text-sm text-[#475569]">
+            <DialogDescription className="text-sm text-muted-foreground">
               El <strong>{sub.planLabel}</strong> de <strong>{club.name}</strong> finaliza el{" "}
-              <strong className="text-[#061A33]">{expiryDateText}</strong>.
+              <strong className="text-foreground">{expiryDateText}</strong>.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-2.5 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4 text-xs leading-relaxed text-[#475569]">
-            <p className="font-semibold text-[#061A33]">¿Qué ocurre si se vence la fecha límite?</p>
+          <div className="space-y-2.5 rounded-xl border border-border bg-background/60 p-4 text-xs leading-relaxed text-muted-foreground">
+            <p className="font-semibold text-foreground">¿Qué ocurre si se vence la fecha límite?</p>
             <p>
               Tu cuenta pasará automáticamente a <strong>modo solo lectura</strong> hasta que registremos la renovación: no perderás atletas, historial de tiempos, asistencia ni reportes PDF.
             </p>
@@ -203,7 +203,7 @@ export function SubscriptionStatusBanner() {
             </Button>
             <Button
               asChild
-              className="gap-1.5 bg-[#0057FF] hover:bg-[#0B63CE]"
+              className="gap-1.5 bg-primary hover:bg-[#0B63CE]"
               onClick={closeDailyModal}
             >
               <a href={renewUrl} target="_blank" rel="noopener noreferrer">

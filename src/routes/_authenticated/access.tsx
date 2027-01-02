@@ -184,7 +184,7 @@ const AUDIT_LABELS: Record<AccessAuditEntry['action'], { label: string; cls: str
   approved: { label: 'Aprobada', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
   reactivated: { label: 'Reactivada', cls: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30' },
   renewed: { label: 'Renovada', cls: 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30' },
-  suspended: { label: 'Suspendida', cls: 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40' },
+  suspended: { label: 'Suspendida', cls: 'bg-amber-500/15 text-amber-300 dark:text-amber-300 border-amber-500/40' },
   rejected: { label: 'Rechazada', cls: 'bg-destructive/15 text-destructive border-destructive/30' },
   synced: { label: 'Sincronizada', cls: 'bg-secondary text-secondary-foreground' },
   updated: { label: 'Actualizada', cls: 'bg-secondary text-secondary-foreground' },
@@ -443,7 +443,7 @@ function AccessPage() {
 
       {!data.enhancedSchema && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+          <div className="flex items-center gap-2 font-semibold text-amber-300 dark:text-amber-300">
             <AlertTriangle className="size-4 shrink-0" />
             <span>Modo básico activo (migración SQL 0053 pendiente)</span>
           </div>
@@ -560,7 +560,7 @@ function AccessPage() {
                   ? 'border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                   : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                 : acc.status === 'suspended'
-                ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                ? 'border-amber-500/50 bg-amber-500/15 text-amber-300 dark:text-amber-300'
                 : acc.status === 'pending'
                 ? 'border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300'
                 : 'border-destructive/40 bg-destructive/10 text-destructive';

@@ -105,7 +105,7 @@ export function DemoBrandedReport() {
   return (
     <section className="space-y-4 rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs">
       <div className="flex items-center gap-3">
-        <span className="flex size-11 items-center justify-center rounded-lg bg-[#E8F3FC] text-[#0057FF]">
+        <span className="flex size-11 items-center justify-center rounded-lg bg-secondary text-[#0057FF]">
           <FileText className="size-5" />
         </span>
         <div>

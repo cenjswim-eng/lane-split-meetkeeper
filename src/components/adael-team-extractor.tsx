@@ -313,7 +313,7 @@ export function AdaelTeamExtractor({
             <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3.5 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
+                  <div className="flex items-center gap-2 text-xs font-bold text-amber-300 dark:text-amber-300">
                     <Sparkles className="size-4 text-amber-500 shrink-0" />
                     <span>Se detectaron {candidates.length} equipos con alta probabilidad de pertenecer a ADAEL</span>
                   </div>

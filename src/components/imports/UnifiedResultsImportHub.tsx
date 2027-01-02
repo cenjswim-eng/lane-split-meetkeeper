@@ -1309,7 +1309,7 @@ export function UnifiedResultsImportHub({
             {/* Cola de Conflictos y Alertas con Botones de Resolución Manual */}
             {importSuccessResult.conflicts && importSuccessResult.conflicts.some((c) => c.status === "pending") && (
               <div className="rounded-lg border border-amber-500/40 bg-amber-500/5 p-3.5 space-y-3 text-xs">
-                <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-200">
+                <div className="flex items-center gap-2 font-semibold text-amber-300 dark:text-amber-200">
                   <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
                   <span>
                     Alertas y Conflictos Pendientes de Revisión (
@@ -1487,7 +1487,7 @@ export function UnifiedResultsImportHub({
 
             {/* Aislamiento estricto de club y unificación de perfiles */}
             {importSuccessResult.skippedExternalCount != null && importSuccessResult.skippedExternalCount > 0 && (
-              <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200">
+              <div className="flex items-center gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-300 dark:text-amber-200">
                 <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
                   <strong>Aislamiento Estricto de Club Activo:</strong> Se descartaron automáticamente{" "}
@@ -1659,7 +1659,7 @@ export function UnifiedResultsImportHub({
                     <div className="flex items-center gap-2">
                       <Radio className="h-4 w-4 text-emerald-600 animate-pulse shrink-0" />
                       <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                        <div className="text-xs font-bold text-emerald-300 dark:text-emerald-200">
                           ¿El torneo se está disputando en vivo ahora mismo?
                         </div>
                         <p className="text-[11px] text-muted-foreground">

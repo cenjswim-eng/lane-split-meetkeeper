@@ -331,7 +331,7 @@ export function AdaelClubPdfImporterModal({
 
           {/* Avisos o Advertencias */}
           {warnings.length > 0 && (
-            <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+            <div className="rounded-lg bg-amber-500/10 border border-amber-500/30 p-3 text-xs text-amber-300 dark:text-amber-300 flex items-start gap-2">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">Nota de análisis:</p>

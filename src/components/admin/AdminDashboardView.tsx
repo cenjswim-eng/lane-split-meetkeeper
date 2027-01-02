@@ -302,7 +302,7 @@ export function AdminDashboardView({
 
       {!schemaReady && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs space-y-1.5">
-          <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+          <div className="flex items-center gap-2 font-semibold text-amber-300 dark:text-amber-300">
             <AlertTriangle className="size-4 shrink-0" />
             <span>Migración SQL pendiente en Supabase (modo vista previa segura)</span>
           </div>
@@ -525,7 +525,7 @@ export function AdminDashboardView({
                         return null;
                       }
                       return (
-                        <p className={`text-[10px] font-semibold ${d <= 3 ? "text-amber-700" : "text-[#0057FF]"}`}>
+                        <p className={`text-[10px] font-semibold ${d <= 3 ? "text-amber-700" : "text-accent"}`}>
                           {getRenewalCountdownLabel(d)}
                         </p>
                       );

@@ -55,22 +55,22 @@ export class ModuleErrorBoundary extends Component<
     return (
       <div
         role="alert"
-        className="rounded-xl border border-amber-300 bg-white p-6 text-[#061A33] shadow-xs"
+        className="rounded-xl border border-amber-300 bg-card p-6 text-foreground shadow-xs"
       >
         <div className="flex flex-wrap items-start gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-amber-300">
             <AlertTriangle className="size-5" />
           </div>
           <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="text-base font-bold text-[#061A33]">
+            <h2 className="text-base font-bold text-foreground">
               {this.props.title ?? "Error al mostrar este módulo"}
             </h2>
-            <p className="text-sm text-[#475569]">
+            <p className="text-sm text-muted-foreground">
               {this.props.description ??
                 "El resto de tu sesión y tus borradores locales siguen protegidos. Puedes reintentar sin perder datos."}
             </p>
             {this.state.message && (
-              <p className="break-words rounded bg-slate-50 px-2.5 py-1.5 font-mono text-xs text-slate-700">
+              <p className="break-words rounded bg-muted/50 px-2.5 py-1.5 font-mono text-xs text-muted-foreground">
                 {this.state.message}
               </p>
             )}
@@ -79,7 +79,7 @@ export class ModuleErrorBoundary extends Component<
                 type="button"
                 size="sm"
                 onClick={this.handleReset}
-                className="min-h-[40px] gap-1.5 bg-[#0057FF] text-white hover:bg-[#0B63CE]"
+                className="min-h-[40px] gap-1.5 bg-primary text-white hover:bg-[#0B63CE]"
               >
                 <RotateCcw className="size-4" />
                 Reintentar

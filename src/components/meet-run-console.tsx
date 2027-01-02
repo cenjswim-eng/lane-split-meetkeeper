@@ -489,7 +489,7 @@ export function MeetRunConsole(){
                 )}
               </SelectContent>
             </Select>
-            <span className="time ml-auto text-3xl font-bold text-slate-950 lg:text-3xl">{formatTime(elapsed)}</span>
+            <span className="time ml-auto text-3xl font-bold text-foreground lg:text-3xl">{formatTime(elapsed)}</span>
             <div className="hidden items-center gap-2 lg:flex">
               <Button
                 disabled={running || !entries.length}
@@ -518,7 +518,7 @@ export function MeetRunConsole(){
             </div>
           </div>
 
-          {dirty && <p className="text-sm font-semibold text-[#0057FF]">Tiempos pendientes por guardar</p>}
+          {dirty && <p className="text-sm font-semibold text-accent">Tiempos pendientes por guardar</p>}
           {!entries.length && <p className="py-8 text-muted-foreground">Esta serie no tiene inscripciones sembradas.</p>}
 
           <div className="grid gap-3.5 pb-40 xl:grid-cols-2 lg:pb-0">
@@ -545,17 +545,17 @@ export function MeetRunConsole(){
               return (
                 <section key={e.id} className="rounded-xl border border-border bg-card p-4 shadow-xs">
                   <div className="flex items-start gap-3">
-                    <span className="time flex size-11 shrink-0 items-center justify-center rounded-lg border border-[#0EA5E9]/40 bg-[#E8F3FC] text-2xl font-bold text-[#0057FF]">
+                    <span className="time flex size-11 shrink-0 items-center justify-center rounded-lg border border-[#0EA5E9]/40 bg-secondary text-2xl font-bold text-accent">
                       {e.savedLane}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <h2 className="break-words text-base font-bold text-slate-950">{e.name}</h2>
+                      <h2 className="break-words text-base font-bold text-foreground">{e.name}</h2>
                       <p className="time mt-0.5 text-xs font-medium text-muted-foreground">
                         {e.club} · {e.age ?? '—'} años · Siembra {formatTime(e.savedTimeMs ?? e.seedTimeMs)}
                       </p>
                     </div>
                     {delta && (
-                      <span className="time rounded-md bg-[#E8F3FC] px-2 py-1 text-xs font-bold text-[#0057FF]">
+                      <span className="time rounded-md bg-secondary px-2 py-1 text-xs font-bold text-accent">
                         {delta}
                       </span>
                     )}
@@ -595,7 +595,7 @@ export function MeetRunConsole(){
                         aria-label={`Parcial carril ${e.savedLane}`}
                         className={`touch-target-pool min-h-[52px] px-4 text-sm font-bold active:scale-95 lg:min-h-9 ${
                           running
-                            ? 'border-[#0057FF] bg-[#E8F3FC] text-[#0057FF] hover:bg-[#0057FF] hover:text-white'
+                            ? 'border-[#0057FF] bg-secondary text-accent hover:bg-primary hover:text-white'
                             : ''
                         }`}
                         onClick={() => {
@@ -670,7 +670,7 @@ export function MeetRunConsole(){
                   {v.splits.length > 0 && (
                     <div className="mt-3 max-h-32 space-y-1.5 overflow-y-auto rounded-lg border border-border bg-muted/50 p-2">
                       {v.splits.map((s, i) => (
-                        <div key={i} className="flex items-center justify-between gap-2 text-xs text-slate-900">
+                        <div key={i} className="flex items-center justify-between gap-2 text-xs text-foreground">
                           <span className="time font-bold">
                             {s.distance} m · {formatTime(s.timeMs)}
                           </span>
@@ -701,21 +701,21 @@ export function MeetRunConsole(){
             <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-border pb-2">
               <div className="flex items-center gap-2">
                 <span
-                  className={`inline-block size-2.5 rounded-full ${running ? 'animate-pulse bg-[#0057FF]' : 'bg-slate-400'}`}
+                  className={`inline-block size-2.5 rounded-full ${running ? 'animate-pulse bg-primary' : 'bg-slate-400'}`}
                   aria-hidden="true"
                 />
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   {running ? 'Cronómetro activo' : `Serie ${heat}`}
                 </span>
               </div>
-              <span className="time text-3xl font-bold tracking-tight text-slate-950">{formatTime(elapsed)}</span>
+              <span className="time text-3xl font-bold tracking-tight text-foreground">{formatTime(elapsed)}</span>
             </div>
 
             <div className="grid grid-cols-4 gap-2">
               <Button
                 type="button"
                 disabled={running || !entries.length}
-                className="touch-target-pool col-span-2 min-h-[54px] bg-[#0057FF] text-sm font-bold text-white hover:bg-[#0B63CE] active:scale-95"
+                className="touch-target-pool col-span-2 min-h-[54px] bg-primary text-sm font-bold text-white hover:bg-[#0B63CE] active:scale-95"
                 onClick={() => {
                   start.current = performance.now();
                   setElapsed(0);
@@ -730,7 +730,7 @@ export function MeetRunConsole(){
                 aria-label="Detener cronómetro móvil"
                 disabled={!running}
                 className={`touch-target-pool min-h-[54px] text-xs font-bold active:scale-95 ${
-                  running ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'border-input text-slate-950'
+                  running ? 'border-red-600 bg-red-600 text-white hover:bg-red-700' : 'border-input text-foreground'
                 }`}
                 onClick={() => {
                   setElapsed(clockMs());
@@ -745,7 +745,7 @@ export function MeetRunConsole(){
                 variant="outline"
                 aria-label="Reiniciar cronómetro móvil"
                 disabled={running}
-                className="touch-target-pool min-h-[54px] border-input text-xs font-bold text-slate-950 active:scale-95"
+                className="touch-target-pool min-h-[54px] border-input text-xs font-bold text-foreground active:scale-95"
                 onClick={() => setElapsed(0)}
               >
                 <RotateCcw className="size-4" />

@@ -342,7 +342,7 @@ function Profile() {
                 Vista previa exportación Hy-Tek: <code>{hytekNormalized.lastName || "—"}, {hytekNormalized.firstName || "—"}</code> · Club <code>{hytekNormalized.teamCode || "SIN"}</code> · LSC <code>{hytekNormalized.lscCode}</code> · País <code>{hytekNormalized.countryCode}</code> · MMDDYYYY <code>{hytekNormalized.birthDateMmDdYyyy || "—"}</code>
               </p>
               {isMinor && (
-                <label className="flex items-start gap-2.5 rounded-md border border-amber-300/70 bg-amber-50/70 p-3 text-xs leading-relaxed text-slate-900">
+                <label className="flex items-start gap-2.5 rounded-md border border-amber-300/70 bg-amber-500/12 p-3 text-xs leading-relaxed text-foreground">
                   <Checkbox
                     checked={editParentalConsent}
                     disabled={savingSheet}
@@ -373,7 +373,7 @@ function Profile() {
               className={
                 hytekAudit.canExportToMeetManager
                   ? "gap-1 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                  : "gap-1 bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40"
+                  : "gap-1 bg-amber-500/15 text-amber-300 dark:text-amber-300 border-amber-500/40"
               }
             >
               {hytekAudit.canExportToMeetManager ? <ShieldCheck className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}

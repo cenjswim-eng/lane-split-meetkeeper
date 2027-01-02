@@ -593,7 +593,7 @@ export function AdaelRankingView() {
                 <Badge variant="outline" className="border-primary/40 text-primary font-semibold">
                   Temporada Oficial 2026
                 </Badge>
-                <Badge variant="secondary" className="bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-300">
+                <Badge variant="secondary" className="bg-amber-500/10 text-amber-300 dark:text-amber-300 border-amber-300">
                   <ShieldCheck className="h-3.5 w-3.5 mr-1" />
                   FEVEDA · ADAEL Lara
                 </Badge>
@@ -1110,11 +1110,11 @@ export function AdaelRankingView() {
                               🥇 1
                             </Badge>
                           ) : isSecond ? (
-                            <Badge className="bg-slate-200 text-slate-800 hover:bg-slate-200 border-slate-300 dark:bg-slate-700 dark:text-slate-100 font-extrabold px-2">
+                            <Badge className="bg-slate-200 text-foreground/90 hover:bg-muted border-input dark:bg-slate-700 dark:text-slate-100 font-extrabold px-2">
                               🥈 2
                             </Badge>
                           ) : isThird ? (
-                            <Badge className="bg-amber-700/20 text-amber-900 hover:bg-amber-700/20 border-amber-700/40 dark:text-amber-300 font-extrabold px-2">
+                            <Badge className="bg-amber-700/20 text-amber-300 hover:bg-amber-700/20 border-amber-700/40 dark:text-amber-300 font-extrabold px-2">
                               🥉 3
                             </Badge>
                           ) : (
@@ -1158,9 +1158,9 @@ export function AdaelRankingView() {
                               variant="outline"
                               className={`font-mono text-xs ${
                                 item.waPoints >= 600
-                                  ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/20 font-bold'
+                                  ? 'border-emerald-500 text-emerald-700 dark:text-emerald-300 bg-emerald-500/12 dark:bg-emerald-950/20 font-bold'
                                   : item.waPoints >= 500
-                                  ? 'border-blue-500 text-blue-700 dark:text-blue-300 bg-blue-50/50 dark:bg-blue-950/20'
+                                  ? 'border-blue-500 text-blue-700 dark:text-blue-300 bg-blue-500/12 dark:bg-blue-950/20'
                                   : 'text-muted-foreground'
                               }`}
                             >
@@ -1228,7 +1228,7 @@ export function AdaelRankingView() {
                             ) : (
                               <Badge
                                 variant="outline"
-                                className="font-mono text-xs text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-50/50 dark:bg-amber-950/20"
+                                className="font-mono text-xs text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-500/12 dark:bg-amber-950/20"
                               >
                                 {comparison.formattedDiff}
                               </Badge>

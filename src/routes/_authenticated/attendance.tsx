@@ -55,9 +55,9 @@ const STATUS_BUTTONS: ReadonlyArray<{
   activeClass: string;
 }> = [
   { key: 'present', shortLabel: 'Pres.', fullLabel: 'Presente', icon: Check, activeClass: 'border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700' },
-  { key: 'late', shortLabel: 'Tarde', fullLabel: 'Tarde', icon: Clock, activeClass: 'border-amber-600 bg-amber-500 text-slate-950 hover:bg-amber-600' },
+  { key: 'late', shortLabel: 'Tarde', fullLabel: 'Tarde', icon: Clock, activeClass: 'border-amber-600 bg-amber-500 text-foreground hover:bg-amber-600' },
   { key: 'absent', shortLabel: 'Aus.', fullLabel: 'Ausente', icon: X, activeClass: 'border-red-700 bg-red-600 text-white hover:bg-red-700' },
-  { key: 'excused', shortLabel: 'Just.', fullLabel: 'Justif.', icon: FileCheck2, activeClass: 'border-[#0057FF] bg-[#0057FF] text-white hover:bg-[#0B63CE]' },
+  { key: 'excused', shortLabel: 'Just.', fullLabel: 'Justif.', icon: FileCheck2, activeClass: 'border-[#0057FF] bg-primary text-white hover:bg-[#0B63CE]' },
 ];
 
 function Attendance() {
@@ -71,7 +71,7 @@ function Attendance() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+          <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
             Control diario en borde de piscina
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-foreground">
@@ -364,7 +364,7 @@ function AttendanceSheet({
             size="sm"
             disabled={!isOnline}
             onClick={() => void syncOfflineBatches()}
-            className="min-h-[40px] gap-1.5 border-amber-300 bg-amber-50 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+            className="min-h-[40px] gap-1.5 border-amber-300 bg-amber-500/12 text-xs font-semibold text-amber-300 hover:bg-amber-100"
           >
             {isOnline ? <RefreshCw className="size-3.5" /> : <CloudOff className="size-3.5" />}
             {isOnline
@@ -392,7 +392,7 @@ function AttendanceSheet({
             ))}
           </div>
           <div className="text-right">
-            <span className="time block text-lg font-bold text-slate-950">
+            <span className="time block text-lg font-bold text-foreground">
               {summary.total} / {rows.length}
             </span>
             <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -414,7 +414,7 @@ function AttendanceSheet({
             }}
             className="touch-target-pool mt-2.5 min-h-[48px] w-full text-xs font-semibold active:scale-95"
           >
-            <CheckCheck className="size-4 text-[#0057FF]" />
+            <CheckCheck className="size-4 text-accent" />
             Marcar todos presentes ({rows.length})
           </Button>
         )}
@@ -430,7 +430,7 @@ function AttendanceSheet({
               className="space-y-3 rounded-xl border border-border bg-card p-3.5 shadow-xs md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,220px)] md:items-center md:gap-4 md:space-y-0"
             >
               <div className="min-w-0">
-                <p className="break-words text-base font-bold text-slate-950">
+                <p className="break-words text-base font-bold text-foreground">
                   {a.last_name}, {a.first_name}
                 </p>
                 <p className="mt-0.5 text-xs font-medium text-muted-foreground">

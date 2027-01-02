@@ -31,6 +31,7 @@ import { Dialog, DialogContent, DialogTitle, DialogHeader, DialogTrigger } from 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { WorkspaceTools } from "./workspace-tools";
+import { SwimLaneLogo } from "@/components/brand/SwimLaneLogo";
 import { useAuthClub } from "@/contexts/AuthClubContext";
 import {
   CLUB_STATUS_LABELS,
@@ -138,7 +139,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
               }`
             : `h-9 w-full justify-start gap-3 rounded-lg px-3 text-xs transition-all ${
                 active
-                  ? "bg-[#0057FF] font-semibold text-white shadow-xs hover:bg-[#0B63CE] hover:text-white"
+                  ? "bg-primary font-semibold text-white shadow-xs hover:bg-[#0B63CE] hover:text-white"
                   : "text-[#E8F3FC]/80 hover:bg-white/10 hover:text-white"
               }`
         }
@@ -155,7 +156,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           {active && (
             <span
               className={`ml-auto size-1.5 rounded-full ${
-                mobile ? "bg-[#0057FF]" : "bg-[#0EA5E9]"
+                mobile ? "bg-primary" : "bg-[#0EA5E9]"
               }`}
             />
           )}
@@ -168,11 +169,8 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
     <>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[rgba(232,243,252,0.14)] bg-[#061A33] text-[#E8F3FC] lg:flex">
         <div className="border-b border-[rgba(232,243,252,0.14)] px-5 py-5">
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-2.5 text-white no-underline">
-            <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />
-            <span className="min-w-0 truncate text-base font-bold tracking-[-0.02em]">
-              Swim Lane <span className="text-[#0EA5E9]">Coach</span>
-            </span>
+          <Link to="/dashboard" className="flex min-w-0 items-center text-white no-underline">
+            <SwimLaneLogo size={36} subtitle="Ecosistema" />
           </Link>
           <p className="mt-2 text-[11px] leading-relaxed text-[#E8F3FC]/65">
             Ecosistema de Natación para Clubes<br />Meet Manager · Team Manager
@@ -187,7 +185,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                 {club?.status && (
                   <Badge
                     variant="outline"
-                    className="border-[#0EA5E9]/40 bg-[#0057FF]/25 px-1.5 py-0 text-[9px] text-[#E8F3FC]"
+                    className="border-[#0EA5E9]/40 bg-primary/25 px-1.5 py-0 text-[9px] text-[#E8F3FC]"
                   >
                     {CLUB_STATUS_LABELS[club.status]}
                   </Badge>
@@ -262,7 +260,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                   <span className="flex min-w-0 items-center gap-2">
                     <span
                       className={`flex size-5 shrink-0 items-center justify-center rounded-md ${
-                        hasActiveChild ? "bg-[#0057FF]/35 text-[#0EA5E9]" : "bg-white/10 text-[#E8F3FC]/75"
+                        hasActiveChild ? "bg-primary/35 text-[#0EA5E9]" : "bg-white/10 text-[#E8F3FC]/75"
                       }`}
                     >
                       <GroupIcon className="size-3" />
@@ -294,7 +292,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           <Button asChild variant="ghost" className="h-auto w-full justify-start gap-3 px-2 py-2 text-white hover:bg-white/10 hover:text-white">
             <Link to="/profile">
               {logoUrl ? (
-                <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded-md border border-white/15 bg-white object-contain" />
+                <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded-md border border-white/15 bg-card object-contain" />
               ) : (
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-white/10 text-[#0EA5E9]">
                   <UserRound className="size-4" />
@@ -318,18 +316,18 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         <div className="lane-line w-full" aria-hidden="true" />
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-8 py-3">
           <div className="flex min-w-0 items-center gap-2.5 text-sm">
-            <Button asChild variant="ghost" size="icon" aria-label="Volver" className="size-8 rounded-lg text-muted-foreground hover:bg-secondary hover:text-[#0057FF]">
+            <Button asChild variant="ghost" size="icon" aria-label="Volver" className="size-8 rounded-lg text-muted-foreground hover:bg-secondary hover:text-accent">
               <Link to={pathname.startsWith("/athletes/") ? "/athletes" : group?.label === "Torneos y Competencias" ? "/meets" : "/dashboard"}>
                 <ArrowLeft className="size-4" />
               </Link>
             </Button>
-            <span className="rounded-md bg-[#E8F3FC]/80 px-2 py-0.5 text-xs font-medium text-[#0057FF]">{group?.label ?? "Panel"}</span>
+            <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-accent">{group?.label ?? "Panel"}</span>
             <ChevronRight className="size-3.5 text-[#94A3B8]" />
             <span className="truncate font-semibold text-foreground">{current?.label ?? "Panel"}</span>
           </div>
           <Button asChild variant="ghost" className="max-w-64 gap-2 rounded-lg hover:bg-secondary/60">
             <Link to="/profile">
-              {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-7 rounded border border-border object-contain" /> : <UserRound className="size-4 text-[#0057FF]" />}
+              {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-7 rounded border border-border object-contain" /> : <UserRound className="size-4 text-accent" />}
               <span className="truncate font-medium text-foreground">{name}</span>
             </Link>
           </Button>
@@ -337,11 +335,10 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
         <WorkspaceTools />
       </header>
 
-      <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-background/85 backdrop-blur-md lg:hidden">
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3">
-          <Link to="/dashboard" className="flex min-w-0 items-center gap-2 font-bold tracking-[-0.02em] text-foreground">
-            {logoUrl ? <img src={logoUrl} alt="Logo del club" className="size-8 shrink-0 rounded border border-border object-contain" /> : <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />}
-            <span className="truncate text-base">Swim Lane <span className="text-accent">Coach</span></span>
+          <Link to="/dashboard" className="flex min-w-0 items-center text-foreground no-underline">
+            <SwimLaneLogo size={30} compact />
           </Link>
           <Button variant="ghost" size="icon" title="Mi perfil" aria-label="Mi perfil" asChild>
             <Link to="/profile"><UserRound /></Link>
@@ -386,7 +383,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
           </DialogTrigger>
           <DialogContent aria-describedby={undefined} className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-xl border-border bg-background p-4 sm:p-6">
             <DialogHeader className="border-b border-border pb-3">
-              <p className="time text-[10px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">Navegación del club</p>
+              <p className="time text-[10px] font-semibold uppercase tracking-[0.08em] text-accent">Navegación del club</p>
               <DialogTitle className="text-lg font-bold text-foreground">Ecosistema Swim Lane Coach</DialogTitle>
             </DialogHeader>
             <nav className="grid gap-3 pt-1">
@@ -395,7 +392,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                 return (
                   <div key={grp.label} className="rounded-xl border border-border bg-card p-3 shadow-xs">
                     <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-bold uppercase tracking-wider text-foreground">
-                      <span className="flex size-5 items-center justify-center rounded-md bg-[#E8F3FC] text-[#0057FF]">
+                      <span className="flex size-5 items-center justify-center rounded-md bg-secondary text-accent">
                         <GroupIcon className="size-3" />
                       </span>
                       {grp.label}
@@ -409,7 +406,7 @@ export function AppNavigation({ name, logoUrl, onSignOut }: { name: string; logo
                   </div>
                 );
               })}
-              <Button variant="outline" className="h-11 justify-start rounded-xl border-border bg-white text-muted-foreground hover:text-foreground" onClick={() => { setMore(false); onSignOut(); }}>
+              <Button variant="outline" className="h-11 justify-start rounded-xl border-border bg-card text-muted-foreground hover:text-foreground" onClick={() => { setMore(false); onSignOut(); }}>
                 <LogOut className="mr-2 size-4" />
                 Cerrar sesión
               </Button>

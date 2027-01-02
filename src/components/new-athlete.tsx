@@ -211,7 +211,7 @@ export function NewAthlete({ clubId }: { clubId?: string }) {
         <AffiliationFields value={affiliation} onChange={setAffiliation} lockClub={Boolean(clubId)} />
         {teams.isError && <p className="text-sm text-destructive">No se pudieron cargar los equipos.</p>}
         {isMinor && (
-          <label className="flex items-start gap-2.5 rounded-md border border-amber-300/70 bg-amber-50/70 p-3 text-xs leading-relaxed text-slate-900">
+          <label className="flex items-start gap-2.5 rounded-md border border-amber-300/70 bg-amber-500/12 p-3 text-xs leading-relaxed text-foreground">
             <Checkbox
               checked={parentalConsent}
               disabled={busy}

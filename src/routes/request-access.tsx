@@ -129,12 +129,12 @@ function RequestPage() {
     <main className="flex min-h-screen flex-col justify-between bg-background px-4 py-8 text-foreground sm:px-6">
       <div className="mx-auto flex w-full max-w-lg items-center justify-between">
         <Link to="/" className="flex items-center gap-2 text-foreground no-underline">
-          <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
+          <span className="inline-block h-4 w-1.5 bg-primary" aria-hidden="true" />
           <span className="text-base font-bold tracking-[-0.02em]">
-            Swim Lane <span className="text-[#0057FF]">Coach</span>
+            Swim Lane <span className="text-accent">Coach</span>
           </span>
         </Link>
-        <Link to="/demo" className="text-xs font-semibold text-[#0057FF] hover:underline">
+        <Link to="/demo" className="text-xs font-semibold text-accent hover:underline">
           Ir a Demo pública →
         </Link>
       </div>
@@ -143,7 +143,7 @@ function RequestPage() {
         <div className="lane-line" aria-hidden="true" />
         <div className="flex flex-col gap-5 p-6 sm:p-8">
           <div>
-            <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-[#0057FF]">
+            <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">
               CONTROL DE ACCESO MULTICLUB
             </p>
             <h1 className="mt-1.5 text-3xl font-bold tracking-[-0.02em] text-foreground">
@@ -174,13 +174,13 @@ function RequestPage() {
               </Button>
             </div>
           ) : status === 'suspended' ? (
-            <div className="space-y-4 rounded-xl border border-amber-500/40 bg-amber-50/40 p-5">
+            <div className="space-y-4 rounded-xl border border-amber-500/40 bg-amber-500/12 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-semibold text-amber-800">
+                <div className="flex items-center gap-2 font-semibold text-amber-300">
                   <ShieldAlert className="size-5 shrink-0" />
                   <span>Acceso suspendido temporalmente</span>
                 </div>
-                <Badge variant="outline" className="border-amber-500/40 bg-card text-[11px] text-amber-800">
+                <Badge variant="outline" className="border-amber-500/40 bg-card text-[11px] text-amber-300">
                   Suscripción pausada
                 </Badge>
               </div>
@@ -218,7 +218,7 @@ function RequestPage() {
               </div>
             </div>
           ) : status === 'pending' ? (
-            <div className="space-y-3 rounded-xl border border-[#0EA5E9]/30 bg-[#E8F3FC]/60 p-5">
+            <div className="space-y-3 rounded-xl border border-[#0EA5E9]/30 bg-secondary p-5">
               <p className="text-sm font-semibold text-foreground">
                 Tu solicitud está pendiente de aprobación por el dueño.
               </p>

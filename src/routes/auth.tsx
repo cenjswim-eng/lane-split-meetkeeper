@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { trackEvent } from "@/lib/marketing-analytics";
 import { LEGAL_VERSIONS, recordLegalAcceptances } from "@/lib/legal";
 import { ArrowLeft, ArrowRight, KeyRound, ShieldCheck } from "lucide-react";
+import { SwimLaneLogo } from "@/components/brand/SwimLaneLogo";
 
 export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
@@ -114,11 +115,8 @@ function AuthPage() {
         />
 
         <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5 text-[#FFFFFF] no-underline">
-            <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
-            <span className="text-lg font-bold tracking-[-0.02em]">
-              Swim Lane <span className="text-[#0EA5E9]">Coach</span>
-            </span>
+          <Link to="/" className="flex items-center text-[#FFFFFF] no-underline">
+            <SwimLaneLogo size={38} subtitle="Acceso Privado" />
           </Link>
           <span className="time border border-[rgba(14,165,233,0.4)] bg-[rgba(6,26,51,0.72)] px-2.5 py-1 text-[11px] uppercase tracking-[0.08em] text-[#E8F3FC]">
             HY-TEK · SDIF · RLS
@@ -167,11 +165,8 @@ function AuthPage() {
       {/* PANEL DERECHO (Desktop) / VISTA PRINCIPAL CENTRADA (Móvil) */}
       <section className="flex flex-col justify-between px-5 py-8 sm:px-8 lg:col-span-6 lg:px-14 lg:py-12">
         <div className="mx-auto flex w-full max-w-md items-center justify-between lg:justify-end">
-          <Link to="/" className="flex items-center gap-2 text-foreground lg:hidden">
-            <span className="inline-block h-4 w-1.5 bg-[#0057FF]" aria-hidden="true" />
-            <span className="text-base font-bold tracking-[-0.02em]">
-              Swim Lane <span className="text-[#0057FF]">Coach</span>
-            </span>
+          <Link to="/" className="flex items-center text-foreground no-underline lg:hidden">
+            <SwimLaneLogo size={32} compact />
           </Link>
           <Link
             to="/"

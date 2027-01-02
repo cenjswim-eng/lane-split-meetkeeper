@@ -21,6 +21,7 @@ import { AuthClubProvider } from "@/contexts/AuthClubContext";
 import { InstallPWABanner } from "@/components/pwa/InstallPWABanner";
 import { initSentry, SentryRootErrorBoundary } from "@/lib/sentry";
 import { registerAppServiceWorker } from "@/lib/pwa/register-sw";
+import { SwimLaneMark } from "@/components/brand/SwimLaneLogo";
 
 function NotFoundComponent() {
   return (
@@ -98,6 +99,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "stylesheet", href: "https://fonts.googleapis.com/css2?family=Epilogue:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=JetBrains+Mono:wght@400;600&family=Urbanist:wght@500;600;700;800&display=swap" },
       { rel: "stylesheet", href: appCss },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/icons/apple-touch-icon.png" },
+      { rel: "icon", type: "image/svg+xml", href: "/logo-mark.svg" },
       { rel: "icon", type: "image/png", sizes: "192x192", href: "/icons/icon-192.png" },
       { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
     ],
@@ -131,21 +133,13 @@ function ColdStartSplash() {
       }`}
     >
       <div className="flex flex-col items-center gap-4">
-        <div className="flex size-16 items-center justify-center rounded-2xl border border-[#0EA5E9]/40 bg-[#061A33] p-2">
-          <img
-            src="/icons/icon-192.png"
-            alt=""
-            width={48}
-            height={48}
-            className="size-12 rounded-lg"
-          />
-        </div>
+        <SwimLaneMark size={64} />
         <div className="text-center">
           <p className="text-lg font-bold tracking-[-0.02em] text-white">
             Swim Lane <span className="text-[#0EA5E9]">Coach</span>
           </p>
           <div className="mt-3 h-1 w-28 overflow-hidden rounded-full bg-white/15">
-            <div className="h-full w-2/3 bg-[#0057FF]" />
+            <div className="h-full w-2/3 bg-primary" />
           </div>
         </div>
       </div>

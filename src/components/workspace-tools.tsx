@@ -35,22 +35,22 @@ export function WorkspaceTools() {
   const activeFilterCount = filterDefs.reduce((acc, f) => acc + (filters[f.key] !== 'all' ? 1 : 0), 0);
 
   return (
-    <div className="border-t border-slate-200/80 bg-[#F8FAFC]/85 px-4 py-2.5 lg:px-8">
+    <div className="border-t border-border bg-background/60 px-4 py-2.5 lg:px-8">
       <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
         <div className="relative min-w-0 xl:w-80 xl:shrink-0">
-          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-[#64748B]" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 size-4 text-muted-foreground" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             aria-label="Buscar atletas y competencias"
             placeholder="Buscar atletas y competencias"
-            className="h-9 border-slate-200 bg-white pl-9 text-xs text-[#061A33] placeholder:text-[#64748B] focus-visible:border-[#0057FF] focus-visible:ring-[#0EA5E9]/30"
+            className="h-9 border-border bg-card pl-9 text-xs text-foreground placeholder:text-muted-foreground focus-visible:border-accent focus-visible:ring-[#0EA5E9]/30"
           />
           {q.trim() && (
-            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-72 overflow-auto rounded-xl border border-slate-200/90 bg-white p-2 shadow-lg">
+            <div className="absolute inset-x-0 top-full z-50 mt-1.5 max-h-72 overflow-auto rounded-xl border border-border bg-card p-2 shadow-lg">
               {athletes.length > 0 && (
                 <div className="mb-1.5">
-                  <p className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0057FF]">
+                  <p className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-accent">
                     <Users className="size-3" /> Atletas
                   </p>
                   {athletes.map((a) => (
@@ -58,7 +58,7 @@ export function WorkspaceTools() {
                       key={a.id}
                       variant="ghost"
                       asChild
-                      className="h-auto w-full justify-start whitespace-normal rounded-lg px-2.5 py-1.5 text-left text-xs text-[#061A33] hover:bg-[#E8F3FC] hover:text-[#0057FF]"
+                      className="h-auto w-full justify-start whitespace-normal rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-secondary hover:text-accent"
                     >
                       <Link to="/athletes/$id" params={{ id: a.id }} onClick={() => setQ('')}>
                         {a.first_name} {a.last_name}
@@ -77,7 +77,7 @@ export function WorkspaceTools() {
                       key={m.id}
                       variant="ghost"
                       asChild
-                      className="h-auto w-full justify-start whitespace-normal rounded-lg px-2.5 py-1.5 text-left text-xs text-[#061A33] hover:bg-[#E8F3FC] hover:text-[#0057FF]"
+                      className="h-auto w-full justify-start whitespace-normal rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-secondary hover:text-accent"
                     >
                       <Link to="/meets" search={{ meet: m.id }} onClick={() => setQ('')}>
                         {m.name}
@@ -93,12 +93,12 @@ export function WorkspaceTools() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[auto_repeat(4,minmax(0,1fr))_auto_auto]">
-          <span className="col-span-2 hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#475569] sm:col-span-1 sm:inline-flex">
-            <SlidersHorizontal className="size-3.5 text-[#0057FF]" />
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="col-span-2 hidden items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground sm:col-span-1 sm:inline-flex">
+            <SlidersHorizontal className="size-3.5 text-accent" />
             Filtros
             {activeFilterCount > 0 && (
-              <span className="rounded-full bg-[#0057FF] px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+              <span className="rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
                 {activeFilterCount}
               </span>
             )}
@@ -109,10 +109,10 @@ export function WorkspaceTools() {
               <Select key={f.key} value={filters[f.key]} onValueChange={(v) => update({ ...filters, [f.key]: v })}>
                 <SelectTrigger
                   aria-label={`Filtro global ${f.label}`}
-                  className={`h-9 min-w-0 text-xs transition-colors ${
+                  className={`h-9 w-auto min-w-[116px] whitespace-nowrap gap-1.5 text-xs transition-colors ${
                     isFiltered
-                      ? 'border-[#0057FF]/45 bg-[#E8F3FC] font-semibold text-[#0057FF]'
-                      : 'border-slate-200 bg-white text-[#061A33] hover:border-slate-300'
+                      ? 'border-accent/50 bg-secondary font-semibold text-accent'
+                      : 'border-border bg-card text-foreground hover:border-input'
                   }`}
                 >
                   <SelectValue />
@@ -133,7 +133,7 @@ export function WorkspaceTools() {
             size="icon"
             aria-label="Guardar filtros"
             title="Guardar filtros"
-            className="size-9 border-slate-200 bg-white text-[#061A33] hover:border-[#0057FF]/40 hover:bg-[#E8F3FC] hover:text-[#0057FF]"
+            className="size-9 border-border bg-card text-foreground hover:border-accent/40 hover:bg-secondary hover:text-accent"
             onClick={() => {
               save();
               toast.success('Filtros guardados para esta cuenta.');
@@ -146,7 +146,7 @@ export function WorkspaceTools() {
             size="icon"
             aria-label="Restablecer filtros"
             title="Restablecer filtros"
-            className="size-9 text-[#64748B] hover:bg-slate-200/70 hover:text-[#061A33]"
+            className="size-9 text-[#64748B] hover:bg-muted hover:text-foreground"
             onClick={() => update(emptyFilters)}
           >
             <RotateCcw className="size-4" />

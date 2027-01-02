@@ -194,27 +194,27 @@ export function DemoMultiLaneStopwatch() {
 
   return (
     <section className="space-y-5">
-      <div className="rounded-xl border border-[#0057FF]/20 bg-white p-4 shadow-xs sm:p-6">
+      <div className="rounded-xl border border-[#0057FF]/20 bg-card p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="bg-[#E8F3FC] text-[#0057FF]">
+              <Badge variant="secondary" className="bg-secondary text-accent">
                 Cronómetro Multi-Carril · Simulado
               </Badge>
               <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                <LockKeyhole className="size-3.5 text-[#0057FF]" />
+                <LockKeyhole className="size-3.5 text-accent" />
                 Sin escritura en BD
               </span>
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#061A33]">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               Serie 1 · 100 m Libre (Piscina 50 m)
             </h2>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-muted-foreground">
               Prueba la captura táctil de parciales y llegadas en vivo desde el borde de piscina.
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-[#061A33] px-5 py-3 text-right text-white">
+          <div className="rounded-xl border border-border bg-[#061A33] px-5 py-3 text-right text-white">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-[#0EA5E9]">
               Cronómetro maestro
             </p>
@@ -228,7 +228,7 @@ export function DemoMultiLaneStopwatch() {
           <Button
             type="button"
             onClick={handleToggleRun}
-            className="touch-target-pool min-h-[52px] min-w-[160px] flex-1 bg-[#0057FF] text-sm font-bold text-white hover:bg-[#0B63CE] active:scale-95 sm:flex-none"
+            className="touch-target-pool min-h-[52px] min-w-[160px] flex-1 bg-primary text-sm font-bold text-white hover:bg-[#0B63CE] active:scale-95 sm:flex-none"
           >
             {isRunning ? <Pause className="size-4" /> : <Play className="size-4" />}
             {isRunning ? "Pausar cronómetro" : elapsedMs > 0 ? "Reanudar serie" : "Iniciar serie"}
@@ -248,7 +248,7 @@ export function DemoMultiLaneStopwatch() {
             onClick={fillRealisticDemoHeat}
             className="touch-target-pool min-h-[52px] active:scale-95"
           >
-            <Sparkles className="size-4 text-[#0057FF]" />
+            <Sparkles className="size-4 text-accent" />
             Simular llegadas rápidas
           </Button>
           <Button
@@ -263,7 +263,7 @@ export function DemoMultiLaneStopwatch() {
         </div>
 
         {savedSnapshot && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+          <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3.5 py-2.5 text-xs font-medium text-emerald-300">
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
             <span>
               Validación local completada ({savedSnapshot}). Las escrituras a Supabase permanecen bloqueadas en{" "}
@@ -284,12 +284,12 @@ export function DemoMultiLaneStopwatch() {
           return (
             <div
               key={lane.lane}
-              className={`rounded-xl border bg-white p-4 shadow-xs transition-colors ${
+              className={`rounded-xl border bg-card p-4 shadow-xs transition-colors ${
                 lane.isDq
                   ? "border-red-300 bg-red-50/40"
                   : lane.finishMs !== null
-                  ? "border-[#0057FF]/40 bg-[#F8FBFF]"
-                  : "border-slate-200"
+                  ? "border-accent/40 bg-[#F8FBFF]"
+                  : "border-border"
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -298,7 +298,7 @@ export function DemoMultiLaneStopwatch() {
                     <span className="inline-flex size-7 items-center justify-center rounded-md bg-[#061A33] font-mono text-xs font-bold tabular-nums text-white">
                       C{lane.lane}
                     </span>
-                    <p className="truncate text-sm font-bold text-[#061A33]">{lane.athleteName}</p>
+                    <p className="truncate text-sm font-bold text-foreground">{lane.athleteName}</p>
                   </div>
                   <p className="mt-1 font-mono text-xs tabular-nums text-slate-500">
                     Siembra: {formatTime(lane.seedTimeMs)}
@@ -310,22 +310,22 @@ export function DemoMultiLaneStopwatch() {
                     DQ
                   </Badge>
                 ) : rank ? (
-                  <Badge className="bg-[#0057FF] font-mono tabular-nums text-white">
+                  <Badge className="bg-primary font-mono tabular-nums text-white">
                     #{rank} · {pts ?? 0} AQUA
                   </Badge>
                 ) : null}
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-slate-200/80 bg-slate-50 p-2.5">
+              <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-border bg-muted/50 p-2.5">
                 <div>
                   <p className="text-[10px] font-semibold uppercase text-slate-500">Parcial 50 m</p>
-                  <p className="font-mono text-sm font-semibold tabular-nums text-slate-900">
+                  <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
                     {lane.split50Ms !== null ? formatLiveClock(lane.split50Ms) : "--.--"}
                   </p>
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-semibold uppercase text-slate-500">Tiempo final</p>
-                  <p className="font-mono text-base font-bold tabular-nums text-[#0057FF]">
+                  <p className="font-mono text-base font-bold tabular-nums text-accent">
                     {lane.isDq
                       ? "DQ"
                       : lane.finishMs !== null
@@ -351,7 +351,7 @@ export function DemoMultiLaneStopwatch() {
                   type="button"
                   onClick={() => captureFinish(lane.lane)}
                   disabled={lane.isDq || lane.finishMs !== null}
-                  className="touch-target-pool min-h-[48px] bg-[#0057FF] px-2 text-xs font-bold text-white hover:bg-[#0B63CE] active:scale-95"
+                  className="touch-target-pool min-h-[48px] bg-primary px-2 text-xs font-bold text-white hover:bg-[#0B63CE] active:scale-95"
                 >
                   <Flag className="size-3.5" />
                   Llegada
@@ -541,22 +541,22 @@ export function DemoHytekDryRunImporter() {
 
   return (
     <section className="space-y-5">
-      <div className="rounded-xl border border-[#0057FF]/20 bg-white p-4 shadow-xs sm:p-6">
+      <div className="rounded-xl border border-[#0057FF]/20 bg-card p-4 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary" className="bg-[#E8F3FC] text-[#0057FF]">
+              <Badge variant="secondary" className="bg-secondary text-accent">
                 Importador Pre-Flight .ZIP / .HY3 / .SD3
               </Badge>
               <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-                <LockKeyhole className="size-3.5 text-[#0057FF]" />
+                <LockKeyhole className="size-3.5 text-accent" />
                 Procesamiento 100% en navegador · Cero escrituras en Supabase
               </span>
             </div>
-            <h2 className="mt-2 text-lg font-bold text-[#061A33]">
+            <h2 className="mt-2 text-lg font-bold text-foreground">
               Prueba la descompresión y deduplicación Hy-Tek sin cuenta
             </h2>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-muted-foreground">
               Sube un paquete real <code>.zip</code>, <code>.hy3</code>, <code>.sd3</code>, <code>.cl2</code> o{" "}
               <code>.ev3</code>, o genera un paquete de ejemplo de Club Horizonte para inspeccionar la vista previa.
             </p>
@@ -568,14 +568,14 @@ export function DemoHytekDryRunImporter() {
             type="button"
             disabled={parsing}
             onClick={handleSamplePackage}
-            className="touch-target-pool min-h-[48px] bg-[#0057FF] font-semibold text-white hover:bg-[#0B63CE]"
+            className="touch-target-pool min-h-[48px] bg-primary font-semibold text-white hover:bg-[#0B63CE]"
           >
             <FileArchive className="size-4" />
             {parsing ? "Procesando..." : "Cargar paquete .ZIP / .HY3 de ejemplo"}
           </Button>
 
-          <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#061A33] shadow-xs transition-colors hover:bg-[#E8F3FC]">
-            <Upload className="size-4 text-[#0057FF]" />
+          <label className="inline-flex min-h-[48px] cursor-pointer items-center gap-2 rounded-md border border-input bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-secondary">
+            <Upload className="size-4 text-accent" />
             <span>Subir archivo propio (.zip, .hy3, .sd3, .ev3)</span>
             <input
               type="file"
@@ -599,13 +599,13 @@ export function DemoHytekDryRunImporter() {
       </div>
 
       {archive && previewSummary && (
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+        <div className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
             <div>
-              <p className="text-xs font-semibold uppercase text-[#0057FF]">
+              <p className="text-xs font-semibold uppercase text-accent">
                 Vista Previa Pre-Flight · {archive.archiveName}
               </p>
-              <h3 className="text-base font-bold text-[#061A33]">
+              <h3 className="text-base font-bold text-foreground">
                 {sanitizeImportedText(previewSummary.primary?.meet?.name || "Archivo Hy-Tek analizado")}
               </h3>
             </div>
@@ -616,36 +616,36 @@ export function DemoHytekDryRunImporter() {
           </div>
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[11px] font-medium text-slate-600">Atletas emparejados</p>
+            <div className="rounded-lg border border-border bg-muted/50 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Atletas emparejados</p>
               <p className="font-mono text-2xl font-bold tabular-nums text-emerald-700">
                 {previewSummary.matched}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[11px] font-medium text-slate-600">Atletas nuevos</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#0057FF]">
+            <div className="rounded-lg border border-border bg-muted/50 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Atletas nuevos</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-accent">
                 {previewSummary.fresh}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[11px] font-medium text-slate-600">Inscripciones / Tiempos</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#061A33]">
+            <div className="rounded-lg border border-border bg-muted/50 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Inscripciones / Tiempos</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
                 {previewSummary.totalEntries}
               </p>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[11px] font-medium text-slate-600">Pruebas detectadas</p>
-              <p className="font-mono text-2xl font-bold tabular-nums text-[#061A33]">
+            <div className="rounded-lg border border-border bg-muted/50 p-3">
+              <p className="text-[11px] font-medium text-muted-foreground">Pruebas detectadas</p>
+              <p className="font-mono text-2xl font-bold tabular-nums text-foreground">
                 {previewSummary.totalEvents}
               </p>
             </div>
           </div>
 
           {previewSummary.athleteRows.length > 0 && (
-            <div className="overflow-x-auto rounded-lg border border-slate-200">
+            <div className="overflow-x-auto rounded-lg border border-border">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-[11px] uppercase text-slate-600">
+                <thead className="bg-muted/50 text-[11px] uppercase text-muted-foreground">
                   <tr>
                     <th className="px-3 py-2.5">Atleta</th>
                     <th className="px-3 py-2.5">Equipo</th>
@@ -657,7 +657,7 @@ export function DemoHytekDryRunImporter() {
                 <tbody className="divide-y divide-slate-200">
                   {previewSummary.athleteRows.slice(0, 20).map((row, i) => (
                     <tr key={`${row.name}-${i}`}>
-                      <td className="px-3 py-2 font-semibold text-[#061A33]">{row.name}</td>
+                      <td className="px-3 py-2 font-semibold text-foreground">{row.name}</td>
                       <td className="px-3 py-2 font-mono">{row.team}</td>
                       <td className="px-3 py-2">{row.gender}</td>
                       <td className="px-3 py-2 font-mono tabular-nums">{row.birthDate}</td>
@@ -666,8 +666,8 @@ export function DemoHytekDryRunImporter() {
                           variant={row.isMatched ? "secondary" : "outline"}
                           className={
                             row.isMatched
-                              ? "bg-emerald-100 text-emerald-900"
-                              : "border-[#0057FF]/40 text-[#0057FF]"
+                              ? "bg-emerald-100 text-emerald-300"
+                              : "border-accent/40 text-accent"
                           }
                         >
                           {row.matchStatus}
@@ -681,7 +681,7 @@ export function DemoHytekDryRunImporter() {
           )}
 
           {previewSummary.totalWarnings.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-lg border border-amber-500/35 bg-amber-500/12 p-3 text-xs text-amber-300">
               <p className="font-semibold">Advertencias detectadas ({previewSummary.totalWarnings.length}):</p>
               <ul className="mt-1 list-disc pl-4">
                 {previewSummary.totalWarnings.slice(0, 4).map((w, idx) => (
@@ -692,8 +692,8 @@ export function DemoHytekDryRunImporter() {
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-            <p className="flex items-center gap-1.5 text-xs text-slate-600">
-              <LockKeyhole className="size-3.5 text-[#0057FF]" />
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <LockKeyhole className="size-3.5 text-accent" />
               Modo Demo: la importación real en Supabase está deshabilitada.
             </p>
             <Button
@@ -712,7 +712,7 @@ export function DemoHytekDryRunImporter() {
           </div>
 
           {confirmedLocal && (
-            <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-900">
+            <div className="flex items-center gap-2 rounded-lg border border-emerald-500/35 bg-emerald-500/12 p-3 text-xs font-medium text-emerald-300">
               <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
               <span>
                 Importación simulada en memoria ({previewSummary.matched} emparejados, {previewSummary.fresh} nuevos).

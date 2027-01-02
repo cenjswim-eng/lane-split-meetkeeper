@@ -29,6 +29,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { SwimLaneLogo, SwimLaneMark } from "@/components/brand/SwimLaneLogo";
 import {
   buildDemoAttendanceSeed,
   demoAthletes,
@@ -219,7 +220,7 @@ function PublicDemo() {
               }`
             : `h-10 w-full justify-start gap-3 px-3 text-xs ${
                 view === id
-                  ? "bg-[#0057FF] font-semibold text-white hover:bg-[#0B63CE] hover:text-white"
+                  ? "bg-primary font-semibold text-white hover:bg-[#0B63CE] hover:text-white"
                   : "text-[#E8F3FC]/80 hover:bg-white/10 hover:text-white"
               }`
         }
@@ -233,14 +234,13 @@ function PublicDemo() {
   return (
     <div className="app-workspace min-h-screen overflow-x-hidden">
       <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-[rgba(232,243,252,0.14)] bg-[#061A33] text-[#E8F3FC] lg:flex">
-        <Link to="/" className="flex items-center gap-2.5 border-b border-[rgba(232,243,252,0.14)] px-5 py-5 text-base font-bold tracking-[-0.02em] text-white">
-          <span className="inline-block h-4 w-1.5 shrink-0 bg-[#0057FF]" aria-hidden="true" />
-          <span>Swim Lane <span className="text-[#0EA5E9]">Coach</span></span>
+        <Link to="/" className="flex items-center border-b border-[rgba(232,243,252,0.14)] px-5 py-4 text-white no-underline">
+          <SwimLaneLogo size={34} subtitle="Modo Demo" />
         </Link>
         <div className="mx-4 mt-4 rounded-lg border border-[rgba(232,243,252,0.14)] bg-white/5 p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="truncate text-xs font-semibold text-white">Club Horizonte</p>
-            <span className="rounded bg-[#0057FF]/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#0EA5E9]">DEMO</span>
+            <span className="rounded bg-primary/30 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-[#0EA5E9]">DEMO</span>
           </div>
           <p className="mt-1 text-[11px] text-[#E8F3FC]/70">Club ficticio · Temporada {DEMO_SEASON}</p>
         </div>
@@ -274,8 +274,11 @@ function PublicDemo() {
         {/* Barra superior fija solicitada */}
         <header className="sticky top-0 z-30 border-b border-border bg-card/95 text-foreground backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:px-8">
-            <div className="flex min-w-0 items-center gap-2">
-              <Sparkles className="size-4 shrink-0 text-[#0057FF]" />
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Link to="/" className="inline-flex shrink-0 lg:hidden" aria-label="Swim Lane Coach">
+                <SwimLaneMark size={28} />
+              </Link>
+              <Sparkles className="hidden size-4 shrink-0 text-accent lg:block" />
               <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
                 Modo Demo interactivo — Datos de prueba
               </span>
@@ -362,7 +365,7 @@ function PublicDemo() {
                   { label: "Mínimas alcanzadas", value: summary.qualified, icon: Medal },
                 ].map(({ label, value, icon: Icon }) => (
                   <div key={label} className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
-                    <span className="flex size-9 items-center justify-center rounded-lg bg-[#E8F3FC] text-[#0057FF]">
+                    <span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-accent">
                       <Icon className="size-4.5" />
                     </span>
                     <p className="time mt-4 text-3xl font-bold text-foreground">{value}</p>
@@ -455,7 +458,7 @@ function PublicDemo() {
                 ].map(([label, n]) => (
                   <div key={label} className="rounded-xl border border-border bg-card p-3.5 shadow-xs">
                     <p className="text-xs font-medium text-muted-foreground">{label}</p>
-                    <p className="time mt-1 text-2xl font-bold text-slate-950">{n}</p>
+                    <p className="time mt-1 text-2xl font-bold text-foreground">{n}</p>
                   </div>
                 ))}
               </div>
@@ -463,7 +466,7 @@ function PublicDemo() {
               {/* Encabezado sticky móvil con contador tabular y acción rápida */}
               <div className="sticky top-12 z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/95 p-3 shadow-xs backdrop-blur lg:static lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none">
                 <div className="flex items-center gap-3">
-                  <span className="time text-lg font-bold text-slate-950">
+                  <span className="time text-lg font-bold text-foreground">
                     {attendanceCounts.present + attendanceCounts.late} / {activeDemoAthletes.length}
                   </span>
                   <span className="text-xs font-medium text-muted-foreground">asistieron (Demo)</span>
@@ -478,7 +481,7 @@ function PublicDemo() {
                       toast.success("Todos marcados como Presentes (simulado en Demo)");
                     }}
                   >
-                    <CheckCheck className="size-4 text-[#0057FF]" />
+                    <CheckCheck className="size-4 text-accent" />
                     Todos presentes
                   </Button>
                   <Button
@@ -497,9 +500,9 @@ function PublicDemo() {
                   const currentStatus = rec?.status ?? "present";
                   const demoBtns = [
                     { st: "present" as const, short: "Pres.", full: "Presente", icon: Check, activeCls: "border-emerald-700 bg-emerald-600 text-white hover:bg-emerald-700" },
-                    { st: "late" as const, short: "Tarde", full: "Tarde", icon: Clock, activeCls: "border-amber-600 bg-amber-500 text-slate-950 hover:bg-amber-600" },
+                    { st: "late" as const, short: "Tarde", full: "Tarde", icon: Clock, activeCls: "border-amber-600 bg-amber-500 text-foreground hover:bg-amber-600" },
                     { st: "absent" as const, short: "Aus.", full: "Ausente", icon: X, activeCls: "border-red-700 bg-red-600 text-white hover:bg-red-700" },
-                    { st: "excused" as const, short: "Just.", full: "Justif.", icon: FileCheck2, activeCls: "border-[#0057FF] bg-[#0057FF] text-white hover:bg-[#0B63CE]" },
+                    { st: "excused" as const, short: "Just.", full: "Justif.", icon: FileCheck2, activeCls: "border-[#0057FF] bg-primary text-white hover:bg-[#0B63CE]" },
                   ];
                   return (
                     <div
@@ -507,7 +510,7 @@ function PublicDemo() {
                       className="space-y-3 rounded-xl border border-border bg-card p-3.5 shadow-xs md:flex md:items-center md:justify-between md:space-y-0"
                     >
                       <div>
-                        <p className="text-base font-bold text-slate-950">{a.name}</p>
+                        <p className="text-base font-bold text-foreground">{a.name}</p>
                         <p className="mt-0.5 text-xs font-medium text-muted-foreground">
                           Estado actual: {ATTENDANCE_LABELS[currentStatus]}
                           {rec?.notes ? ` · ${rec.notes}` : ""}

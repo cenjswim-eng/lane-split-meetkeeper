@@ -83,40 +83,255 @@ function Dashboard() {
   const [selected, setSelected] = useState(data.meets[0]?.id ?? "");
   const meet = data.meets.find(m => m.id === selected);
   const dateLabel = new Date().toLocaleDateString("es-VE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  return <div className="space-y-8">
-    <header className="flex flex-wrap items-center justify-between gap-4">
-      <div className="min-w-0">
-        <p className="time text-[11px] font-semibold uppercase tracking-[0.08em] text-accent">Resumen del entrenador</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-[-0.02em] text-foreground sm:text-4xl">Panel del club</h1>
-        <p className="mt-1.5 text-sm capitalize text-muted-foreground">{dateLabel}</p>
+  return <div className="space-y-6">
+    {/* Hero Command Console */}
+    <header className="telemetry-hero border-b-0! pb-0!">
+      <div className="relative z-10 flex flex-col gap-5 p-5 sm:p-7 xl:flex-row xl:items-end xl:justify-between">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 time text-[10px] font-semibold uppercase tracking-[0.12em] text-accent">
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden="true" />
+              Centro de Control
+            </span>
+            <span className="time text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
+              {dateLabel}
+            </span>
+          </div>
+          <h1 className="font-display text-3xl font-bold tracking-[-0.03em] text-foreground sm:text-4xl">
+            Panel de Rendimiento del Club
+          </h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Telemetría competitiva de los últimos 9 meses, control de mínimas y próximas convocatorias en una sola vista.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button asChild className="h-10 gap-2 shadow-[0_6px_20px_-8px_rgba(29,114,255,0.85)]">
+            <Link to="/import"><Upload className="size-4" />Importar archivos</Link>
+          </Button>
+          <NewAthlete />
+          <Button variant="outline" className="h-10 gap-2 bg-background/40 backdrop-blur" onClick={() => setExportOpen(true)}>
+            <Download className="size-4" />SD3
+          </Button>
+          <ShareSummary text={`Swim Lane Coach\nResumen del club · ${today}\nAtletas: ${data.athletes}\nCompetencias: ${data.meets.length}\nMejores marcas vigentes: ${summary.bestCount}\nMínimas alcanzadas: ${summary.qualifiedCount}\nResultados de los últimos 9 meses: ${summary.recent.length}`} />
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button asChild className="h-10"><Link to="/import"><Upload />Importar archivos</Link></Button>
-      </div>
+      <div className="telemetry-lane-bar" aria-hidden="true" />
     </header>
-    <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+
+    {/* Asymmetric Telemetry KPI Bento */}
+    <section aria-label="Indicadores del club" className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-[minmax(0,1.35fr)_repeat(3,minmax(0,1fr))]">
+      {/* Featured Primary Scorecard */}
+      <div className="telemetry-kpi-featured flex min-w-0 flex-col justify-between p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-accent">
+            <Timer className="size-4" />
+            Marcas PB Vigentes
+          </span>
+          <span className="time rounded border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
+            9 Meses
+          </span>
+        </div>
+        <div className="mt-4 flex items-baseline gap-3">
+          <p className="time text-5xl font-bold leading-none tracking-[-0.04em] text-foreground">
+            {summary.bestCount}
+          </p>
+          <span className="time text-xs text-accent">
+            / {summary.recent.length} nados
+          </span>
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+          Mejores marcas individuales por atleta, prueba y tipo de piscina dentro de la ventana vigente.
+        </p>
+      </div>
+
+      {/* 3 Precision Signal-Rail KPI Tiles */}
       {[
-        { label: "Total de atletas", value: data.athletes, detail: "Registro deportivo", icon: Users, badgeCls: "bg-secondary text-accent", valueCls: "text-foreground" },
-        { label: "Competencias importadas", value: data.meets.length, detail: "Sin duplicar reimportaciones", icon: CalendarDays, badgeCls: "bg-secondary text-accent", valueCls: "text-foreground" },
-        { label: "Mejores marcas recientes", value: summary.bestCount, detail: "Por atleta, prueba y piscina · 9 meses", icon: Timer, badgeCls: "bg-secondary text-accent", valueCls: "text-accent" },
-        { label: "Mínimas alcanzadas", value: summary.qualifiedCount, detail: data.standards.length ? "Marcas que cumplen una mínima · 9 meses" : "Sin mínimas configuradas", icon: Medal, badgeCls: "bg-emerald-500/15 text-emerald-400", valueCls: "text-emerald-400" },
-      ].map(({ label, value, detail, icon: Icon, badgeCls, valueCls }) => <div key={label} className="flex min-w-0 flex-col rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5"><div className="flex items-center justify-between gap-2"><span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${badgeCls}`}><Icon className="size-4.5" /></span><span className="time text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">CLUB</span></div><p className={`time mt-4 text-3xl font-bold ${valueCls}`}>{value}</p><h2 className="mt-1 font-sans text-sm font-semibold leading-snug text-foreground">{label}</h2><p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{detail}</p></div>)}
-    </div>
-    <section aria-label="Operaciones rápidas" className="flex flex-wrap items-center gap-2 border-y border-border py-3.5">
-      <NewAthlete />
-      <Button variant="outline" className="h-10" onClick={() => setExportOpen(true)}><Download />Exportar SD3</Button>
-      <ShareSummary text={`Swim Lane Coach\nResumen del club · ${today}\nAtletas: ${data.athletes}\nCompetencias: ${data.meets.length}\nMejores marcas vigentes: ${summary.bestCount}\nMínimas alcanzadas: ${summary.qualifiedCount}\nResultados de los últimos 9 meses: ${summary.recent.length}`} />
+        { label: "Plantilla activa", value: data.athletes, code: "ROSTER", detail: "Atletas registrados", icon: Users, tone: "blue", iconCls: "bg-blue-500/15 text-blue-400", valCls: "text-foreground" },
+        { label: "Competencias", value: data.meets.length, code: "MEETS", detail: "Sin duplicar reimportaciones", icon: CalendarDays, tone: "cyan", iconCls: "bg-sky-500/15 text-sky-400", valCls: "text-foreground" },
+        { label: "Mínimas logradas", value: summary.qualifiedCount, code: "CUTS", detail: data.standards.length ? "Cumplen mínima · 9 meses" : "Sin mínimas configuradas", icon: Medal, tone: "emerald", iconCls: "bg-emerald-500/15 text-emerald-400", valCls: "text-emerald-400" },
+      ].map(({ label, value, code, detail, icon: Icon, tone, iconCls, valCls }) => (
+        <div key={label} data-tone={tone} className="telemetry-kpi flex min-w-0 flex-col justify-between p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${iconCls}`}>
+              <Icon className="size-4.5" />
+            </span>
+            <span className="time rounded border border-border bg-background/40 px-1.5 py-0.5 text-[10px] font-semibold tracking-wider text-muted-foreground">
+              {code}
+            </span>
+          </div>
+          <p className={`time mt-4 text-4xl font-bold leading-none tracking-[-0.03em] ${valCls}`}>
+            {value}
+          </p>
+          <div className="mt-2.5">
+            <h2 className="font-sans text-sm font-semibold leading-snug text-foreground">{label}</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
+          </div>
+        </div>
+      ))}
     </section>
+
     <EcosystemGuide />
-    <DashboardAttention/>
-    <RecentAchievements/>
-    <div className="grid gap-8 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-      <section className="min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3"><div className="min-w-0"><h2 className="text-xl font-semibold text-foreground">Resultados recientes del club</h2><p className="mt-1 text-xs text-muted-foreground">Nados individuales por mes · últimos 9 meses</p></div><span className="time rounded-md bg-secondary px-2.5 py-1 text-sm font-semibold text-accent">{summary.recent.length}</span></div>
-        {summary.recent.length ? <><div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground"><span className="flex items-center gap-2"><span className="size-2.5 rounded-xs bg-[#3B82F6]" />Resultados</span><span className="flex items-center gap-2"><span className="size-2.5 rounded-xs bg-[#38BDF8]" />Mejores marcas vigentes</span></div><div className="mt-3 h-64 w-full" role="img" aria-label="Gráfico mensual de resultados y mejores marcas del club"><ResponsiveContainer width="100%" height="100%"><BarChart data={summary.months} margin={{ top: 10, right: 0, left: -25, bottom: 0 }}><CartesianGrid stroke="rgba(148,163,184,0.18)" vertical={false} strokeDasharray="3 5" /><XAxis dataKey="label" tickLine={false} axisLine={false} stroke="#94A3B8" fontSize={11} interval="preserveStartEnd" /><YAxis allowDecimals={false} tickLine={false} axisLine={false} stroke="#94A3B8" fontSize={11} /><Tooltip contentStyle={{ background: "#132B47", borderColor: "rgba(148,163,184,0.28)", borderRadius: 8, color: "#F1F5F9" }} cursor={{ fill: "rgba(56, 189, 248, 0.12)" }} labelFormatter={(_, payload) => payload[0]?.payload.month ?? ""} /><Bar dataKey="swims" name="Resultados" fill="#3B82F6" radius={[3, 3, 0, 0]} maxBarSize={22} isAnimationActive={false} /><Bar dataKey="bests" name="Mejores marcas" fill="#38BDF8" radius={[3, 3, 0, 0]} maxBarSize={22} isAnimationActive={false} /></BarChart></ResponsiveContainer></div></> : <div className="mt-5 flex h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border bg-muted/40 text-center"><Timer className="mb-3 size-8 text-accent" /><p className="text-sm text-muted-foreground">Sin resultados en los últimos nueve meses.</p><Button variant="link" asChild><Link to="/import">Importar resultados<ArrowUpRight /></Link></Button></div>}
+    <DashboardAttention />
+    <RecentAchievements />
+
+    {/* Performance Deck: Chart + Meet Start-List */}
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+      <section className="telemetry-panel min-w-0 p-5 sm:p-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+          <div className="min-w-0">
+            <p className="time text-[10px] font-semibold uppercase tracking-[0.1em] text-accent">Tendencia Mensual</p>
+            <h2 className="mt-0.5 text-xl font-bold text-foreground">Volumen de resultados y marcas PB</h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">Nados individuales registrados · últimos 9 meses</p>
+          </div>
+          <span className="time rounded-md border border-accent/30 bg-accent/10 px-2.5 py-1 text-sm font-semibold text-accent">
+            {summary.recent.length}
+          </span>
+        </div>
+
+        {summary.recent.length ? (
+          <>
+            <div className="mt-5 flex flex-wrap gap-4 text-xs text-muted-foreground">
+              <span className="flex items-center gap-2"><span className="h-2.5 w-4 rounded-xs bg-gradient-to-r from-[#1D72FF] to-[#3B82F6]" />Resultados</span>
+              <span className="flex items-center gap-2"><span className="h-2.5 w-4 rounded-xs bg-gradient-to-r from-[#0EA5E9] to-[#7DD3FC]" />Mejores marcas vigentes</span>
+            </div>
+            <div className="mt-3 h-64 w-full" role="img" aria-label="Gráfico mensual de resultados y mejores marcas del club">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={summary.months} margin={{ top: 12, right: 4, left: -24, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="slcBarSwims" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.95} />
+                      <stop offset="100%" stopColor="#1D4ED8" stopOpacity={0.6} />
+                    </linearGradient>
+                    <linearGradient id="slcBarBests" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#7DD3FC" stopOpacity={0.98} />
+                      <stop offset="100%" stopColor="#0284C7" stopOpacity={0.65} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="rgba(148,185,228,0.12)" vertical={false} strokeDasharray="3 5" />
+                  <XAxis dataKey="label" tickLine={false} axisLine={false} stroke="#94A3B8" fontSize={11} interval="preserveStartEnd" />
+                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} stroke="#94A3B8" fontSize={11} />
+                  <Tooltip
+                    contentStyle={{ background: "#0B1D33", borderColor: "rgba(56,189,248,0.35)", borderRadius: 10, color: "#F1F5F9", boxShadow: "0 12px 30px rgba(2,6,23,0.65)" }}
+                    cursor={{ fill: "rgba(56, 189, 248, 0.08)" }}
+                    labelFormatter={(_, payload) => payload[0]?.payload.month ?? ""}
+                  />
+                  <Bar dataKey="swims" name="Resultados" fill="url(#slcBarSwims)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+                  <Bar dataKey="bests" name="Mejores marcas" fill="url(#slcBarBests)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </>
+        ) : (
+          <div className="mt-5 flex h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border bg-background/30 text-center">
+            <Timer className="mb-3 size-8 text-accent" />
+            <p className="text-sm text-muted-foreground">Sin resultados en los últimos nueve meses.</p>
+            <Button variant="link" asChild className="mt-1 text-accent"><Link to="/import">Importar resultados<ArrowUpRight /></Link></Button>
+          </div>
+        )}
       </section>
-      <section className="min-w-0 rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"><div className="flex items-center gap-2"><span className="flex size-8 items-center justify-center rounded-lg bg-secondary text-accent"><CalendarClock className="size-4" /></span><h2 className="text-xl font-semibold text-foreground">Próximas competencias</h2></div><div className="mt-4 divide-y divide-border border-y border-border">{upcoming.length ? upcoming.map(m => <Link key={m.id} to="/meets" className="grid grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 py-3.5 transition-colors hover:bg-secondary/60"><div className="rounded-md bg-secondary py-1.5 text-center"><span className="time text-lg font-bold text-accent">{m.start_date?.slice(8)}</span><p className="text-[10px] font-semibold uppercase text-muted-foreground">{new Date(`${m.start_date}T12:00:00Z`).toLocaleDateString("es", { month: "short", timeZone: "UTC" })}</p></div><div className="min-w-0"><p className="break-words text-sm font-semibold text-foreground">{m.name}</p><p className="mt-0.5 break-words text-xs text-muted-foreground">{m.location || "Sede por confirmar"} · {m.course}</p></div><ArrowUpRight className="size-4 shrink-0 text-muted-foreground" /></Link>) : <p className="py-8 text-sm text-muted-foreground">No hay competencias futuras registradas.</p>}</div><Button asChild variant="link" className="mt-2 px-0"><Link to="/meets">Todas las competencias<ArrowUpRight /></Link></Button></section>
+
+      <section className="telemetry-panel flex min-w-0 flex-col p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="time text-[10px] font-semibold uppercase tracking-[0.1em] text-accent">Calendario Oficial</p>
+            <h2 className="mt-0.5 text-xl font-bold text-foreground">Próximas competencias</h2>
+          </div>
+          <span className="flex size-9 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-accent">
+            <CalendarClock className="size-4" />
+          </span>
+        </div>
+
+        <div className="mt-4 flex-1 divide-y divide-border/80 border-y border-border/80">
+          {upcoming.length ? upcoming.map(m => (
+            <Link key={m.id} to="/meets" className="timing-row grid grid-cols-[3.25rem_minmax(0,1fr)_auto] items-center gap-3 px-2 py-3.5">
+              <div className="rounded-lg border border-accent/25 bg-background/60 py-1.5 text-center">
+                <span className="time block text-lg font-bold leading-none text-accent">{m.start_date?.slice(8)}</span>
+                <p className="mt-1 time text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {new Date(`${m.start_date}T12:00:00Z`).toLocaleDateString("es", { month: "short", timeZone: "UTC" })}
+                </p>
+              </div>
+              <div className="min-w-0">
+                <p className="break-words text-sm font-semibold text-foreground">{m.name}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                  <span className="truncate">{m.location || "Sede por confirmar"}</span>
+                  <span className="time rounded border border-border bg-background/50 px-1.5 py-0.2 text-[10px] font-semibold text-accent">{m.course}</span>
+                </div>
+              </div>
+              <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" />
+            </Link>
+          )) : (
+            <p className="py-10 text-center text-sm text-muted-foreground">No hay competencias futuras registradas.</p>
+          )}
+        </div>
+        <Button asChild variant="link" className="mt-2.5 self-start px-0 text-accent">
+          <Link to="/meets">Ver calendario completo<ArrowUpRight /></Link>
+        </Button>
+      </section>
     </div>
-    <section className="rounded-xl border border-border bg-card p-5 shadow-xs sm:p-6"><div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h2 className="text-xl font-semibold text-foreground">Últimos resultados</h2><Button asChild variant="link" className="px-0"><Link to="/athletes">Atletas<ArrowUpRight /></Link></Button></div><div className="mt-3 divide-y divide-border border-y border-border">{summary.latest.length ? summary.latest.map(r => <Link key={r.id} to="/athletes/$id" params={{ id: r.athlete_id }} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-2 py-3.5 transition-colors hover:bg-secondary/60 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"><div className="min-w-0"><p className="break-words text-sm font-semibold text-foreground">{r.athletes?.first_name} {r.athletes?.last_name}</p><p className="mt-1 text-xs font-medium text-accent">{r.events ? eventLabel(r.events.distance, r.events.stroke) : "—"} · {r.course}</p><p className="mt-1 break-words text-xs text-muted-foreground sm:hidden">{r.meets?.name} · {r.meets?.start_date}</p></div><div className="hidden min-w-0 sm:block"><p className="break-words text-sm text-foreground">{r.meets?.name}</p><p className="time mt-0.5 text-xs text-muted-foreground">{r.meets?.start_date}</p></div><p className="time shrink-0 text-lg font-bold text-foreground">{formatTime(r.final_time_ms)}</p></Link>) : <p className="py-8 text-sm text-muted-foreground">Aún no hay marcas recientes para mostrar.</p>}</div></section>
-    <Dialog open={exportOpen} onOpenChange={setExportOpen}><DialogContent className="w-[calc(100%-2rem)] rounded-xl"><DialogHeader><DialogTitle>Exportar SD3</DialogTitle><DialogDescription>Competencia del club</DialogDescription></DialogHeader>{data.meets.length ? <><Select value={selected} onValueChange={setSelected}><SelectTrigger aria-label="Competencia a exportar"><SelectValue /></SelectTrigger><SelectContent>{data.meets.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent></Select>{meet && <MeetExport name={meet.name} prepare={kind => kind === "sd3" ? exportMeet(meet) : exportPdf(meet, kind === 'results' ? 'results' : 'entries')} />}</> : <p className="text-sm text-muted-foreground">Importa una competencia antes de exportar.</p>}</DialogContent></Dialog>
+
+    {/* Official Timing Scoreboard: Latest Results */}
+    <section className="telemetry-panel overflow-hidden p-5 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="time text-[10px] font-semibold uppercase tracking-[0.1em] text-accent">Pizarra Cronométrica</p>
+          <h2 className="mt-0.5 text-xl font-bold text-foreground">Últimos resultados registrados</h2>
+        </div>
+        <Button asChild variant="link" className="px-0 text-accent">
+          <Link to="/athletes">Explorar atletas<ArrowUpRight /></Link>
+        </Button>
+      </div>
+
+      <div className="mt-4 divide-y divide-border/80 border-y border-border/80">
+        {summary.latest.length ? summary.latest.map((r, idx) => (
+          <Link key={r.id} to="/athletes/$id" params={{ id: r.athlete_id }} className="timing-row grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3.5 px-2.5 py-3.5 sm:grid-cols-[auto_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
+            <span className="time flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-background/55 text-[11px] font-bold text-muted-foreground">
+              {String(idx + 1).padStart(2, "0")}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">{r.athletes?.first_name} {r.athletes?.last_name}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                <span className="time rounded bg-accent/12 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
+                  {r.events ? eventLabel(r.events.distance, r.events.stroke) : "—"}
+                </span>
+                <span className="time rounded border border-border px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  {r.course}
+                </span>
+              </div>
+              <p className="mt-1 truncate text-[11px] text-muted-foreground sm:hidden">{r.meets?.name} · {r.meets?.start_date}</p>
+            </div>
+            <div className="hidden min-w-0 sm:block">
+              <p className="truncate text-sm text-foreground/90">{r.meets?.name}</p>
+              <p className="time mt-0.5 text-xs text-muted-foreground">{r.meets?.start_date}</p>
+            </div>
+            <p className="time shrink-0 rounded-md border border-accent/20 bg-background/60 px-2.5 py-1 text-base font-bold tracking-[-0.02em] text-foreground sm:text-lg">
+              {formatTime(r.final_time_ms)}
+            </p>
+          </Link>
+        )) : (
+          <p className="py-10 text-center text-sm text-muted-foreground">Aún no hay marcas recientes para mostrar.</p>
+        )}
+      </div>
+    </section>
+
+    <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+      <DialogContent className="w-[calc(100%-2rem)] rounded-xl">
+        <DialogHeader>
+          <DialogTitle>Exportar SD3</DialogTitle>
+          <DialogDescription>Competencia del club</DialogDescription>
+        </DialogHeader>
+        {data.meets.length ? (
+          <>
+            <Select value={selected} onValueChange={setSelected}>
+              <SelectTrigger aria-label="Competencia a exportar"><SelectValue /></SelectTrigger>
+              <SelectContent>{data.meets.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}</SelectContent>
+            </Select>
+            {meet && <MeetExport name={meet.name} prepare={kind => kind === "sd3" ? exportMeet(meet) : exportPdf(meet, kind === 'results' ? 'results' : 'entries')} />}
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Importa una competencia antes de exportar.</p>
+        )}
+      </DialogContent>
+    </Dialog>
   </div>;
 }
