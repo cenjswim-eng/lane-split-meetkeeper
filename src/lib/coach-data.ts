@@ -37,7 +37,7 @@ export function createCoachQuery(scope?: CoachQueryScope) {
       const entrySelect =
         "id, owner_id, club_id, meet_id, event_id, athlete_id, seed_time_ms, seeding_time_ms, seed_course, heat, lane, status, is_exhibition, time_converted, entry_origin, reference_date, representation_type, representation_name, representation_code, created_at";
       const clubSelect =
-        "id, owner_id, name, full_name, short_name, team_code, region_lsc, region, country_code, association, federation_code, head_coach, contact_email, contact_phone, team_color, team_type, division, default_course, is_unattached, logo_path, logo_url, onboarding_completed, status, created_at";
+        "id, owner_id, name, full_name, short_name, team_code, region_lsc, region, country_code, association, federation_code, head_coach, contact_email, contact_phone, team_color, team_type, division, default_course, is_unattached, logo_path, logo_url, onboarding_completed, status, plan_type, subscription_status, current_period_end, max_athletes, max_coaches, created_at";
       const teamSelect = "id, owner_id, club_id, code, name, lsc, created_at";
       const richSelect =
         "id, athlete_id, meet_id, origin_team, scoring_club_id, representation_type, representation_name, representation_code, seed_time_ms, final_time_ms, is_dq, status, course, round, place, aqua_points, points_scored, meets(id, name, start_date), events(distance, stroke, is_relay), athletes(first_name, last_name, gender, birth_date, club_id, club_name, asociacion_name, estado_name, team_id), splits(split_distance, cumulative_time_ms, lap_time_ms)";

@@ -21,7 +21,9 @@ export type Database = {
           decided_by: string | null
           email: string
           id: string
+          plan_name: string | null
           status: string
+          subscription_expires_at: string | null
           user_id: string
         }
         ComputedFields: never
@@ -31,7 +33,9 @@ export type Database = {
           decided_by?: string | null
           email: string
           id?: string
+          plan_name?: string | null
           status?: string
+          subscription_expires_at?: string | null
           user_id: string
         }
         Update: {
@@ -40,7 +44,9 @@ export type Database = {
           decided_by?: string | null
           email?: string
           id?: string
+          plan_name?: string | null
           status?: string
+          subscription_expires_at?: string | null
           user_id?: string
         }
         Relationships: []
@@ -166,6 +172,8 @@ export type Database = {
           normalized_slug: string | null
           owner_id: string | null
           para_classification: string | null
+          parental_consent_at: string | null
+          parental_consent_confirmed: boolean
           preferred_name: string | null
           registration_expires_on: string | null
           team_id: string | null
@@ -193,6 +201,8 @@ export type Database = {
           normalized_slug?: never
           owner_id?: string | null
           para_classification?: string | null
+          parental_consent_at?: string | null
+          parental_consent_confirmed?: boolean
           preferred_name?: string | null
           registration_expires_on?: string | null
           team_id?: string | null
@@ -219,6 +229,8 @@ export type Database = {
           normalized_slug?: never
           owner_id?: string | null
           para_classification?: string | null
+          parental_consent_at?: string | null
+          parental_consent_confirmed?: boolean
           preferred_name?: string | null
           registration_expires_on?: string | null
           team_id?: string | null
@@ -438,25 +450,31 @@ export type Database = {
       }
       clubs: {
         Row: {
+          association: string | null
           contact_email: string | null
           contact_phone: string | null
           country_code: string
           created_at: string
           current_period_end: string | null
+          default_course: string
           division: string | null
+          federation_code: string | null
           full_name: string | null
           head_coach: string | null
           id: string
           is_unattached: boolean
           logo_path: string | null
+          logo_url: string | null
           max_athletes: number
           max_coaches: number
           name: string
+          onboarding_completed: boolean
           owner_id: string | null
           plan_type: string
           region: string | null
           region_lsc: string | null
           short_name: string | null
+          status: Database["public"]["Enums"]["club_status"]
           subscription_status: string
           team_code: string | null
           team_color: string | null
@@ -464,50 +482,62 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          association?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country_code?: string
           created_at?: string
           current_period_end?: string | null
+          default_course?: string
           division?: string | null
+          federation_code?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
+          logo_url?: string | null
           max_athletes?: number
           max_coaches?: number
           name: string
+          onboarding_completed?: boolean
           owner_id?: string | null
           plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
+          status?: Database["public"]["Enums"]["club_status"]
           subscription_status?: string
           team_code?: string | null
           team_color?: string | null
           team_type?: string
         }
         Update: {
+          association?: string | null
           contact_email?: string | null
           contact_phone?: string | null
           country_code?: string
           created_at?: string
           current_period_end?: string | null
+          default_course?: string
           division?: string | null
+          federation_code?: string | null
           full_name?: string | null
           head_coach?: string | null
           id?: string
           is_unattached?: boolean
           logo_path?: string | null
+          logo_url?: string | null
           max_athletes?: number
           max_coaches?: number
           name?: string
+          onboarding_completed?: boolean
           owner_id?: string | null
           plan_type?: string
           region?: string | null
           region_lsc?: string | null
           short_name?: string | null
+          status?: Database["public"]["Enums"]["club_status"]
           subscription_status?: string
           team_code?: string | null
           team_color?: string | null
@@ -648,6 +678,7 @@ export type Database = {
       }
       events: {
         Row: {
+          club_id: string | null
           course: string | null
           distance: number
           event_fee: number | null
@@ -667,6 +698,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          club_id?: string | null
           course?: string | null
           distance: number
           event_fee?: number | null
@@ -685,6 +717,7 @@ export type Database = {
           stroke: number
         }
         Update: {
+          club_id?: string | null
           course?: string | null
           distance?: number
           event_fee?: number | null
@@ -703,6 +736,13 @@ export type Database = {
           stroke?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "events_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "events_meet_id_fkey"
             columns: ["meet_id"]
@@ -762,9 +802,49 @@ export type Database = {
         }
         Relationships: []
       }
+      legal_acceptances: {
+        Row: {
+          accepted_at: string
+          club_id: string | null
+          document_type: string
+          document_version: string
+          id: string
+          user_agent: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepted_at?: string
+          club_id?: string | null
+          document_type: string
+          document_version: string
+          id?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Update: {
+          accepted_at?: string
+          club_id?: string | null
+          document_type?: string
+          document_version?: string
+          id?: string
+          user_agent?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "legal_acceptances_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meet_entries: {
         Row: {
           athlete_id: string
+          club_id: string | null
           created_at: string
           entry_origin: string
           event_id: string
@@ -787,6 +867,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           athlete_id: string
+          club_id?: string | null
           created_at?: string
           entry_origin?: string
           event_id: string
@@ -808,6 +889,7 @@ export type Database = {
         }
         Update: {
           athlete_id?: string
+          club_id?: string | null
           created_at?: string
           entry_origin?: string
           event_id?: string
@@ -833,6 +915,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meet_entries_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
           {
@@ -905,6 +994,7 @@ export type Database = {
           altitude: number | null
           athlete_surcharge: number
           city: string | null
+          club_id: string | null
           course: string
           created_at: string
           end_date: string | null
@@ -931,6 +1021,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
+          club_id?: string | null
           course?: string
           created_at?: string
           end_date?: string | null
@@ -956,6 +1047,7 @@ export type Database = {
           altitude?: number | null
           athlete_surcharge?: number
           city?: string | null
+          club_id?: string | null
           course?: string
           created_at?: string
           end_date?: string | null
@@ -976,7 +1068,15 @@ export type Database = {
           source_format?: string | null
           start_date?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "meets_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       profile_settings: {
         Row: {
@@ -1265,6 +1365,7 @@ export type Database = {
         Row: {
           aqua_points: number | null
           athlete_id: string
+          club_id: string | null
           course: string | null
           created_at: string
           dq_code: string | null
@@ -1300,6 +1401,7 @@ export type Database = {
         Insert: {
           aqua_points?: number | null
           athlete_id: string
+          club_id?: string | null
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1334,6 +1436,7 @@ export type Database = {
         Update: {
           aqua_points?: number | null
           athlete_id?: string
+          club_id?: string | null
           course?: string | null
           created_at?: string
           dq_code?: string | null
@@ -1371,6 +1474,13 @@ export type Database = {
             columns: ["athlete_id"]
             isOneToOne: false
             referencedRelation: "athletes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "results_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
             referencedColumns: ["id"]
           },
           {
@@ -1580,6 +1690,7 @@ export type Database = {
       }
       teams: {
         Row: {
+          club_id: string | null
           code: string
           created_at: string
           id: string
@@ -1589,6 +1700,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          club_id?: string | null
           code: string
           created_at?: string
           id?: string
@@ -1597,6 +1709,7 @@ export type Database = {
           owner_id?: string | null
         }
         Update: {
+          club_id?: string | null
           code?: string
           created_at?: string
           id?: string
@@ -1604,7 +1717,15 @@ export type Database = {
           name?: string
           owner_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "teams_club_id_fkey"
+            columns: ["club_id"]
+            isOneToOne: false
+            referencedRelation: "clubs"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       time_standards: {
         Row: {
@@ -1931,6 +2052,7 @@ export type Database = {
     }
     Enums: {
       app_role: "admin"
+      club_status: "active" | "trial" | "suspended"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -2059,6 +2181,7 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin"],
+      club_status: ["active", "trial", "suspended"],
     },
   },
 } as const

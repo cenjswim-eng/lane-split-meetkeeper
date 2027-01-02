@@ -19,7 +19,7 @@ export function createClubManagementQuery(clubId?: string | null) {
     queryKey: ["club-management", clubId ?? "all"],
     queryFn: async () => {
       const clubSelect =
-        "id, owner_id, name, full_name, short_name, team_code, region_lsc, region, country_code, association, federation_code, head_coach, contact_email, contact_phone, team_color, team_type, division, default_course, is_unattached, logo_path, logo_url, onboarding_completed, status, created_at";
+        "id, owner_id, name, full_name, short_name, team_code, region_lsc, region, country_code, association, federation_code, head_coach, contact_email, contact_phone, team_color, team_type, division, default_course, is_unattached, logo_path, logo_url, onboarding_completed, status, created_at, plan_type, subscription_status, current_period_end, max_athletes, max_coaches";
       const linkSelect = "id, owner_id, club_id, meet_id";
 
       const [clubs, links] = await Promise.all([

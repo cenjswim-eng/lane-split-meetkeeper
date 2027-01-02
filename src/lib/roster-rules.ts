@@ -17,7 +17,6 @@ export {
   type RosterNormalizationInput,
 };
 
-export type { RosterNormalizationInput } from "./hytek/teamManagerRosterFormat";
 
 export const formatTeamCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
 export const clubSchema = z.object({
