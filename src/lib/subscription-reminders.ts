@@ -240,3 +240,82 @@ export function selectExpiringClubsForReminders(
     )
     .sort((a, b) => (a.daysRemaining ?? -999) - (b.daysRemaining ?? -999));
 }
+
+export const TWO_DAY_REMINDER_DAYS = 2;
+
+export const REMINDER_TEMPLATE_PLACEHOLDERS = [
+  { token: "{contacto}", label: "Contacto" },
+  { token: "{club}", label: "Club" },
+  { token: "{codigo}", label: "Código" },
+  { token: "{plan}", label: "Plan" },
+  { token: "{dias}", label: "Cuenta regresiva" },
+  { token: "{fecha}", label: "Fecha vencimiento" },
+] as const;
+
+export const DEFAULT_REMINDER_TEMPLATE =
+  "Hola {contacto}, te recordamos amablemente de Swim Lane Coach que la suscripción ({plan}) del club {club}{codigo} {dias} (fecha límite: {fecha}). Si deseas renovar a tiempo para mantener el servicio activo sin interrupciones, avísanos por este medio. Todos tus datos históricos permanecen protegidos.";
+
+export const DEFAULT_EXPIRED_REMINDER_TEMPLATE =
+  "Hola {contacto}, te escribimos de Swim Lane Coach. La suscripción ({plan}) del club {club}{codigo} {dias} (fecha límite: {fecha}). Todos tus atletas y marcas siguen resguardados de forma segura; escríbenos por aquí para reactivar el acceso cuando lo necesites.";
+
+export function renderRenewalReminderMessage(
+  template: string,
+  club: Pick<
+    AdminClubOverviewRow,
+    "name" | "federation_code" | "plan_type" | "current_period_end" | "subscription_status" | "admin_email"
+  >,
+  nowMs = Date.now()
+): string {
+  const days = computeDaysUntilEnd(club.current_period_end, nowMs);
+  const dateLabel = formatRenewalDate(club.current_period_end);
+  const codeTag = club.federation_code ? ` [${club.federation_code}]` : "";
+  const countdown = getRenewalCountdownLabel(days).toLowerCase();
+  const planLabel = `Plan ${club.plan_type.toUpperCase()}`;
+  const contactLabel = club.admin_email ? club.admin_email.split("@")[0] : "equipo";
+
+  return template
+    .replaceAll("{contacto}", contactLabel)
+    .replaceAll("{club}", club.name)
+    .replaceAll("{codigo}", codeTag)
+    .replaceAll("{plan}", planLabel)
+    .replaceAll("{dias}", countdown)
+    .replaceAll("{fecha}", dateLabel);
+}
+
+export function selectClubsDueForReminderWindow(
+  clubs: readonly AdminClubOverviewRow[],
+  leadDays = TWO_DAY_REMINDER_DAYS,
+  includeExpired = false,
+  nowMs = Date.now()
+): Array<AdminClubOverviewRow & { daysRemaining: number | null; urgency: RenewalUrgency }> {
+  return clubs
+    .filter((c) => includeExpired || c.subscription_status !== "suspended")
+    .map((c) => {
+      const daysRemaining = computeDaysUntilEnd(c.current_period_end, nowMs);
+      const isExpired =
+        (daysRemaining !== null && daysRemaining < 0) ||
+        c.subscription_status === "past_due" ||
+        c.subscription_status === "suspended";
+      const urgency = classifyRenewalUrgency({
+        isExpired,
+        subscriptionStatus: c.subscription_status,
+        daysRemaining,
+        urgentDays: TWO_DAY_REMINDER_DAYS,
+      });
+      return { ...c, daysRemaining, urgency };
+    })
+    .filter((c) => {
+      if (c.urgency === "expired") return includeExpired;
+      return c.daysRemaining !== null && c.daysRemaining >= 0 && c.daysRemaining <= leadDays;
+    })
+    .sort((a, b) => (a.daysRemaining ?? -999) - (b.daysRemaining ?? -999));
+}
+
+export function buildCustomReminderWhatsAppUrl(
+  message: string,
+  phoneNumber?: string | null
+): string {
+  const digits = (phoneNumber ?? "").replace(/\D/g, "");
+  const encoded = encodeURIComponent(message);
+  return digits ? `https://wa.me/${digits}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+}

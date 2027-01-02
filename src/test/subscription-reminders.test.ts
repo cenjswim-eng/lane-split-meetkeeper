@@ -9,7 +9,12 @@ import {
   isPreventiveBannerDismissed,
   markRenewalModalSeenToday,
   selectExpiringClubsForReminders,
+  buildCustomReminderWhatsAppUrl,
+  DEFAULT_REMINDER_TEMPLATE,
+  renderRenewalReminderMessage,
+  selectClubsDueForReminderWindow,
   shouldShowDailyRenewalModal,
+  TWO_DAY_REMINDER_DAYS,
 } from "@/lib/subscription-reminders";
 import type { AdminClubOverviewRow } from "@/lib/subscription-quotas";
 
@@ -192,5 +197,45 @@ describe("subscription renewal reminder rules", () => {
     expect(selected.map((c) => c.id)).toEqual(["c-1d", "c-5d"]);
     expect(computeDaysUntilEnd(selected[0]!.current_period_end, now)).toBe(1);
     expect(buildSuperAdminReminderMessage(selected[0]!, now)).toContain("Club Mañana [MAN]");
+  });
+
+  it("filters clubs due within ~2 days and renders customizable reminder template", () => {
+    const now = Date.parse("2027-01-01T12:00:00Z");
+    const makeClub = (id: string, name: string, end: string, status: AdminClubOverviewRow["subscription_status"]): AdminClubOverviewRow => ({
+      id,
+      name,
+      federation_code: id.toUpperCase(),
+      association: "ADAEL",
+      plan_type: "club",
+      subscription_status: status,
+      current_period_end: end,
+      max_athletes: 100,
+      max_coaches: 5,
+      athletes_count: 10,
+      coaches_count: 1,
+      admin_email: `admin@${id}.com`,
+      created_at: "2026-01-01T00:00:00Z",
+    });
+
+    const clubs = [
+      makeClub("c1", "Club En 2 Dias", "2027-01-03T12:00:00Z", "active"),
+      makeClub("c2", "Club En 5 Dias", "2027-01-06T12:00:00Z", "active"),
+      makeClub("c3", "Club Vencido", "2026-12-30T12:00:00Z", "past_due"),
+      makeClub("c4", "Club Suspendido", "2027-01-02T12:00:00Z", "suspended"),
+    ];
+
+    const due2 = selectClubsDueForReminderWindow(clubs, TWO_DAY_REMINDER_DAYS, false, now);
+    expect(due2.map((c) => c.id)).toEqual(["c1"]);
+
+    const due2WithExpired = selectClubsDueForReminderWindow(clubs, TWO_DAY_REMINDER_DAYS, true, now);
+    expect(due2WithExpired.map((c) => c.id)).toEqual(["c3", "c4", "c1"]);
+
+    const msg = renderRenewalReminderMessage(DEFAULT_REMINDER_TEMPLATE, clubs[0]!, now);
+    expect(msg).toContain("Club En 2 Dias");
+    expect(msg).toContain("[C1]");
+    expect(msg).toContain("quedan 2 días");
+
+    expect(buildCustomReminderWhatsAppUrl(msg, "+58 412-555-0199")).toMatch(/^https:\/\/wa\.me\/584125550199\?text=/);
+    expect(buildCustomReminderWhatsAppUrl(msg, "")).toMatch(/^https:\/\/wa\.me\/\?text=/);
   });
 });

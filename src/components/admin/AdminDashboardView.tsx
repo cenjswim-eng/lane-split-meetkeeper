@@ -1,3 +1,4 @@
+import { RenewalRemindersPanel } from "./RenewalRemindersPanel";
 import { useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -390,71 +391,8 @@ export function AdminDashboardView({
         </select>
       </div>
 
-      {/* Recordatorios de vencimiento próximos */}
-      {expiringClubs.length > 0 && (
-        <section className="rounded-xl border border-amber-500/40 bg-amber-50/70 p-4 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <span className="flex size-8 items-center justify-center rounded-lg bg-amber-100 text-amber-800">
-                <BellRing className="size-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-bold text-[#061A33]">
-                  Recordatorios de plan próximos a vencer ({expiringClubs.length})
-                </h2>
-                <p className="text-xs text-[#475569]">
-                  El correo automático se envía diario (vent. ≤ 5 días · anti-spam 10 días); aquí puedes enviar o copiar aviso inmediato.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid gap-2.5 md:grid-cols-2">
-            {expiringClubs.slice(0, 6).map((c) => (
-              <div
-                key={c.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-white px-3.5 py-2.5 text-xs"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-[#061A33]">
-                    {c.federation_code ? `[${c.federation_code}] ` : ""}
-                    {c.name}
-                  </p>
-                  <p className="text-[11px] text-[#475569]">
-                    <span className="font-semibold text-amber-800">{getRenewalCountdownLabel(c.daysRemaining)}</span> · Vence{" "}
-                    {formatRenewalDate(c.current_period_end)} · Plan {c.plan_type.toUpperCase()}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="h-8 gap-1 text-[11px]"
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(buildSuperAdminReminderMessage(c));
-                      toast.success(`Mensaje de recordatorio copiado para ${c.name}.`);
-                    }}
-                  >
-                    <Copy className="size-3" />
-                    Copiar
-                  </Button>
-                  <Button size="sm" asChild className="h-8 gap-1 bg-emerald-600 text-[11px] hover:bg-emerald-700">
-                    <a
-                      href={buildSuperAdminWhatsAppUrl(c)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <MessageCircle className="size-3" />
-                      WhatsApp
-                    </a>
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* Apartado dedicado de Recordatorios de Vencimiento (≈ 2 días) */}
+      <RenewalRemindersPanel clubs={clubs} onSent={onRefresh} />
 
       {/* Tarjetas móvil + Tabla desktop */}
       <div className="grid gap-3 md:hidden">

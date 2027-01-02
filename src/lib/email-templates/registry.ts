@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { template as contactOwner } from './contact-owner';
 import { template as accessRequest } from './access-request'
+import { template as subscriptionReminder } from './subscription-reminder'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -22,4 +23,5 @@ export interface TemplateEntry {
 export const TEMPLATES: Record<string, TemplateEntry> = {
   'contact-owner': contactOwner,
   'access-request': accessRequest,
+  'subscription-reminder': subscriptionReminder,
 }
