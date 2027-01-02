@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { AffiliationFields, affiliationCatalogQuery } from "@/components/affiliation-fields";
 import { classifyTeamCode, COMPETED_AS_LABEL } from "@/lib/affiliations";
 import { AthleteTrainingZones } from "@/components/athlete-training-zones";
-import { standardApplies } from "@/lib/standard-rules";
+import { standardApplies, standardSeason } from "@/lib/standard-rules";
 import { loadStandardVersions } from "@/lib/standard-version-data";
 import { HistoryTransfer, TransferLog } from "@/components/history-transfer";
 import { RecentAchievements } from '@/components/achievement-list';
@@ -235,7 +235,7 @@ function Profile() {
     const event = r.events;
     const time = r.final_time_ms;
     if (!event || time == null) return undefined;
-    const year = Number(r.meets?.start_date?.slice(0, 4) ?? new Date().getFullYear());
+    const year = standardSeason(standards, r.meets?.start_date) ?? new Date().getFullYear();
     const s = standards
       .filter((s) => s.distance === event.distance && s.stroke === event.stroke && s.course === r.course && (!s.gender || s.gender === athlete.gender) && standardApplies(s, athlete.birth_date, year))
       .sort((a, b) => (b.season_year != null ? 1 : 0) - (a.season_year != null ? 1 : 0) || a.qualifying_time_ms - b.qualifying_time_ms)[0];

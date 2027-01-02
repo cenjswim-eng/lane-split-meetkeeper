@@ -1,4 +1,5 @@
 import { ageAtDec31, ageGroup, parseTime } from "@/lib/swim";
+import { athleteRecordWindow } from "@/lib/athlete-records";
 
 export interface StandardScope {
   season_year?: number | null;
@@ -12,6 +13,22 @@ export function standardApplies(s: StandardScope, birth: string | null, year: nu
   const age = ageAtDec31(birth, year);
   if (s.age_min != null || s.age_max != null) return age != null && (s.age_min == null || age >= s.age_min) && (s.age_max == null || age <= s.age_max);
   return !s.age_group || (age != null && s.age_group === ageGroup(age));
+}
+
+/**
+ * Season whose standards a swim is compared with. Normally the swim's own year; a swim still
+ * inside the nine-month validity window counts toward the next season's standards when none
+ * exist for its own year (e.g. late-2026 swims against the 2027 document). Never carries back.
+ */
+export function standardSeason(standards: readonly { season_year?: number | null }[], date: string | null | undefined, now = new Date()) {
+  const swimYear = Number(date?.slice(0, 4));
+  if (!date || !Number.isInteger(swimYear) || swimYear < 1900) return null;
+  const years = new Set(standards.flatMap(s => (s.season_year != null ? [s.season_year] : [])));
+  if (!years.size || years.has(swimYear)) return swimYear;
+  const next = [...years].filter(y => y > swimYear).sort((a, b) => a - b)[0];
+  if (next == null) return swimYear;
+  const { from, to } = athleteRecordWindow(now);
+  return date >= from && date <= to ? next : swimYear;
 }
 
 export interface StandardDraft {
@@ -112,12 +129,12 @@ export interface QualificationResult {
 }
 export interface QualificationStandard extends StandardScope { id: string; gender: string | null; distance: number; stroke: number; course: string; qualifying_time_ms: number }
 
-/** Best valid swim per athlete/event/course in the season year, compared with the applicable standard for that year. */
-export function qualificationReport(standards: QualificationStandard[], results: QualificationResult[], year: number) {
+/** Best valid swim per athlete/event/course counting toward the season year, compared with that year's standard and Dec-31 category. */
+export function qualificationReport(standards: QualificationStandard[], results: QualificationResult[], year: number, now = new Date()) {
   const best = new Map<string, QualificationResult>();
   for (const r of results) {
     if (r.is_dq || r.final_time_ms == null || !r.events || r.events.is_relay || !r.athletes || !r.course) continue;
-    if (Number(r.meets?.start_date?.slice(0, 4)) !== year) continue;
+    if (standardSeason(standards, r.meets?.start_date, now) !== year) continue;
     const key = `${r.athlete_id}|${r.events.distance}|${r.events.stroke}|${r.course}`;
     const prev = best.get(key);
     if (!prev || r.final_time_ms < prev.final_time_ms!) best.set(key, r);

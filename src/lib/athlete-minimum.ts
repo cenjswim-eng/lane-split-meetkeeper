@@ -1,14 +1,15 @@
-import { standardApplies, type QualificationStandard } from "./standard-rules";
+import { standardApplies, standardSeason, type QualificationStandard } from "./standard-rules";
 
 /** Matches the same season/category/event/course as the athlete profile. */
 export function athleteMinimum(
   athlete: { birth_date: string | null; gender?: string | null },
   result: { final_time_ms: number | null; is_dq: boolean; course: string | null; events: { distance: number; stroke: number; is_relay?: boolean } | null; meets: { start_date: string | null } | null },
   standards: readonly QualificationStandard[],
+  now = new Date(),
 ) {
   if (!result.events || result.events.is_relay || !result.course) return null;
-  const year = Number(result.meets?.start_date?.slice(0, 4));
-  if (!Number.isInteger(year) || year < 1900) return null;
+  const year = standardSeason(standards, result.meets?.start_date, now);
+  if (year == null) return null;
   const event = result.events;
   const standard = standards.filter(s =>
     s.distance === event.distance && s.stroke === event.stroke && s.course === result.course &&

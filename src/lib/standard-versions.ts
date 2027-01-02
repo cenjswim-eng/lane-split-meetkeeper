@@ -37,4 +37,4 @@ export function standardSourceNote(version: StandardVersion | null) {
   return `Marcas mínimas: ${version.document_name}${version.season_year ? ` / ${version.season_year}` : ""}, importadas el ${imported}${version.effective_from ? ` · Vigencia: ${version.effective_from}` : ""}.`;
 }
 
-export const STANDARD_AGE_NOTE = "Categoría: edad al 31 de diciembre del año de cada competencia, no edad al generar el reporte; se conservan las edades del documento importado. Un cambio de año puede cambiar la categoría y la mínima aplicable.";
+export const STANDARD_AGE_NOTE = "Categoría: edad al 31 de diciembre del año de las mínimas aplicadas a cada competencia (los tiempos de los últimos nueve meses valen para las mínimas del año siguiente), no edad al generar el reporte; se conservan las edades del documento importado. Un cambio de año puede cambiar la categoría y la mínima aplicable.";

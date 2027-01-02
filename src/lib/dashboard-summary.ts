@@ -1,5 +1,5 @@
 import { rankedAthleteRecords } from "@/lib/athlete-records";
-import { standardApplies } from "@/lib/standard-rules";
+import { standardApplies, standardSeason } from "@/lib/standard-rules";
 
 export interface DashboardResult {
   id: string;
@@ -57,7 +57,8 @@ export function dashboardSummary(results: DashboardResult[], standards: Dashboar
   const qualified = new Set<string>();
   for (const [key, r] of best) {
     if (!r.events || !r.athletes || r.final_time_ms == null || !r.meets?.start_date) continue;
-    const year = Number(r.meets.start_date.slice(0, 4));
+    const year = standardSeason(standards, r.meets.start_date, now);
+    if (year == null) continue;
     if (standards.some(s => s.distance === r.events?.distance && s.stroke === r.events.stroke && s.course === r.course && (!s.gender || s.gender === r.athletes?.gender) && standardApplies(s, r.athletes?.birth_date ?? null, year) && s.qualifying_time_ms > 0 && (r.final_time_ms ?? Infinity) <= s.qualifying_time_ms)) qualified.add(key);
   }
   const months = Array.from({ length: 10 }, (_, index) => {
