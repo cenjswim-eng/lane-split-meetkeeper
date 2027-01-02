@@ -10,7 +10,7 @@ export interface PlanQuotaPreset {
 }
 
 export const PLAN_QUOTA_PRESETS: Record<SubscriptionPlanType, PlanQuotaPreset> = {
-  trial: { planType: "trial", label: "Prueba Gratuita", maxAthletes: 25, maxCoaches: 2, suggestedUsdMonth: 0 },
+  trial: { planType: "trial", label: "Prueba Gratuita (8 días)", maxAthletes: 25, maxCoaches: 2, suggestedUsdMonth: 0 },
   entrenador: { planType: "entrenador", label: "Plan Entrenador", maxAthletes: 60, maxCoaches: 2, suggestedUsdMonth: 19 },
   club: { planType: "club", label: "Plan Club", maxAthletes: 200, maxCoaches: 5, suggestedUsdMonth: 39 },
   fundador: { planType: "fundador", label: "Plan Fundador", maxAthletes: 1000, maxCoaches: 20, suggestedUsdMonth: 29 },

@@ -10,7 +10,10 @@ import {
   markRenewalModalSeenToday,
   selectExpiringClubsForReminders,
   buildCustomReminderWhatsAppUrl,
+  computeTrialEndDate,
   DEFAULT_REMINDER_TEMPLATE,
+  FREE_TRIAL_DAYS,
+  URGENT_REMINDER_DAYS,
   renderRenewalReminderMessage,
   selectClubsDueForReminderWindow,
   shouldShowDailyRenewalModal,
@@ -52,7 +55,7 @@ describe("subscription renewal reminder rules", () => {
     ).toBe("preventive");
 
     expect(
-      classifyRenewalUrgency({ isExpired: false, subscriptionStatus: "trialing", daysRemaining: 3 })
+      classifyRenewalUrgency({ isExpired: false, subscriptionStatus: "trialing", daysRemaining: 2 })
     ).toBe("urgent");
 
     expect(
@@ -236,6 +239,9 @@ describe("subscription renewal reminder rules", () => {
     expect(msg).toContain("quedan 2 días");
 
     expect(buildCustomReminderWhatsAppUrl(msg, "+58 412-555-0199")).toMatch(/^https:\/\/wa\.me\/584125550199\?text=/);
+    expect(FREE_TRIAL_DAYS).toBe(8);
+    expect(URGENT_REMINDER_DAYS).toBe(2);
+    expect(computeTrialEndDate(8, "2027-01-01")).toBe("2027-01-09");
     expect(buildCustomReminderWhatsAppUrl(msg, "")).toMatch(/^https:\/\/wa\.me\/\?text=/);
   });
 });

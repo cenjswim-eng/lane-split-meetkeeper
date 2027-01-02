@@ -3,7 +3,7 @@ import type { AdminClubOverviewRow } from "./subscription-quotas";
 export type RenewalUrgency = "none" | "preventive" | "urgent" | "expired";
 
 export const PREVENTIVE_REMINDER_DAYS = 7;
-export const URGENT_REMINDER_DAYS = 3;
+export const URGENT_REMINDER_DAYS = 2;
 export const DEFAULT_RENEWAL_WHATSAPP = "584128503939";
 
 const BANNER_DISMISS_PREFIX = "slc_renewal_banner_dismiss_v1";
@@ -242,6 +242,13 @@ export function selectExpiringClubsForReminders(
 }
 
 export const TWO_DAY_REMINDER_DAYS = 2;
+export const FREE_TRIAL_DAYS = 8;
+
+export function computeTrialEndDate(days = FREE_TRIAL_DAYS, baseIso?: string): string {
+  const base = baseIso ? new Date(`${baseIso}T12:00:00Z`) : new Date();
+  const safeDays = Math.max(1, Math.trunc(days));
+  return new Date(base.getTime() + safeDays * 86_400_000).toISOString().slice(0, 10);
+}
 
 export const REMINDER_TEMPLATE_PLACEHOLDERS = [
   { token: "{contacto}", label: "Contacto" },

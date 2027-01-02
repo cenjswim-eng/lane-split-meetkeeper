@@ -115,7 +115,7 @@ export function AdminDashboardView({
   const [newPlan, setNewPlan] = useState<SubscriptionPlanType>("trial");
   const [newMaxAth, setNewMaxAth] = useState("25");
   const [newMaxCoaches, setNewMaxCoaches] = useState("2");
-  const [newDays, setNewDays] = useState("14");
+  const [newDays, setNewDays] = useState("8");
   const [newEmail, setNewEmail] = useState("");
   const [createdInviteUrl, setCreatedInviteUrl] = useState<string | null>(null);
 
@@ -247,7 +247,7 @@ export function AdminDashboardView({
         p_plan_type: newPlan,
         p_max_athletes: Math.max(0, Math.trunc(Number(newMaxAth) || 25)),
         p_max_coaches: Math.max(0, Math.trunc(Number(newMaxCoaches) || 2)),
-        p_period_days: Math.max(1, Math.trunc(Number(newDays) || 14)),
+        p_period_days: Math.max(1, Math.trunc(Number(newDays) || 8)),
         p_admin_email: newEmail.trim() || null,
       });
       if (error) throw new Error(error.message);
@@ -291,7 +291,7 @@ export function AdminDashboardView({
             setNewPlan("trial");
             setNewMaxAth("25");
             setNewMaxCoaches("2");
-            setNewDays("14");
+            setNewDays("8");
             setCreateOpen(true);
           }}
         >
@@ -803,7 +803,7 @@ export function AdminDashboardView({
                     if (preset) {
                       setNewMaxAth(String(preset.maxAthletes));
                       setNewMaxCoaches(String(preset.maxCoaches));
-                      setNewDays(p === "trial" ? "14" : "30");
+                      setNewDays(p === "trial" ? "8" : "30");
                     }
                   }}
                   className="mt-1 h-10 w-full rounded-md border bg-background px-2 text-xs"

@@ -10,6 +10,7 @@ import {
   suspendExpiredAccounts,
   syncManagedProfiles,
 } from '@/lib/access-approval.functions';
+import { computeTrialEndDate, FREE_TRIAL_DAYS } from '@/lib/subscription-reminders';
 import {
   classifyAccountSubscription,
   computeAccessSummaryStats,
@@ -222,6 +223,28 @@ function AccessPage() {
   async function refreshAll() {
     await queryClient.invalidateQueries({ queryKey: ['access-requests'] });
     await refetch();
+  }
+
+  async function handleStartTrial(account: ManagedAccountProfile) {
+    const trialEnd = computeTrialEndDate(FREE_TRIAL_DAYS, todayIso);
+    if (!window.confirm(`¿Activar ${FREE_TRIAL_DAYS} días de prueba gratuita para ${account.email} (vence el ${trialEnd})? Luego deberá realizar el pago para continuar.`)) return;
+    setBusy(true);
+    try {
+      await manageFn({
+        data: {
+          id: account.id,
+          action: 'approve',
+          plan_name: 'Prueba Gratuita (8 días)',
+          expires_at: trialEnd,
+        },
+      });
+      await refreshAll();
+      toast.success(`Prueba gratuita de ${FREE_TRIAL_DAYS} días activada hasta ${trialEnd}.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'No se pudo activar la prueba gratuita.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleDecide(account: ManagedAccountProfile, approve: boolean) {
@@ -615,6 +638,11 @@ function AccessPage() {
                           <Check className="size-4" />
                           Aprobar (+1 mes)
                         </Button>
+                        {data.enhancedSchema && (
+                          <Button size="sm" variant="outline" disabled={busy} onClick={() => void handleStartTrial(acc)} className="gap-1.5 border-sky-500/40 text-sky-300 hover:bg-sky-500/10">
+                            Prueba {FREE_TRIAL_DAYS} días
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="outline"

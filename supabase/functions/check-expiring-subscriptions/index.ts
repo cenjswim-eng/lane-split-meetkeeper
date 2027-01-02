@@ -196,7 +196,7 @@ function buildSuperAdminDigestEmail(
 
   return `
   <div style="font-family:Arial,Helvetica,sans-serif;max-width:720px;margin:0 auto;padding:24px;color:#0f172a;">
-    <h2 style="margin:0 0 8px;">Resumen diario: ${clubs.length} club(es) por vencer (próximos 5 días)</h2>
+    <h2 style="margin:0 0 8px;">Resumen diario: ${clubs.length} club(es) por vencer (próximos 2 días)</h2>
     <p style="font-size:13px;color:#475569;margin:0 0 16px;">Clubes activos o en prueba detectados hoy para seguimiento comercial.</p>
     <table style="width:100%;border-collapse:collapse;font-size:13px;border:1px solid #e2e8f0;">
       <thead>
@@ -257,8 +257,8 @@ Deno.serve(async (req: Request) => {
   });
 
   const { data: expiringClubs, error } = await supabase.rpc("get_clubs_expiring_for_renewal_alert", {
-    p_days_ahead: 5,
-    p_cooldown_days: 10,
+    p_days_ahead: 2,
+    p_cooldown_days: 3,
   });
 
   if (error) {
@@ -334,7 +334,7 @@ Deno.serve(async (req: Request) => {
     apiKey: resendApiKey,
     from: fromEmail,
     to: [superAdminEmail],
-    subject: `[SwimLaneCoach] ${clubs.length} club(es) por vencer en los próximos 5 días`,
+    subject: `[SwimLaneCoach] ${clubs.length} club(es) por vencer en los próximos 2 días`,
     html: buildSuperAdminDigestEmail(clubs, alertedIds, whatsappNumber),
   });
 
